@@ -1,0 +1,6 @@
+Biblioteca usada pelo Figurinha com Som (copiada do npm, sem alteração; a mesma do Editor de Vídeo):
+
+- mediabunny 1.65.2 (mediabunny.min.mjs) — ler, decodificar, codificar e montar o MP4 no aparelho
+  (usa o WebCodecs do Android, com aceleração de hardware). Licença MPL-2.0: https://github.com/Vanilagy/mediabunny
+
+O index.html liga o nome "mediabunny" a ./vendor/mediabunny.min.mjs (importmap).

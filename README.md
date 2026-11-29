@@ -532,3 +532,16 @@ Sem o segredo (ou fora do `main`) sai um APK de teste em "Artifacts" na execuç�
   gravar o MP4. A parte nativa (`GaleriaPlugin.java`) recebe o arquivo em pedaços e põe na galeria.
 - APK pelo `.github/workflows/editor-apk.yml`:
   `https://github.com/andersonrocharsrr-code/Clausclan/releases/download/editor/editor.apk`.
+
+# Figurinha com Som — figurinhas de meme com áudio para o WhatsApp (`figurinha/` e `figurinha-android/`)
+
+- Escolhe um vídeo, GIF ou foto da galeria, corta o trecho (até 10 s), põe texto de meme em cima/embaixo,
+  ajusta o enquadramento e o fundo, e escolhe o som: o do próprio vídeo, a voz gravada na hora ou um áudio do celular
+  (também dá para pegar o som de outro vídeo).
+- Grava um MP4 quadrado 512×512 com som (H.264 + AAC) no aparelho (`figurinha/motor.js`, mediabunny/WebCodecs)
+  e salva na galeria em Filmes › Figurinha com Som. As figurinhas feitas ficam no app (IndexedDB `figurinha-som`)
+  para mandar de novo ou editar.
+- No WhatsApp: 😊 › Figurinhas › Criar › escolher o vídeo › botão de som › som original. O WhatsApp ainda não deixa
+  outros apps mandarem figurinha com som direto (só pelo editor dele).
+- APK pelo `.github/workflows/figurinha-apk.yml`:
+  `https://github.com/andersonrocharsrr-code/Clausclan/releases/download/figurinha/figurinha.apk`.

@@ -95,6 +95,12 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   No Playwright, para baixar o modelo, lance o Chromium com `proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' }`.
   O app abre na tela inicial (vários projetos, em `localStorage` `editor.projetos` + `editor.p.<id>`); no teste toque em `#novoProjeto` antes de `#comecar`.
   Embaixo: abas Editar/Áudio/Texto/Efeitos/Formato. Ímã: arrastar música e alças gruda nos começos/fins e na linha branca, com vibração (`@capacitor/haptics`).
+- **Figurinha com Som** (`figurinha/` + `figurinha-android/`): faz um MP4 quadrado 512×512 de até 10 s com som
+  (som do vídeo, voz gravada ou áudio do celular), texto de meme, enquadramento e fundo; salva em Filmes › Figurinha com Som.
+  O WhatsApp (figurinha com som, liberada aos poucos desde 24/11/2026) transforma o vídeo em figurinha no editor dele;
+  ainda não há API para outros apps mandarem figurinha com som direto (WhatsApp/stickers#1163) — quando houver, ligar aqui.
+  APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/figurinha/figurinha.apk
+  Para testar: `cd figurinha && python3 -m http.server 8767` (no Chromium o som sai em Opus; no Android, AAC).
 A mesma regra vale: testar, PR, merge só quando o Anderson mandar.
 
 ## Vídeos documentários (ex.: Pearl Harbor)
