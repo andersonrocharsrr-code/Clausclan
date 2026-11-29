@@ -1,23 +1,30 @@
-/* Figurinha com Som — motor: lê o vídeo/GIF/foto, desenha cada quadro (enquadramento, fundo, texto de meme),
-   mistura o som (do vídeo, voz gravada ou áudio do celular) e grava um MP4 quadrado 512×512 com o WebCodecs
-   do aparelho (via mediabunny). O WhatsApp transforma esse vídeo em figurinha com som no editor dele. */
+/* Figurinha com Som — motor: lê o vídeo/GIF/foto, desenha cada quadro (enquadramento, forma, borda, texto de meme)
+   e grava:
+   - a figurinha animada (WebP 512×512, até 500 KB, formato do pacote de figurinhas do WhatsApp);
+   - o vídeo com som (MP4 512×512; som do vídeo, voz gravada ou áudio do celular), que o editor de figurinhas
+     do WhatsApp transforma em figurinha com som. */
 import {
   Input, ALL_FORMATS, BlobSource, CanvasSink, AudioBufferSink,
   Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource,
   canEncodeVideo, canEncodeAudio
 } from 'mediabunny';
+import { dadosDoQuadro, montarWebpAnimado } from './webp.js';
 
 export const S = 512;        // tamanho da figurinha (o WhatsApp usa 512×512)
 export const FPS = 30;
 export const MAX_DUR = 10;   // segundos
 export const MIN_DUR = 0.5;
 
+export const LIMITE_WEBP = 495 * 1024; // o WhatsApp aceita figurinha animada de até 500 KB
+
 export const novoVisual = () => ({
-  encaixe: 'cobrir',   // 'cobrir' (enche o quadrado) ou 'caber' (imagem inteira, sobra fundo)
-  zoom: 1, x: 0, y: 0, // posição relativa ao quadrado
-  fundo: '#ffffff',
+  encaixe: 'cobrir',     // 'cobrir' (enche a forma) ou 'caber' (imagem inteira, sobra fundo)
+  zoom: 1, x: 0, y: 0,   // posição relativa ao quadrado
+  forma: 'redondo',      // 'quadrado' | 'redondo' | 'circulo'
+  borda: true,           // contorno branco de figurinha
+  fundo: 'transparente', // ou uma cor '#rrggbb'
   textoCima: '', textoBaixo: '',
-  cor: '#ffffff', tam: 0.13
+  cor: '#ffffff', tam: 0.14
 });
 
 // ---------- Leitura do arquivo ----------
@@ -135,20 +142,47 @@ export function quadroGif(m, t) {
 
 // ---------- Desenho ----------
 
-/** Desenha um quadro da figurinha. fonte = { img, w, h } ou null. */
-export function desenhar(ctx, tam, fonte, v) {
+function caminhoForma(ctx, forma, x, y, l) {
+  ctx.beginPath();
+  if (forma === 'circulo') ctx.arc(x + l / 2, y + l / 2, l / 2, 0, Math.PI * 2);
+  else if (forma === 'redondo') ctx.roundRect(x, y, l, l, l * 0.16);
+  else ctx.rect(x, y, l, l);
+}
+
+/**
+ * Desenha um quadro da figurinha. fonte = { img, w, h } ou null.
+ * transparente: fora da forma fica transparente (figurinha); senão fica branco (vídeo).
+ */
+export function desenhar(ctx, tam, fonte, v, transparente = false) {
   ctx.save();
-  ctx.fillStyle = v.fundo;
-  ctx.fillRect(0, 0, tam, tam);
+  ctx.clearRect(0, 0, tam, tam);
+  if (!transparente) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, tam, tam); }
+  const temForma = v.forma !== 'quadrado' || v.borda;
+  const bordaPx = v.borda ? Math.round(tam * 0.028) : 0;
+  const margem = temForma ? Math.round(tam * 0.035) : 0; // o WhatsApp recomenda uma margem em volta
+  const x0 = margem + bordaPx / 2, l = tam - 2 * x0;
+  ctx.save();
+  if (temForma) { caminhoForma(ctx, v.forma, x0, x0, l); ctx.clip(); }
+  if (v.fundo && v.fundo !== 'transparente') { ctx.fillStyle = v.fundo; ctx.fillRect(0, 0, tam, tam); }
   if (fonte && fonte.w && fonte.h) {
-    const base = v.encaixe === 'caber' ? Math.min(tam / fonte.w, tam / fonte.h) : Math.max(tam / fonte.w, tam / fonte.h);
+    const base = v.encaixe === 'caber' ? Math.min(l / fonte.w, l / fonte.h) : Math.max(l / fonte.w, l / fonte.h);
     const k = base * v.zoom;
     const dw = fonte.w * k, dh = fonte.h * k;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(fonte.img, (tam - dw) / 2 + v.x * tam, (tam - dh) / 2 + v.y * tam, dw, dh);
   }
-  textoMeme(ctx, tam, v.textoCima, 'cima', v);
-  textoMeme(ctx, tam, v.textoBaixo, 'baixo', v);
+  ctx.restore();
+  if (v.borda) {
+    caminhoForma(ctx, v.forma, x0, x0, l);
+    ctx.lineWidth = bordaPx;
+    ctx.strokeStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,.35)';
+    ctx.shadowBlur = tam * 0.012;
+    ctx.stroke();
+    ctx.shadowColor = 'transparent';
+  }
+  textoMeme(ctx, tam, v.textoCima, 'cima', v, x0);
+  textoMeme(ctx, tam, v.textoBaixo, 'baixo', v, x0);
   ctx.restore();
 }
 
@@ -166,30 +200,30 @@ function quebrarLinhas(ctx, texto, largura) {
   return linhas;
 }
 
-function textoMeme(ctx, tam, texto, onde, v) {
+function textoMeme(ctx, tam, texto, onde, v, borda) {
   texto = (texto || '').trim().toUpperCase();
   if (!texto) return;
   let px = Math.round(tam * v.tam);
-  const larg = tam * 0.92;
+  const larg = tam - 2 * borda - tam * 0.08;
   let linhas;
   // Diminui a letra até caber em no máximo 3 linhas.
   for (;;) {
-    ctx.font = `900 ${px}px "Arial Black", Impact, "Roboto Condensed", system-ui, sans-serif`;
+    ctx.font = `${px}px Anton, Impact, "Arial Black", sans-serif`;
     linhas = quebrarLinhas(ctx, texto, larg);
     const larga = Math.max(...linhas.map((l) => ctx.measureText(l).width));
     if ((linhas.length <= 3 && larga <= larg) || px <= 14) break;
     px = Math.round(px * 0.9);
   }
-  const alt = px * 1.08;
-  const margem = tam * 0.04;
-  let y = onde === 'cima' ? margem + px * 0.9 : tam - margem - (linhas.length - 1) * alt - px * 0.18;
+  const alt = px * 1.12;
+  const margem = borda + tam * 0.035;
+  let y = onde === 'cima' ? margem + px * 0.95 : tam - margem - (linhas.length - 1) * alt - px * 0.12;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.lineJoin = 'round';
   ctx.miterLimit = 2;
   const escuro = /^#(0|1|2|3)/i.test(v.cor);
   for (const l of linhas) {
-    ctx.lineWidth = Math.max(3, px * 0.2);
+    ctx.lineWidth = Math.max(4, px * 0.22);
     ctx.strokeStyle = escuro ? '#ffffff' : '#000000';
     ctx.strokeText(l, tam / 2, y);
     ctx.fillStyle = v.cor;
@@ -272,22 +306,117 @@ export async function mixarSom(m, corte, som) {
   return await ctx.startRendering();
 }
 
-// ---------- Gravar o MP4 ----------
+// ---------- Quadros (vídeo, GIF ou foto) ----------
+
+/** Percorre os quadros da figurinha em `fps` quadros por segundo: { i, t, fonte }. */
+async function* percorrerQuadros(m, corte, fps) {
+  const nq = Math.max(1, Math.round(corte.dur * fps));
+  if (m.tipo === 'video') {
+    const input = new Input({ source: new BlobSource(m.blob), formats: ALL_FORMATS });
+    let it = null;
+    try {
+      const vt = await input.getPrimaryVideoTrack();
+      const k = Math.min(1, (S * 2) / Math.min(vt.displayWidth, vt.displayHeight));
+      const sink = new CanvasSink(vt, {
+        width: Math.max(2, Math.round(vt.displayWidth * k)), height: Math.max(2, Math.round(vt.displayHeight * k)),
+        fit: 'fill', poolSize: 2
+      });
+      const tempos = [];
+      for (let i = 0; i < nq; i++) tempos.push(Math.min(m.dur - 0.001, corte.ini + i / fps));
+      it = sink.canvasesAtTimestamps(tempos)[Symbol.asyncIterator]();
+      let ultimo = null;
+      for (let i = 0; i < nq; i++) {
+        const r = await it.next();
+        const wc = r.done ? null : r.value;
+        if (wc) ultimo = { img: wc.canvas, w: wc.canvas.width, h: wc.canvas.height };
+        yield { i, n: nq, t: i / fps, fonte: ultimo };
+      }
+    } finally {
+      if (it && it.return) await it.return();
+      input.dispose && input.dispose();
+    }
+    return;
+  }
+  for (let i = 0; i < nq; i++) {
+    const t = i / fps;
+    const img = m.tipo === 'gif' ? quadroGif(m, t) : m.img;
+    yield { i, n: nq, t, fonte: { img, w: img.width, h: img.height } };
+  }
+}
 
 export class Cancelado extends Error {
   constructor() { super('Cancelado'); this.cancelado = true; }
 }
 
+// ---------- Figurinha animada (WebP) ----------
+
+// Tentativas de quadros por segundo × qualidade, da melhor para a mais leve, até caber em 500 KB.
+const TENTATIVAS = [[15, 0.82], [15, 0.68], [12, 0.58], [10, 0.5], [10, 0.38], [8, 0.3], [6, 0.22], [5, 0.14], [4, 0.08]];
+
 /**
- * Grava a figurinha como MP4 quadrado com som.
- * Devolve { mp4: Blob, thumb: Blob, codecAudio }.
+ * Cria a figurinha animada (WebP 512×512 com fundo transparente, até 500 KB).
+ * Devolve { webp: Blob, tray: Blob (PNG 96×96), capa: Blob (PNG 512×512 do meio) }.
  */
-export async function exportar(m, corte, visual, som, op = {}) {
+export async function criarFigurinha(m, corte, visual, op = {}) {
   const prog = op.aoProgresso || (() => {});
   const cancelado = op.cancelado || (() => false);
-  const W = S, H = S;
+  const tela = new OffscreenCanvas(S, S);
+  const ctx = tela.getContext('2d', { alpha: true });
+  const estatica = m.tipo === 'foto';
+  let tray = null, capa = null, melhor = null;
+  for (let k = 0; k < TENTATIVAS.length; k++) {
+    const [fpsMax, q] = TENTATIVAS[k];
+    // Foto parada: 2 quadros (o WhatsApp só aceita figurinha animada no pacote animado).
+    const fps = estatica ? 2 / corte.dur : Math.min(fpsMax, Math.floor(120 / corte.dur) || 1);
+    const quadros = [];
+    let anterior = null, tam = 0;
+    for await (const { i, n, fonte } of percorrerQuadros(m, corte, fps)) {
+      if (cancelado()) throw new Cancelado();
+      desenhar(ctx, S, fonte, visual, true);
+      if (!capa && i === Math.floor(n / 2)) {
+        capa = await tela.convertToBlob({ type: 'image/png' });
+        const t = new OffscreenCanvas(96, 96);
+        t.getContext('2d').drawImage(tela, 0, 0, 96, 96);
+        tray = await t.convertToBlob({ type: 'image/png' });
+      }
+      const blob = await tela.convertToBlob({ type: 'image/webp', quality: q });
+      if (blob.type !== 'image/webp') throw new Error('Este aparelho não consegue criar figurinha (WebP). Atualize o "Android System WebView".');
+      const dados = await dadosDoQuadro(blob);
+      const ms = Math.round(((i + 1) * 1000) / fps) - Math.round((i * 1000) / fps);
+      // Quadro igual ao anterior (GIF parado, foto): só aumenta o tempo do anterior.
+      if (anterior && !estatica && iguais(anterior.dados, dados)) anterior.ms += ms;
+      else { anterior = { dados, ms }; quadros.push(anterior); tam += dados.length + 32; }
+      if (i % 2 === 0) prog(Math.min(0.97, (k + (i + 1) / n) / (k + 1.6)), 'Criando a figurinha…');
+      if (tam > LIMITE_WEBP * 1.02) break; // já passou do limite: tenta mais leve
+    }
+    if (quadros.length === 1) quadros.push({ dados: quadros[0].dados, ms: (quadros[0].ms = Math.max(8, quadros[0].ms / 2)) });
+    const webp = montarWebpAnimado(quadros, S, S);
+    melhor = webp;
+    if (webp.size <= LIMITE_WEBP) return { webp, tray, capa, qualidade: q, fps };
+    // Muito acima do limite: pula tentativas.
+    if (webp.size > LIMITE_WEBP * 2.2 && k + 2 < TENTATIVAS.length) k++;
+  }
+  if (melhor && melhor.size <= 500 * 1024) return { webp: melhor, tray, capa };
+  throw new Error('A figurinha ficou pesada demais. Diminua a duração e tente de novo.');
+}
+
+function iguais(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 7) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+// ---------- Vídeo com som (MP4) ----------
+
+/**
+ * Grava o vídeo da figurinha com som (MP4 512×512), para o editor de figurinhas do WhatsApp pôr o som.
+ * Devolve { mp4: Blob, codecAudio }.
+ */
+export async function criarVideo(m, corte, visual, som, op = {}) {
+  const prog = op.aoProgresso || (() => {});
+  const cancelado = op.cancelado || (() => false);
   const bitrate = 3_000_000;
-  if (!(await canEncodeVideo('avc', { width: W, height: H, bitrate }))) {
+  if (!(await canEncodeVideo('avc', { width: S, height: S, bitrate }))) {
     throw new Error('Este celular não consegue gravar vídeo pelo app. Atualize o "Android System WebView" na Play Store.');
   }
   prog(0, 'Preparando o som…');
@@ -296,9 +425,8 @@ export async function exportar(m, corte, visual, som, op = {}) {
 
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
-  let input = null;
   try {
-    const quadro = new OffscreenCanvas(W, H);
+    const quadro = new OffscreenCanvas(S, S);
     const ctx = quadro.getContext('2d', { alpha: false });
     const videoSrc = new CanvasSource(quadro, { codec: 'avc', bitrate, keyFrameInterval: 1 });
     output.addVideoTrack(videoSrc, { frameRate: FPS });
@@ -310,61 +438,20 @@ export async function exportar(m, corte, visual, som, op = {}) {
     }
     await output.start();
     if (audioSrc) { await audioSrc.add(audio); audioSrc.close(); }
-
-    const nq = Math.max(1, Math.round(corte.dur * FPS));
-    let leitor = null;
-    if (m.tipo === 'video') {
-      input = new Input({ source: new BlobSource(m.blob), formats: ALL_FORMATS });
-      const vt = await input.getPrimaryVideoTrack();
-      const k = Math.min(1, (S * 2) / Math.min(vt.displayWidth, vt.displayHeight));
-      const sink = new CanvasSink(vt, {
-        width: Math.max(2, Math.round(vt.displayWidth * k)), height: Math.max(2, Math.round(vt.displayHeight * k)),
-        fit: 'fill', poolSize: 2
-      });
-      const tempos = [];
-      for (let i = 0; i < nq; i++) tempos.push(Math.min(m.dur - 0.001, corte.ini + i / FPS));
-      leitor = sink.canvasesAtTimestamps(tempos)[Symbol.asyncIterator]();
-    }
-    let ultimo = null;
-    let thumb = null;
-    const meio = Math.floor(nq / 2);
-    for (let i = 0; i < nq; i++) {
+    for await (const { i, n, t, fonte } of percorrerQuadros(m, corte, FPS)) {
       if (cancelado()) throw new Cancelado();
-      const t = i / FPS;
-      let fonte = null;
-      if (leitor) {
-        const r = await leitor.next();
-        const wc = r.done ? null : r.value;
-        if (wc) ultimo = { img: wc.canvas, w: wc.canvas.width, h: wc.canvas.height };
-        fonte = ultimo;
-      } else if (m.tipo === 'gif') {
-        const img = quadroGif(m, t);
-        fonte = { img, w: img.width, h: img.height };
-      } else {
-        fonte = { img: m.img, w: m.w, h: m.h };
-      }
-      desenhar(ctx, S, fonte, visual);
-      if (i === meio) thumb = await miniatura(quadro);
+      desenhar(ctx, S, fonte, visual, false);
       await videoSrc.add(t, 1 / FPS);
-      if (i % 3 === 0) prog(0.05 + (i / nq) * 0.93, `Gravando ${Math.round((i / nq) * 100)}%`);
+      if (i % 3 === 0) prog(0.05 + (i / n) * 0.93, `Gravando o vídeo com som ${Math.round((i / n) * 100)}%`);
     }
-    if (leitor && leitor.return) await leitor.return();
     videoSrc.close();
     prog(0.99, 'Finalizando…');
     await output.finalize();
-    return { mp4: new Blob([target.buffer], { type: 'video/mp4' }), thumb, codecAudio };
+    return { mp4: new Blob([target.buffer], { type: 'video/mp4' }), codecAudio };
   } catch (e) {
     try { if (output.state !== 'finalized') await output.cancel(); } catch (x) { /* nada */ }
     throw e;
-  } finally {
-    input && input.dispose && input.dispose();
   }
-}
-
-async function miniatura(quadro) {
-  const c = new OffscreenCanvas(256, 256);
-  c.getContext('2d').drawImage(quadro, 0, 0, 256, 256);
-  return c.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
 }
 
 export function tempoTexto(s) {

@@ -3,8 +3,11 @@ package io.github.andersonrocharsrr_code.figurinha;
 import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
+import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -12,6 +15,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 
+import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSObject;
@@ -19,6 +23,8 @@ import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -29,6 +35,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -36,9 +43,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Parte nativa do Figurinha com Som: o vídeo da figurinha é montado no app (tela web) e chega aqui em pedaços.
- * Ao concluir, vai para a galeria (Filmes › Figurinha com Som), de onde o WhatsApp pega para criar a figurinha.
- * Também abre o WhatsApp e compartilha o vídeo direto com ele.
+ * Parte nativa do Figurinha com Som:
+ * - guarda as figurinhas (.webp) e o pacotes.json que o StickerProvider entrega ao WhatsApp,
+ *   e pede ao WhatsApp para adicionar o pacote;
+ * - o vídeo com som chega em pedaços e vai para a galeria (Filmes › Figurinha com Som),
+ *   de onde o editor de figurinhas do WhatsApp pega para pôr o som;
+ * - abre o WhatsApp e compartilha o vídeo direto com ele.
  */
 @CapacitorPlugin(
     name = "Galeria",
@@ -244,6 +254,156 @@ public class GaleriaPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Não consegui compartilhar");
         }
+    }
+
+    // ---------- Pacote de figurinhas do WhatsApp ----------
+
+    private File pastaFigs() throws IOException {
+        File p = new File(getContext().getFilesDir(), StickerProvider.PASTA);
+        if (!p.exists() && !p.mkdirs()) throw new IOException("sem pasta das figurinhas");
+        return p;
+    }
+
+    private static boolean nomeValido(String n) {
+        return n != null && n.matches("[A-Za-z0-9_.-]+") && !n.contains("..");
+    }
+
+    /** Grava uma figurinha (.webp) ou ícone (.png) do pacote. */
+    @PluginMethod
+    public void gravarFig(PluginCall call) {
+        String nome = call.getString("nome", "");
+        String dados = call.getString("dados", "");
+        fila.execute(() -> {
+            if (!nomeValido(nome)) { call.reject("Nome inválido"); return; }
+            try (OutputStream out = new FileOutputStream(new File(pastaFigs(), nome))) {
+                out.write(Base64.decode(dados, Base64.DEFAULT));
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Não consegui guardar a figurinha: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void apagarFig(PluginCall call) {
+        String nome = call.getString("nome", "");
+        fila.execute(() -> {
+            try {
+                if (nomeValido(nome)) new File(pastaFigs(), nome).delete();
+            } catch (Exception ignored) {}
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void listarFigs(PluginCall call) {
+        fila.execute(() -> {
+            JSArray lista = new JSArray();
+            try {
+                File[] fs = pastaFigs().listFiles();
+                if (fs != null) for (File f : fs) lista.put(f.getName());
+            } catch (Exception ignored) {}
+            JSObject r = new JSObject();
+            r.put("arquivos", lista);
+            call.resolve(r);
+        });
+    }
+
+    /** Grava a lista de pacotes (pacotes.json) e avisa o WhatsApp que mudou. */
+    @PluginMethod
+    public void gravarPacotes(PluginCall call) {
+        String json = call.getString("json", "{}");
+        fila.execute(() -> {
+            try {
+                File f = new File(pastaFigs(), "pacotes.json");
+                File tmp = new File(pastaFigs(), "pacotes.json.tmp");
+                try (OutputStream out = new FileOutputStream(tmp)) {
+                    out.write(json.getBytes(StandardCharsets.UTF_8));
+                }
+                if (!tmp.renameTo(f)) throw new IOException("não troquei o arquivo");
+                getContext().getContentResolver().notifyChange(
+                    Uri.parse("content://" + StickerProvider.autoridade(getContext()) + "/metadata"), null);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Não consegui guardar o pacote: " + e.getMessage());
+            }
+        });
+    }
+
+    private boolean instalado(String pacote) {
+        try {
+            getContext().getPackageManager().getPackageInfo(pacote, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** O WhatsApp (normal ou Business) já tem este pacote? */
+    private boolean jaAdicionado(String whats, String id) {
+        Uri uri = new Uri.Builder().scheme("content")
+            .authority(whats + ".provider.sticker_whitelist_check")
+            .appendPath("is_whitelisted")
+            .appendQueryParameter("authority", StickerProvider.autoridade(getContext()))
+            .appendQueryParameter("identifier", id)
+            .build();
+        try (Cursor c = getContext().getContentResolver().query(uri, null, null, null, null)) {
+            return c != null && c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow("result")) == 1;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** { instalado, adicionado } para o pacote "id". */
+    @PluginMethod
+    public void noWhatsApp(PluginCall call) {
+        String id = call.getString("id", "");
+        boolean inst = false, adic = false;
+        for (String p : WHATSAPP) {
+            if (!instalado(p)) continue;
+            inst = true;
+            if (jaAdicionado(p, id)) adic = true;
+        }
+        JSObject r = new JSObject();
+        r.put("instalado", inst);
+        r.put("adicionado", adic);
+        call.resolve(r);
+    }
+
+    /** Pede ao WhatsApp para adicionar (ou atualizar) o pacote. */
+    @PluginMethod
+    public void adicionarAoWhatsApp(PluginCall call) {
+        String id = call.getString("id", "");
+        String nome = call.getString("nome", "Figurinha com Som");
+        String destino = null;
+        for (String p : WHATSAPP) if (instalado(p) && !jaAdicionado(p, id)) { destino = p; break; }
+        if (destino == null) for (String p : WHATSAPP) if (instalado(p)) { destino = p; break; }
+        if (destino == null) { call.reject("WhatsApp não encontrado neste celular"); return; }
+        Intent i = new Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK");
+        i.putExtra("sticker_pack_id", id);
+        i.putExtra("sticker_pack_authority", StickerProvider.autoridade(getContext()));
+        i.putExtra("sticker_pack_name", nome);
+        i.setPackage(destino);
+        try {
+            startActivityForResult(call, i, "voltouDoWhatsApp");
+        } catch (Exception e) {
+            call.reject("Este WhatsApp não aceitou o pacote. Atualize o WhatsApp.");
+        }
+    }
+
+    @ActivityCallback
+    private void voltouDoWhatsApp(PluginCall call, ActivityResult res) {
+        if (call == null) return;
+        JSObject r = new JSObject();
+        if (res.getResultCode() == Activity.RESULT_OK) {
+            r.put("ok", true);
+        } else {
+            Intent d = res.getData();
+            String erro = d != null ? d.getStringExtra("validation_error") : null;
+            r.put("ok", false);
+            if (erro != null) r.put("erro", erro);
+        }
+        call.resolve(r);
     }
 
     /** Apaga sobras de arquivos temporários de vezes anteriores. */
