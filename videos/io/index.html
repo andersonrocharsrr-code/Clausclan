@@ -15,7 +15,7 @@ uniform vec3 Lm;         // luz na luazinha
 uniform float agua;      // turbulência do ar
 
 uniform vec2 PM;  const float RMm = 0.045;  // luazinha (Amalteia), voando na frente de Io
-const vec2 PJ = vec2(-43.5, 2.0);  const float RJ = 39.0;   // Júpiter (39x Io); Io logo ao lado direito dele    // Júpiter, bem à direita
+const vec2 PJ = vec2(-66.0, 3.0);  const float RJ = 60.0;   // Júpiter bem maior; Io um pontinho logo ao lado direito    // Júpiter, bem à direita
 
 float h31(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 vec3 h33(vec3 p){ return vec3(h31(p),h31(p+19.19),h31(p+47.7)); }
@@ -92,7 +92,7 @@ void main(){
   }
   vec2 p = cen + uv*zoom;
   float px = 2.0*zoom/res.y;
-  vec3 col = vec3(.002,.003,.005) + estrelas2(p, 2.0*zoom/res.y)*.8;   // espaço escuro, poucas estrelas
+  vec3 col = vec3(0.0);   // espaço preto, sem estrelas
 
   // Júpiter (atrás de tudo)
   { vec2 q=(p-PJ)/RJ; float d2=dot(q,q);
@@ -173,10 +173,10 @@ window.render=function(t){
   // afastamento: luazinha voando na frente de Io → Io inteira → Júpiter inteiro, Io um pontinho ao lado
   const pm=[0.30+0.010*t, 0.28-0.004*t];                 // a luazinha voa devagar sobre Io
   const k=seg(t,0.3,19.4); const ke=k*k*(3-2*k)*0.55+k*0.45;
-  const zoom=Math.exp(lerp(Math.log(0.07),Math.log(82.0),ke));
+  const zoom=Math.exp(lerp(Math.log(0.07),Math.log(124.0),ke));
   const lz=Math.log(zoom);
-  const kc1=ease((lz-Math.log(0.4))/(Math.log(2.0)-Math.log(0.4))), kc2=ease((lz-Math.log(3.0))/(Math.log(82.0)-Math.log(3.0)));
-  let cx=lerp(lerp(pm[0],0.0,kc1),-39.0,kc2); const cy=lerp(lerp(pm[1],0.0,kc1),1.5,kc2);
+  const kc1=ease((lz-Math.log(0.4))/(Math.log(2.0)-Math.log(0.4))), kc2=ease((lz-Math.log(3.0))/(Math.log(124.0)-Math.log(3.0)));
+  let cx=lerp(lerp(pm[0],0.0,kc1),-60.0,kc2); const cy=lerp(lerp(pm[1],0.0,kc1),2.5,kc2);
   cx=Math.max(cx, Math.min(0.0, 1.6-0.90*zoom*0.5625));   // Io sempre dentro da tela, do lado direito
   const tr=0.004*zoom;   // tremidinha do telescópio
   gl.viewport(0,0,W,Hh);
