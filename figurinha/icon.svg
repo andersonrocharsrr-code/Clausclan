@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#12101a"/>
+  <!-- figurinha com a ponta dobrada -->
+  <path d="M120 96h220l76 76v204a40 40 0 0 1-40 40H120a40 40 0 0 1-40-40V136a40 40 0 0 1 40-40z" fill="#ffd23f"/>
+  <path d="M340 96v52a24 24 0 0 0 24 24h52z" fill="#e0a800"/>
+  <!-- rosto rindo -->
+  <path d="M150 210q24-30 48 0" fill="none" stroke="#12101a" stroke-width="18" stroke-linecap="round"/>
+  <path d="M242 210q24-30 48 0" fill="none" stroke="#12101a" stroke-width="18" stroke-linecap="round"/>
+  <path d="M140 262h160q0 92-80 92t-80-92z" fill="#12101a"/>
+  <path d="M168 318q52 26 104 0q-8 30-52 32t-52-32z" fill="#ff4d6d"/>
+  <!-- ondas de som -->
+  <path d="M366 250q22 34 0 68" fill="none" stroke="#25d366" stroke-width="20" stroke-linecap="round"/>
+  <path d="M404 220q44 64 0 128" fill="none" stroke="#25d366" stroke-width="20" stroke-linecap="round"/>
+</svg>
