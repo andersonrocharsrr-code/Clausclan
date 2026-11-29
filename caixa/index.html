@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Caixa">
-  <link rel="stylesheet" href="style.css?v=97">
+  <link rel="stylesheet" href="style.css?v=98">
 </head>
 <body>
   <!-- Introdução ao abrir: a maquininha imprime a nota do fechamento, o carimbo "FECHADO" bate e aparece o nome. Um toque pula. -->
@@ -344,6 +344,7 @@
       <p class="muted small">Uma nota por lançamento. O recebido entra no recebimento; a nota inteira sai das notas em branco.
         Entra no dia escolhido em "Dia do relatório".</p>
       <div class="grid">
+        <label class="parc-cliente">Cliente (nome e sobrenome)<input data-parc="cliente" enterkeyhint="done" autocomplete="off" autocapitalize="words" placeholder="Ex.: Maria Souza"></label>
         <label>Valor da nota (R$)<input data-parc="valorNota" enterkeyhint="done" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
         <label>Recebido (R$)<input data-parc="valor" enterkeyhint="done" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
         <label>Devolução (R$)<input data-parc="devolucao" enterkeyhint="done" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
@@ -1079,6 +1080,6 @@
   <script src="vendor/nacl-fast.min.js?v=1"></script>
   <script src="licenca-config.js?v=2"></script>
   <script src="versao-app.js?v=1"></script>
-  <script type="module" src="app.js?v=123"></script>
+  <script type="module" src="app.js?v=124"></script>
 </body>
 </html>
