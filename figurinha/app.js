@@ -68,12 +68,17 @@ function montarPacotes(figs) {
       emojis: f.emojis && f.emojis.length ? f.emojis : ['😂'],
       texto: [f.proj && f.proj.visual.textoCima, f.proj && f.proj.visual.textoBaixo].filter(Boolean).join(' ') || 'Figurinha'
     }));
+    // Menos de 3: repete as figurinhas, cada cópia com o arquivo um pouco diferente
+    // (o WhatsApp recusa o pacote com arquivos idênticos).
+    const copias = [];
     for (let c = 2; figurinhas.length < 3; c++) {
-      const orig = figurinhas[(c - 2) % grupo.length];
-      figurinhas.push({ ...orig, arquivo: orig.arquivo.replace('.webp', `~${c}.webp`) });
+      const k = (c - 2) % grupo.length;
+      const arquivo = `${grupo[k].id}_c${c}.webp`;
+      figurinhas.push({ ...figurinhas[k], arquivo });
+      copias.push({ arquivo, fig: grupo[k], c });
     }
     pacotes.push({
-      id, n, grupo,
+      id, n, grupo, copias,
       nome: n === 1 ? 'Figurinha com Som' : 'Figurinha com Som ' + n,
       editor: 'Figurinha com Som',
       icone: `tray_${id}_${grupo[0].id}.png`,
@@ -94,15 +99,30 @@ async function sincronizarPacotes(figs) {
   for (const p of pacotes) {
     precisa.set(p.icone, p.grupo[0].tray);
     for (const f of p.grupo) precisa.set(f.id + '.webp', f.webp);
+    for (const cp of p.copias) precisa.set(cp.arquivo, () => copiaDiferente(cp.fig.webp, cp.c));
   }
-  for (const [nome, blob] of precisa) {
-    if (!tem.has(nome) && blob) await galeria.gravarFig({ nome, dados: await paraBase64(blob) });
+  for (const [nome, fonte] of precisa) {
+    if (tem.has(nome) || !fonte) continue;
+    const blob = typeof fonte === 'function' ? await fonte() : fonte;
+    await galeria.gravarFig({ nome, dados: await paraBase64(blob) });
   }
   for (const nome of tem) {
     if (!precisa.has(nome) && /\.(webp|png)$/.test(nome)) await galeria.apagarFig({ nome }).catch(() => {});
   }
-  await galeria.gravarPacotes({ json: JSON.stringify({ pacotes: pacotes.map(({ grupo, n, ...p }) => p) }) });
+  await galeria.gravarPacotes({ json: JSON.stringify({ pacotes: pacotes.map(({ grupo, n, copias, ...p }) => p) }) });
   return pacotes;
+}
+
+/** Mesma figurinha com outros bytes: muda só a cor de fundo do ANIM (invisível, o fundo é transparente). */
+async function copiaDiferente(blob, c) {
+  const u8 = new Uint8Array(await blob.arrayBuffer());
+  for (let p = 12; p + 8 < u8.length;) {
+    const id = String.fromCharCode(u8[p], u8[p + 1], u8[p + 2], u8[p + 3]);
+    const tam = u8[p + 4] | (u8[p + 5] << 8) | (u8[p + 6] << 16) | (u8[p + 7] << 24);
+    if (id === 'ANIM') { u8[p + 8] = c & 255; u8[p + 9] = (c >> 8) & 255; break; }
+    p += 8 + tam + (tam & 1);
+  }
+  return new Blob([u8], { type: 'image/webp' });
 }
 
 async function adicionarAoWhatsApp(pacote) {
@@ -117,7 +137,11 @@ async function adicionarAoWhatsApp(pacote) {
     esconderCarregando();
     const r = await galeria.adicionarAoWhatsApp({ id: p.id, nome: p.nome });
     if (r && r.ok) { vibrar(); aviso('Pronto! Está no WhatsApp 🎉', 3200); }
-    else if (r && r.erro) aviso('O WhatsApp recusou: ' + r.erro, 6000);
+    else if (r && r.erro) {
+      aviso(p.grupo.length < 3
+        ? `O WhatsApp não aceitou o pacote com ${p.grupo.length === 1 ? '1 figurinha' : '2 figurinhas'}. Crie mais ${3 - p.grupo.length} e tente de novo.`
+        : 'O WhatsApp recusou: ' + r.erro, 7000);
+    }
   } catch (e) {
     esconderCarregando();
     aviso(e.message || 'Não consegui mandar para o WhatsApp.', 4500);
