@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Figurinha com Som</title>
+  <meta name="description" content="Cria figurinhas animadas de meme e manda direto para o WhatsApp, também com som.">
+  <meta name="theme-color" content="#0e0c15">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=2">
+  <script type="importmap">{ "imports": { "mediabunny": "./vendor/mediabunny.min.mjs" } }</script>
+</head>
+<body>
+  <div class="app">
+
+    <!-- Início -->
+    <section id="pgInicio" class="pagina">
+      <header class="topo">
+        <div class="marca"><img src="icon.svg" alt=""><b>Figurinha<span> com Som</span></b></div>
+        <button id="ajuda" class="ic-btn" type="button" aria-label="Ajuda">?</button>
+      </header>
+      <div class="rolar">
+        <div id="semWebCodecs" class="aviso" hidden>
+          Este navegador não consegue criar figurinhas. Use o app no Android.
+        </div>
+
+        <div id="boasVindas" class="boas-vindas" hidden>
+          <div class="bv-arte"><img src="icon.svg" alt=""></div>
+          <h1>Suas figurinhas<br>de meme, <em>com som</em></h1>
+          <p>Escolha um vídeo, GIF ou foto. O app cria a figurinha e manda para o WhatsApp.</p>
+          <ol class="bv-passos">
+            <li><b>1</b>Escolha da galeria</li>
+            <li><b>2</b>Corte, texto e som</li>
+            <li><b>3</b>Adicione ao WhatsApp</li>
+          </ol>
+        </div>
+
+        <div id="pacotes"></div>
+
+        <div id="secFigs" hidden>
+          <h2 class="titulo-sec">Minhas figurinhas <span id="contaFigs"></span></h2>
+          <div id="grade" class="grade"></div>
+        </div>
+      </div>
+      <button id="nova" class="fab" type="button"><span>＋</span>Criar figurinha</button>
+    </section>
+
+    <!-- Editor -->
+    <section id="pgEditor" class="pagina" hidden>
+      <header class="topo">
+        <button id="voltar" class="ic-btn" type="button" aria-label="Fechar">✕</button>
+        <b class="topo-titulo" id="edTitulo">Criar figurinha</b>
+        <span class="ic-btn fantasma"></span>
+      </header>
+      <div class="palco">
+        <div class="moldura xadrez">
+          <canvas id="tela" width="512" height="512" aria-label="Prévia da figurinha"></canvas>
+          <button id="tocar" class="tocar" type="button" aria-label="Tocar">▶</button>
+          <span id="tempoInfo" class="tempo-info">0,0 s</span>
+          <span id="somInfo" class="som-info">🔊</span>
+        </div>
+      </div>
+      <nav class="abas" role="tablist">
+        <button type="button" data-aba="cortar" class="ativa"><i>✂️</i>Cortar</button>
+        <button type="button" data-aba="som"><i>🔊</i>Som</button>
+        <button type="button" data-aba="texto"><i>Aa</i>Texto</button>
+        <button type="button" data-aba="estilo"><i>✨</i>Estilo</button>
+      </nav>
+      <div class="painel">
+        <div data-painel="cortar">
+          <div id="linhaCorte" class="linha-corte"><div id="faixaCorte" class="faixa-corte"></div></div>
+          <label class="campo" id="campoIni">
+            <span>Começa em <b id="iniTxt">0,0 s</b></span>
+            <input id="ini" type="range" min="0" max="10" step="0.05" value="0">
+          </label>
+          <label class="campo">
+            <span>Duração <b id="durTxt">3,0 s</b></span>
+            <input id="dur" type="range" min="0.5" max="10" step="0.1" value="3">
+          </label>
+          <div class="chips" id="chipsDur">
+            <button type="button" data-dur="2">2 s</button>
+            <button type="button" data-dur="3">3 s</button>
+            <button type="button" data-dur="5">5 s</button>
+            <button type="button" data-dur="8">8 s</button>
+          </div>
+        </div>
+
+        <div data-painel="som" hidden>
+          <div class="opcoes" id="modosSom">
+            <button type="button" data-modo="original"><i>🎬</i>Som do vídeo</button>
+            <button type="button" data-modo="voz"><i>🎤</i>Gravar voz</button>
+            <button type="button" data-modo="arquivo"><i>🎵</i>Áudio do celular</button>
+            <button type="button" data-modo="nenhum"><i>🔇</i>Sem som</button>
+          </div>
+          <div id="somVoz" class="som-bloco" hidden>
+            <button id="gravar" class="gravar" type="button"><span class="bola"></span><span id="gravarTxt">Toque para gravar</span></button>
+            <small class="fraco">Até 10 segundos. Fale perto do celular.</small>
+          </div>
+          <div id="somArquivo" class="som-bloco" hidden>
+            <button id="escolherAudio" class="btn-sec" type="button">Escolher áudio ou vídeo…</button>
+            <small id="audioNome" class="fraco">Áudio de meme, música ou o som de outro vídeo.</small>
+          </div>
+          <label class="campo" id="campoSomIni" hidden>
+            <span>O som começa em <b id="somIniTxt">0,0 s</b></span>
+            <input id="somIni" type="range" min="0" max="10" step="0.05" value="0">
+          </label>
+          <label class="campo" id="campoVol">
+            <span>Volume <b id="volTxt">100%</b></span>
+            <input id="vol" type="range" min="0" max="2" step="0.05" value="1">
+          </label>
+        </div>
+
+        <div data-painel="texto" hidden>
+          <label class="campo"><span>Texto em cima</span><input id="textoCima" type="text" maxlength="80" placeholder="Ex.: QUANDO O PIX CAI" autocomplete="off"></label>
+          <label class="campo"><span>Texto embaixo</span><input id="textoBaixo" type="text" maxlength="80" placeholder="Ex.: KKKKKK" autocomplete="off"></label>
+          <div class="chips cores" id="coresTexto">
+            <button type="button" data-cor="#ffffff" style="--c:#ffffff" aria-label="Branco"></button>
+            <button type="button" data-cor="#ffd23f" style="--c:#ffd23f" aria-label="Amarelo"></button>
+            <button type="button" data-cor="#25d366" style="--c:#25d366" aria-label="Verde"></button>
+            <button type="button" data-cor="#ff4d8d" style="--c:#ff4d8d" aria-label="Rosa"></button>
+            <button type="button" data-cor="#5ab4ff" style="--c:#5ab4ff" aria-label="Azul"></button>
+            <button type="button" data-cor="#111111" style="--c:#111111" aria-label="Preto"></button>
+          </div>
+          <label class="campo"><span>Tamanho</span><input id="tamTexto" type="range" min="0.07" max="0.24" step="0.005" value="0.14"></label>
+        </div>
+
+        <div data-painel="estilo" hidden>
+          <span class="rotulo">Forma</span>
+          <div class="formas" id="formas">
+            <button type="button" data-forma="redondo"><i class="f-redondo"></i>Arredondada</button>
+            <button type="button" data-forma="circulo"><i class="f-circulo"></i>Círculo</button>
+            <button type="button" data-forma="quadrado"><i class="f-quadrado"></i>Quadrada</button>
+          </div>
+          <label class="interruptor">
+            <span>Borda branca de figurinha</span>
+            <input id="borda" type="checkbox" checked><i></i>
+          </label>
+          <div class="seg" id="encaixe">
+            <button type="button" data-enc="cobrir">Preencher</button>
+            <button type="button" data-enc="caber">Imagem inteira</button>
+          </div>
+          <label class="campo"><span>Zoom <small class="fraco">(ou use dois dedos na figurinha)</small></span><input id="zoom" type="range" min="0.3" max="4" step="0.01" value="1"></label>
+          <span class="rotulo">Fundo</span>
+          <div class="chips cores" id="coresFundo">
+            <button type="button" data-cor="transparente" class="transp" aria-label="Transparente"></button>
+            <button type="button" data-cor="#ffffff" style="--c:#ffffff" aria-label="Branco"></button>
+            <button type="button" data-cor="#000000" style="--c:#000000" aria-label="Preto"></button>
+            <button type="button" data-cor="#ffd23f" style="--c:#ffd23f" aria-label="Amarelo"></button>
+            <button type="button" data-cor="#ff8fb1" style="--c:#ff8fb1" aria-label="Rosa"></button>
+            <button type="button" data-cor="#8fd3ff" style="--c:#8fd3ff" aria-label="Azul"></button>
+          </div>
+          <button id="centralizar" class="btn-sec" type="button">Centralizar de novo</button>
+        </div>
+      </div>
+      <div class="rodape">
+        <button id="pronto" class="btn-criar" type="button">Criar figurinha <span>✨</span></button>
+      </div>
+    </section>
+
+    <!-- Folha de baixo -->
+    <div id="folha" class="folha" hidden>
+      <div class="folha-caixa" role="dialog" aria-modal="true">
+        <span class="folha-alca"></span>
+        <button id="folhaFechar" class="folha-fechar" type="button" aria-label="Fechar">✕</button>
+        <div id="folhaConteudo"></div>
+      </div>
+    </div>
+
+    <!-- Trabalhando -->
+    <div id="progresso" class="progresso" hidden>
+      <div class="progresso-caixa">
+        <div class="anel"></div>
+        <b id="progTxt">Criando…</b>
+        <div class="barra"><i id="progBarra"></i></div>
+        <button id="cancelar" class="btn-sec" type="button">Cancelar</button>
+      </div>
+    </div>
+
+    <div id="aviso" class="toast" hidden></div>
+
+    <input id="arqMidia" type="file" accept="video/*,image/*" hidden>
+    <input id="arqAudio" type="file" accept="audio/*,video/*" hidden>
+  </div>
+  <script type="module" src="app.js?v=3"></script>
+</body>
+</html>

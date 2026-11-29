@@ -95,6 +95,15 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   No Playwright, para baixar o modelo, lance o Chromium com `proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' }`.
   O app abre na tela inicial (vários projetos, em `localStorage` `editor.projetos` + `editor.p.<id>`); no teste toque em `#novoProjeto` antes de `#comecar`.
   Embaixo: abas Editar/Áudio/Texto/Efeitos/Formato. Ímã: arrastar música e alças gruda nos começos/fins e na linha branca, com vibração (`@capacitor/haptics`).
+- **Figurinha com Som** (`figurinha/` + `figurinha-android/`): cria a figurinha animada (WebP 512×512 até 500 KB,
+  `criarFigurinha` em `motor.js` + `webp.js`) com corte, texto de meme (fonte Anton), forma/borda/fundo transparente, e
+  **adiciona direto ao WhatsApp** pelo pacote oficial (`StickerProvider.java`, pacotes `figsom_N` de até 30; com menos de 3
+  o app repete as figurinhas, nomes `id~N.webp`). Editar gera arquivo novo (o WhatsApp guarda pelo nome).
+  Som: o WhatsApp ainda não deixa outros apps porem som no pacote (WhatsApp/stickers#1163); "Mandar com som" gera o MP4
+  512×512 com som (`criarVideo`) em Filmes › Figurinha com Som para o editor de figurinhas do WhatsApp. Quando a API sair, ligar aqui.
+  APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/figurinha/figurinha.apk
+  Para testar: `cd figurinha && python3 -m http.server 8767` (no Chromium o som sai em Opus; no Android, AAC).
+  Foto/GIF começam "Sem som"; no teste de voz toque em `#modosSom [data-modo="voz"]` antes de `#gravar`.
 A mesma regra vale: testar, PR, merge só quando o Anderson mandar.
 
 ## Vídeos documentários (ex.: Pearl Harbor)

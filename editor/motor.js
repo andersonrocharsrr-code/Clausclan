@@ -140,7 +140,7 @@ async function canvasParaUrl(canvas) {
 }
 
 /** Tira de miniaturas para a linha do tempo: [{ t, url }] ao longo do vídeo (até ~30). */
-export async function tiras(blob, tipo, dur) {
+export async function tiras(blob, tipo, dur, aoParcial) {
   if (tipo === 'foto') {
     const u = await miniatura(blob, 'foto');
     return u ? [{ t: 0, url: u }] : [];
@@ -150,15 +150,49 @@ export async function tiras(blob, tipo, dur) {
     const vt = await input.getPrimaryVideoTrack();
     if (!vt || !(await vt.canDecode())) return [];
     const ini = await vt.getFirstTimestamp();
-    const passo = Math.max(0.5, (dur || 1) / 30);
+    const passo = Math.max(1, (dur || 1) / 24);
     const ts = [];
     for (let t = ini; t < (dur || 1) - 0.05 || ts.length === 0; t += passo) ts.push(t);
     const sink = new CanvasSink(vt, { width: 72, height: 100, fit: 'cover' });
     const r = [];
     for await (const wc of sink.canvasesAtTimestamps(ts)) {
-      if (wc) r.push({ t: wc.timestamp, url: await canvasParaUrl(wc.canvas) });
+      if (wc) {
+        r.push({ t: wc.timestamp, url: await canvasParaUrl(wc.canvas) });
+        if (aoParcial && (r.length === 1 || r.length % 4 === 0)) aoParcial(r.slice()); // vai mostrando aos poucos
+      }
     }
     return r;
+  } finally {
+    input.dispose && input.dispose();
+  }
+}
+
+/**
+ * Relevo do som: o volume mais alto de cada pedacinho (porSeg por segundo), de 0 a 1.
+ * Lê o som em partes (não carrega o arquivo inteiro na memória).
+ */
+export async function picosDoSom(blob, porSeg = 20) {
+  const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+  try {
+    const at = await input.getPrimaryAudioTrack();
+    if (!at || !(await at.canDecode())) return null;
+    const dur = await input.computeDuration();
+    const picos = new Float32Array(Math.max(1, Math.ceil(dur * porSeg)));
+    const sink = new AudioBufferSink(at);
+    for await (const { buffer, timestamp } of sink.buffers()) {
+      const d = buffer.getChannelData(0);
+      const taxa = buffer.sampleRate;
+      const porPico = taxa / porSeg;
+      for (let i = 0; i < d.length; i += 16) { // pula amostras: só precisa do contorno
+        const k = Math.floor((timestamp + i / taxa) * porSeg);
+        if (k >= 0 && k < picos.length) { const v = Math.abs(d[i]); if (v > picos[k]) picos[k] = v; }
+      }
+      void porPico;
+    }
+    let max = 0;
+    for (const v of picos) if (v > max) max = v;
+    if (max > 0) for (let k = 0; k < picos.length; k++) picos[k] = Math.min(1, picos[k] / max);
+    return { porSeg, picos };
   } finally {
     input.dispose && input.dispose();
   }
@@ -245,20 +279,40 @@ export function ativosEm(linha, t) {
 // ---------- Desenho de um quadro ----------
 
 let tmpBlur = null;
+const blurPrevia = new Map(); // na prévia: fundo desfocado guardado por fonte (refeito a cada 0,3 s)
 
 /** Fundo desfocado barato: desenha pequeno e estica (fica borrado sem custo). */
-function fundoDesfocado(ctx, img, iw, ih, x, y, w, h, filtro) {
-  if (!tmpBlur) tmpBlur = new OffscreenCanvas(48, 48);
+function fundoDesfocado(ctx, img, iw, ih, x, y, w, h, filtro, previa) {
   const tw = 48, th = Math.max(8, Math.round(48 * h / w));
-  tmpBlur.width = tw; tmpBlur.height = th;
-  const t = tmpBlur.getContext('2d');
-  const s = Math.max(tw / iw, th / ih);
-  t.filter = filtro && filtro !== 'none' ? filtro : 'none';
-  t.drawImage(img, (tw - iw * s) / 2, (th - ih * s) / 2, iw * s, ih * s);
+  let fonte;
+  if (previa) {
+    // Na prévia o fundo borrado quase não muda: refaz no máximo a cada 0,3 s (antes era a cada quadro).
+    const agora = performance.now();
+    let c = blurPrevia.get(img);
+    if (!c || c.cv.height !== th || agora - c.t > 300) {
+      if (!c) { c = { cv: new OffscreenCanvas(tw, th), t: 0 }; blurPrevia.set(img, c); if (blurPrevia.size > 12) blurPrevia.delete(blurPrevia.keys().next().value); }
+      if (c.cv.height !== th) c.cv.height = th;
+      const t = c.cv.getContext('2d');
+      const s = Math.max(tw / iw, th / ih);
+      t.filter = filtro && filtro !== 'none' ? filtro : 'none';
+      t.drawImage(img, (tw - iw * s) / 2, (th - ih * s) / 2, iw * s, ih * s);
+      c.t = agora;
+    }
+    fonte = c.cv;
+  } else {
+    if (!tmpBlur) tmpBlur = new OffscreenCanvas(tw, th);
+    if (tmpBlur.width !== tw) tmpBlur.width = tw;   // só muda o tamanho quando precisa
+    if (tmpBlur.height !== th) tmpBlur.height = th;
+    const t = tmpBlur.getContext('2d');
+    const s = Math.max(tw / iw, th / ih);
+    t.filter = filtro && filtro !== 'none' ? filtro : 'none';
+    t.drawImage(img, (tw - iw * s) / 2, (th - ih * s) / 2, iw * s, ih * s);
+    fonte = tmpBlur;
+  }
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(tmpBlur, x, y, w, h);
+  ctx.drawImage(fonte, x, y, w, h);
   ctx.fillStyle = 'rgba(0,0,0,.28)';
   ctx.fillRect(x, y, w, h);
   ctx.restore();
@@ -277,8 +331,10 @@ function desenharMidia(ctx, img, iw, ih, x, y, w, h, o) {
   ctx.beginPath();
   if (o.raio && ctx.roundRect) ctx.roundRect(x, y, w, h, o.raio); else ctx.rect(x, y, w, h);
   ctx.clip();
-  if (ajustar && o.fundo !== 'nenhum') {
-    if (o.fundo === 'desfocado') fundoDesfocado(ctx, img, iw, ih, x, y, w, h, o.filtro);
+  // O fundo só aparece se a imagem não cobre o espaço todo (vídeo no mesmo formato da tela: pula).
+  const cobre = ew * s >= w - 1 && eh * s >= h - 1;
+  if (ajustar && o.fundo !== 'nenhum' && !cobre) {
+    if (o.fundo === 'desfocado') fundoDesfocado(ctx, img, iw, ih, x, y, w, h, o.filtro, o.previa);
     else { ctx.fillStyle = o.fundo === 'branco' ? '#fff' : '#000'; ctx.fillRect(x, y, w, h); }
   }
   ctx.translate(x + w / 2 + (o.desloc ? o.desloc * w : 0), y + h / 2);
@@ -347,7 +403,8 @@ function desenharTexto(ctx, W, H, tx, alfa) {
  * Desenha o quadro do tempo t. `imagem(chave, tempoOrigem)` devolve { img, w, h } ou null.
  * Usado igual na prévia (com <video>) e ao salvar (com os quadros decodificados).
  */
-export function desenharQuadro(ctx, W, H, projeto, linha, midias, t, imagem) {
+export function desenharQuadro(ctx, W, H, projeto, linha, midias, t, imagem, op) {
+  const previa = !!(op && op.previa);
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.filter = 'none';
@@ -396,7 +453,7 @@ export function desenharQuadro(ctx, W, H, projeto, linha, midias, t, imagem) {
           return;
         }
         const im = imagem(c.id + ':' + k, tempoOrigem(c, cel, a.local, midias));
-        if (im) desenharMidia(ctx, im.img, im.w, im.h, x + desloc * W, y, w, h, {
+        if (im) desenharMidia(ctx, im.img, im.w, im.h, x + desloc * W, y, w, h, { previa,
           filtro, raio, zoom: (cel.zoom || 1) * zoom, girar: cel.girar, espelhar: cel.espelhar, ajuste: 'preencher'
         });
       });
@@ -405,7 +462,7 @@ export function desenharQuadro(ctx, W, H, projeto, linha, midias, t, imagem) {
       const im = imagem(c.id + ':-1', s);
       let zf = zoom;
       if (c.tipo === 'foto' && c.kenBurns !== false) zf *= 1 + 0.08 * (a.local / a.dur); // foto vai aproximando devagar
-      if (im) desenharMidia(ctx, im.img, im.w, im.h, desloc * W, 0, W, H, {
+      if (im) desenharMidia(ctx, im.img, im.w, im.h, desloc * W, 0, W, H, { previa,
         filtro, ajuste: c.ajuste, fundo: projeto.fundo, girar: c.girar, espelhar: c.espelhar, zoom: zf
       });
     }
@@ -419,6 +476,12 @@ export function desenharQuadro(ctx, W, H, projeto, linha, midias, t, imagem) {
     ctx.fillStyle = clarao.cor;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
+  }
+  // Textos soltos na linha do tempo (cada um com começo e fim próprios), aparecendo e sumindo suave.
+  for (const tx of projeto.textos || []) {
+    if (t < tx.ini || t >= tx.fim) continue;
+    const f = Math.min(1, (t - tx.ini) / 0.2, (tx.fim - t) / 0.2);
+    desenharTexto(ctx, W, H, tx, Math.max(0, f));
   }
   desenharLegenda(ctx, W, H, projeto.legendas, t);
   if (projeto.marca && projeto.marca.trim()) {
