@@ -4,3 +4,7 @@ Biblioteca usada pelo Figurinha com Som (copiada do npm, sem alteração; a mesm
   (usa o WebCodecs do Android, com aceleração de hardware). Licença MPL-2.0: https://github.com/Vanilagy/mediabunny
 
 O index.html liga o nome "mediabunny" a ./vendor/mediabunny.min.mjs (importmap).
+
+Fontes (pasta figurinha/fontes/, copiadas do npm @fontsource, só o alfabeto latino):
+- Nunito 5.3.0 (400, 700, 800, 900) — letras do app. Licença OFL-1.1.
+- Anton 5.3.0 (400) — texto de meme nas figurinhas. Licença OFL-1.1.

@@ -1,6 +1,7 @@
-/* Figurinha com Som — telas: minhas figurinhas, editor (cortar, som, texto, ajustar) e "pronta". */
+/* Figurinha com Som — telas: minhas figurinhas e pacotes do WhatsApp, editor (cortar, som, texto, estilo)
+   e a figurinha criada (adicionar ao WhatsApp / mandar com som). */
 import {
-  S, MAX_DUR, MIN_DUR, novoVisual, carregarMidia, duracaoAudio, quadroGif, desenhar, exportar,
+  S, MAX_DUR, MIN_DUR, novoVisual, carregarMidia, duracaoAudio, quadroGif, desenhar, criarFigurinha, criarVideo,
   tempoTexto, nomeArquivo
 } from './motor.js';
 import { guardarFig, lerFig, apagarFig, listarFigs } from './armazem.js';
@@ -25,7 +26,7 @@ let aba = 'cortar';
 let mudou = false;
 
 const tela = $('tela');
-const ctx = tela.getContext('2d');
+const ctx = tela.getContext('2d', { alpha: true });
 const video = document.createElement('video');
 video.playsInline = true; video.preload = 'auto'; video.muted = true;
 const audio = new Audio();
@@ -42,29 +43,148 @@ function aviso(txt, ms = 2600) {
   tAviso = setTimeout(() => { a.hidden = true; }, ms);
 }
 
+// ---------- Pacotes do WhatsApp ----------
+
+const POR_PACOTE = 30;
+const EMOJIS = ['😂', '🤣', '😍', '😎', '🥳', '😡', '😭', '😱', '🙄', '👍', '🔥', '🙏', '❤️', '💀'];
+const ICONE_WHATS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+
+function hashTexto(t) {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+/** Divide as figurinhas (mais antigas primeiro) em pacotes de até 30; o WhatsApp pede no mínimo 3. */
+function montarPacotes(figs) {
+  const ordem = [...figs].sort((a, b) => a.criado - b.criado);
+  const pacotes = [];
+  for (let k = 0; k * POR_PACOTE < ordem.length; k++) {
+    const grupo = ordem.slice(k * POR_PACOTE, (k + 1) * POR_PACOTE);
+    const n = k + 1;
+    const id = 'figsom_' + n;
+    const figurinhas = grupo.map((f) => ({
+      arquivo: f.id + '.webp',
+      emojis: f.emojis && f.emojis.length ? f.emojis : ['😂'],
+      texto: [f.proj && f.proj.visual.textoCima, f.proj && f.proj.visual.textoBaixo].filter(Boolean).join(' ') || 'Figurinha'
+    }));
+    for (let c = 2; figurinhas.length < 3; c++) {
+      const orig = figurinhas[(c - 2) % grupo.length];
+      figurinhas.push({ ...orig, arquivo: orig.arquivo.replace('.webp', `~${c}.webp`) });
+    }
+    pacotes.push({
+      id, n, grupo,
+      nome: n === 1 ? 'Figurinha com Som' : 'Figurinha com Som ' + n,
+      editor: 'Figurinha com Som',
+      icone: `tray_${id}_${grupo[0].id}.png`,
+      versao: hashTexto(JSON.stringify(figurinhas)),
+      figurinhas
+    });
+  }
+  return pacotes;
+}
+
+/** Copia para a parte nativa as figurinhas que faltam, apaga as que saíram e grava a lista de pacotes. */
+async function sincronizarPacotes(figs) {
+  const pacotes = montarPacotes(figs);
+  if (!galeria) return pacotes;
+  const { arquivos = [] } = await galeria.listarFigs().catch(() => ({}));
+  const tem = new Set(arquivos);
+  const precisa = new Map();
+  for (const p of pacotes) {
+    precisa.set(p.icone, p.grupo[0].tray);
+    for (const f of p.grupo) precisa.set(f.id + '.webp', f.webp);
+  }
+  for (const [nome, blob] of precisa) {
+    if (!tem.has(nome) && blob) await galeria.gravarFig({ nome, dados: await paraBase64(blob) });
+  }
+  for (const nome of tem) {
+    if (!precisa.has(nome) && /\.(webp|png)$/.test(nome)) await galeria.apagarFig({ nome }).catch(() => {});
+  }
+  await galeria.gravarPacotes({ json: JSON.stringify({ pacotes: pacotes.map(({ grupo, n, ...p }) => p) }) });
+  return pacotes;
+}
+
+async function adicionarAoWhatsApp(pacote) {
+  if (!galeria) {
+    aviso('Adicionar ao WhatsApp só funciona no app Android.', 3500);
+    return;
+  }
+  mostrarCarregando('Preparando o pacote…');
+  try {
+    const pacotes = await sincronizarPacotes(await listarFigs());
+    const p = pacotes.find((x) => x.id === pacote.id) || pacotes[0];
+    esconderCarregando();
+    const r = await galeria.adicionarAoWhatsApp({ id: p.id, nome: p.nome });
+    if (r && r.ok) { vibrar(); aviso('Pronto! Está no WhatsApp 🎉', 3200); }
+    else if (r && r.erro) aviso('O WhatsApp recusou: ' + r.erro, 6000);
+  } catch (e) {
+    esconderCarregando();
+    aviso(e.message || 'Não consegui mandar para o WhatsApp.', 4500);
+  }
+  mostrarInicio();
+}
+
 // ---------- Início ----------
+
+const urlsInicio = [];
+const urlDe = (blob) => { const u = URL.createObjectURL(blob); urlsInicio.push(u); return u; };
 
 async function mostrarInicio() {
   pararPrevia();
   $('pgEditor').hidden = true;
   $('pgInicio').hidden = false;
   const figs = await listarFigs().catch(() => []);
+  urlsInicio.splice(0).forEach((u) => URL.revokeObjectURL(u));
+  $('boasVindas').hidden = figs.length > 0;
+  $('secFigs').hidden = figs.length === 0;
+  $('contaFigs').textContent = figs.length ? String(figs.length) : '';
+  // Pacotes
+  const caixa = $('pacotes');
+  caixa.innerHTML = '';
+  for (const p of montarPacotes(figs)) {
+    const el = document.createElement('div');
+    el.className = 'pacote';
+    const fila = p.grupo.slice(-5).reverse().map((f) => `<img alt="" src="${urlDe(f.webp)}">`).join('');
+    el.innerHTML = `
+      <div class="pacote-topo">
+        <img alt="" src="${urlDe(p.grupo[0].tray || p.grupo[0].webp)}">
+        <div><b>${p.nome}</b><small>${p.grupo.length} de ${POR_PACOTE} figurinhas</small></div>
+        <span class="estado">…</span>
+      </div>
+      <div class="pacote-fila">${fila}</div>
+      <button class="btn-whats" type="button">${ICONE_WHATS}<span>Adicionar ao WhatsApp</span></button>
+      ${p.grupo.length < 3 ? '<p class="dica">O WhatsApp pede 3 figurinhas por pacote: até lá, o app repete as suas.</p>' : ''}`;
+    el.querySelector('button').addEventListener('click', () => adicionarAoWhatsApp(p));
+    caixa.append(el);
+    if (galeria) {
+      galeria.noWhatsApp({ id: p.id }).then((r) => {
+        const est = el.querySelector('.estado');
+        if (!r.instalado) { est.textContent = 'Sem WhatsApp'; return; }
+        est.textContent = r.adicionado ? '✓ No WhatsApp' : 'Fora do WhatsApp';
+        est.classList.toggle('ok', !!r.adicionado);
+        if (r.adicionado) el.querySelector('.btn-whats span').textContent = 'Atualizar no WhatsApp';
+      }).catch(() => {});
+    } else el.querySelector('.estado').remove();
+  }
+  // Grade
   const g = $('grade');
-  g.querySelectorAll('img').forEach((i) => URL.revokeObjectURL(i.src));
   g.innerHTML = '';
-  $('vazio').hidden = figs.length > 0;
   for (const f of figs) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'fig';
-    b.setAttribute('aria-label', 'Figurinha de ' + tempoTexto(f.dur));
+    b.setAttribute('aria-label', 'Figurinha');
     const img = document.createElement('img');
     img.alt = '';
-    if (f.thumb) img.src = URL.createObjectURL(f.thumb);
-    const selo = document.createElement('span');
-    selo.className = 'selo';
-    selo.textContent = (f.comSom ? '🔊 ' : '🔇 ') + tempoTexto(f.dur);
-    b.append(img, selo);
+    img.src = urlDe(f.webp);
+    b.append(img);
+    if (f.comSom) {
+      const selo = document.createElement('span');
+      selo.className = 'selo';
+      selo.textContent = '🔊';
+      b.append(selo);
+    }
     b.addEventListener('click', () => abrirFig(f.id));
     g.append(b);
   }
@@ -76,7 +196,6 @@ $('arqMidia').addEventListener('change', async () => {
   if (!f) return;
   await abrirEditor(f, null);
 });
-$('ajuda').addEventListener('click', () => mostrarFolha(htmlAjuda(), () => ligarAcoesAjuda()));
 
 // ---------- Editor ----------
 
@@ -96,7 +215,7 @@ async function abrirEditor(arquivo, fig) {
       // Vídeo: os primeiros 5 s; GIF: uma volta (repete até ~2 s se for bem curto); foto: 3 s.
       const durGif = m.tipo === 'gif' ? (m.dur < 1 ? Math.ceil(2 / m.dur) * m.dur : m.dur) : 0;
       corte = { ini: 0, dur: m.tipo === 'video' ? Math.min(m.dur, 5) : m.tipo === 'gif' ? Math.min(MAX_DUR, durGif) : 3 };
-      som = { modo: m.temAudio ? 'original' : 'voz', blob: null, nome: '', ini: 0, durArq: 0, vol: 1 };
+      som = { modo: m.temAudio ? 'original' : 'nenhum', blob: null, nome: '', ini: 0, durArq: 0, vol: 1 };
     }
     corte.dur = Math.max(MIN_DUR, Math.min(corte.dur, MAX_DUR));
     if (m.tipo === 'video') {
@@ -111,7 +230,8 @@ async function abrirEditor(arquivo, fig) {
     }
     if (som.blob) carregarAudioPrevia();
     mudou = !fig;
-    $('edTitulo').textContent = fig ? 'Editar figurinha' : 'Nova figurinha';
+    $('edTitulo').textContent = fig ? 'Editar figurinha' : 'Criar figurinha';
+    $('pronto').firstChild.textContent = fig ? 'Salvar figurinha ' : 'Criar figurinha ';
     $('pgInicio').hidden = true;
     $('pgEditor').hidden = false;
     trocarAba('cortar');
@@ -191,6 +311,7 @@ function atualizarControles() {
   $('somIni').value = som.ini;
   $('somIniTxt').textContent = fmt(som.ini);
   $('campoVol').hidden = som.modo === 'nenhum';
+  $('somInfo').textContent = som.modo === 'nenhum' || ((som.modo === 'voz' || som.modo === 'arquivo') && !usaAudioExtra()) ? '🔇' : '🔊';
   $('vol').value = som.vol;
   $('volTxt').textContent = Math.round(som.vol * 100) + '%';
   $('gravarTxt').textContent = gravando ? 'Parar' : som.origem === 'voz' && som.blob ? `Gravar de novo (${fmt(som.durArq)})` : 'Toque para gravar';
@@ -201,7 +322,9 @@ function atualizarControles() {
   if (document.activeElement !== $('textoBaixo')) $('textoBaixo').value = visual.textoBaixo;
   $('tamTexto').value = visual.tam;
   document.querySelectorAll('#coresTexto button').forEach((b) => b.classList.toggle('ativa', b.dataset.cor === visual.cor));
-  // Ajustar
+  // Estilo
+  document.querySelectorAll('#formas button').forEach((b) => b.classList.toggle('ativa', b.dataset.forma === visual.forma));
+  $('borda').checked = !!visual.borda;
   document.querySelectorAll('#encaixe button').forEach((b) => b.classList.toggle('ativa', b.dataset.enc === visual.encaixe));
   $('zoom').value = visual.zoom;
   document.querySelectorAll('#coresFundo button').forEach((b) => b.classList.toggle('ativa', b.dataset.cor === visual.fundo));
@@ -331,7 +454,11 @@ document.querySelectorAll('#coresTexto button').forEach((b) => b.addEventListene
   visual.cor = b.dataset.cor; mudou = true; atualizarControles(); redesenhar();
 }));
 
-// Ajustar
+// Estilo
+document.querySelectorAll('#formas button').forEach((b) => b.addEventListener('click', () => {
+  visual.forma = b.dataset.forma; mudou = true; atualizarControles(); redesenhar();
+}));
+$('borda').addEventListener('change', () => { visual.borda = $('borda').checked; mudou = true; redesenhar(); });
 document.querySelectorAll('#encaixe button').forEach((b) => b.addEventListener('click', () => {
   visual.encaixe = b.dataset.enc; visual.zoom = 1; visual.x = 0; visual.y = 0; mudou = true; atualizarControles(); redesenhar();
 }));
@@ -390,7 +517,7 @@ function fonteAgora(t) {
 function redesenhar() {
   if (!midia) return;
   const t = tocando ? (performance.now() - t0) / 1000 : tParado;
-  desenhar(ctx, S, fonteAgora(t), visual);
+  desenhar(ctx, S, fonteAgora(t), visual, true);
   $('tempoInfo').textContent = tocando ? `${fmt(Math.min(t, corte.dur))} / ${fmt(corte.dur)}` : fmt(corte.dur);
 }
 
@@ -457,7 +584,7 @@ $('tocar').addEventListener('click', () => {
   if (tocando) { pararPrevia(); irPara(corte.ini); } else tocar();
 });
 
-// ---------- Gravar a figurinha ----------
+// ---------- Criar a figurinha ----------
 
 let cancelar = false;
 $('cancelar').addEventListener('click', () => { cancelar = true; $('progTxt').textContent = 'Cancelando…'; });
@@ -472,39 +599,43 @@ $('pronto').addEventListener('click', async () => {
   }
   pararPrevia();
   cancelar = false;
-  mostrarProgresso('Preparando…', 0);
+  mostrarProgresso('Criando a figurinha…', 0);
   try {
-    const r = await exportar(midia, corte, visual, som, {
+    await document.fonts.load('40px Anton').catch(() => {});
+    const r = await criarFigurinha(midia, corte, visual, {
       aoProgresso: (p, txt) => mostrarProgresso(txt, p),
       cancelado: () => cancelar
     });
-    const comSom = som.modo !== 'nenhum';
+    const antiga = editandoId ? await lerFig(editandoId) : null;
     const fig = {
-      id: editandoId || 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      criado: Date.now(),
+      id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      criado: antiga ? antiga.criado : Date.now(),
       dur: corte.dur,
-      comSom,
-      mp4: r.mp4,
-      thumb: r.thumb,
+      comSom: som.modo !== 'nenhum',
+      webp: r.webp,
+      tray: r.tray,
+      mp4: null,
       uri: null,
+      emojis: antiga && antiga.emojis ? antiga.emojis : ['😂'],
       fonte: midia.blob,
       fonteNome: midia.nome,
       extra: usaAudioExtra() ? som.blob : null,
       proj: { visual: { ...visual }, corte: { ...corte }, som: { modo: som.modo, origem: som.origem, nome: som.nome, ini: som.ini, durArq: som.durArq, vol: som.vol } }
     };
-    if (galeria) {
-      mostrarProgresso('Salvando na galeria…', 1);
-      try { fig.uri = (await salvarNaGaleria(fig.mp4)).uri; } catch (e) { aviso(e.message || 'Não salvou na galeria.', 4000); }
-    }
+    // Editar = nova versão com outro nome de arquivo (o WhatsApp guarda as figurinhas pelo nome).
     await guardarFig(fig);
+    if (antiga) await apagarFig(antiga.id);
+    mostrarProgresso('Guardando…', 1);
+    if (galeria) await sincronizarPacotes(await listarFigs()).catch((e) => console.error(e));
     mudou = false;
     esconderProgresso();
-    await mostrarInicio();
     limparMidia();
-    mostrarPronta(fig, true);
+    await mostrarInicio();
+    vibrar();
+    mostrarFigurinha(fig, true);
   } catch (e) {
     esconderProgresso();
-    if (!e.cancelado) { console.error(e); aviso(e.message || 'Não consegui gravar.', 5000); }
+    if (!e.cancelado) { console.error(e); aviso(e.message || 'Não consegui criar a figurinha.', 5000); }
   }
 });
 
@@ -531,31 +662,62 @@ async function salvarNaGaleria(blob) {
   }
 }
 
-/** Endereço do vídeo na galeria (salva de novo se a pessoa apagou). */
-async function garantirNaGaleria(fig) {
+/** Vídeo com som da figurinha (cria na primeira vez) e, no app, o endereço dele na galeria. */
+async function videoComSom(fig) {
+  if (!fig.mp4) {
+    cancelar = false;
+    mostrarProgresso('Preparando o vídeo com som…', 0);
+    try {
+      await document.fonts.load('40px Anton').catch(() => {});
+      const m = await carregarMidia(new File([fig.fonte], fig.fonteNome || 'arquivo', { type: fig.fonte.type }));
+      // Vídeo quadrado inteiro (sem a forma/borda): o editor do WhatsApp recorta do jeito dele.
+      const v = { ...fig.proj.visual, forma: 'quadrado', borda: false };
+      try {
+        const r = await criarVideo(m, fig.proj.corte, v, { ...fig.proj.som, blob: fig.extra }, {
+          aoProgresso: (p, txt) => mostrarProgresso(txt, p),
+          cancelado: () => cancelar
+        });
+        fig.mp4 = r.mp4;
+      } finally {
+        if (m.quadros) m.quadros.forEach((q) => q.img.close && q.img.close());
+        if (m.img && m.img.close) m.img.close();
+      }
+      fig.uri = null;
+      await guardarFig(fig);
+    } finally {
+      esconderProgresso();
+    }
+  }
+  if (!galeria) return null;
   if (fig.uri) {
     const r = await galeria.existe({ uri: fig.uri }).catch(() => ({ existe: false }));
     if (r.existe) return fig.uri;
   }
-  fig.uri = (await salvarNaGaleria(fig.mp4)).uri;
-  await guardarFig(fig);
+  mostrarCarregando('Salvando na galeria…');
+  try {
+    fig.uri = (await salvarNaGaleria(fig.mp4)).uri;
+    await guardarFig(fig);
+  } finally {
+    esconderCarregando();
+  }
   return fig.uri;
 }
 
-// ---------- Folhas: pronta, detalhes, ajuda ----------
+// ---------- Folhas ----------
 
 let aoFecharFolha = null;
-let urlFolha = null;
+const urlsFolha = [];
+const urlFolha = (blob) => { const u = URL.createObjectURL(blob); urlsFolha.push(u); return u; };
 function mostrarFolha(html, depois, aoFechar) {
   $('folhaConteudo').innerHTML = html;
   $('folha').hidden = false;
   aoFecharFolha = aoFechar || null;
-  depois && depois();
+  depois && depois($('folhaConteudo'));
 }
 function fecharFolha() {
   const v = $('folhaConteudo').querySelector('video');
   if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
-  if (urlFolha) { URL.revokeObjectURL(urlFolha); urlFolha = null; }
+  urlsFolha.splice(0).forEach((u) => URL.revokeObjectURL(u));
   $('folha').hidden = true;
   $('folhaConteudo').innerHTML = '';
   const f = aoFecharFolha; aoFecharFolha = null;
@@ -564,96 +726,123 @@ function fecharFolha() {
 $('folhaFechar').addEventListener('click', fecharFolha);
 $('folha').addEventListener('click', (e) => { if (e.target === $('folha')) fecharFolha(); });
 
-const PASSOS = `
+const PASSOS_SOM = `
   <ol class="passos">
     <li>Toque em <b>Abrir o WhatsApp</b> e entre na conversa.</li>
-    <li>Toque no <b>😊</b> ao lado de onde escreve e vá na aba <b>Figurinhas</b>.</li>
-    <li>Toque em <b>Criar</b> (o <b>+</b>) e escolha o vídeo da pasta <b>Figurinha com Som</b>.</li>
-    <li>No editor do WhatsApp, toque no botão de <b>som 🔊</b> e deixe o <b>som original do vídeo</b>.</li>
-    <li>Envie. A figurinha vai com o ícone de som; quem recebe toca nela para ouvir.</li>
+    <li>Toque no <b>😊</b> ao lado de onde escreve e vá em <b>Figurinhas</b>.</li>
+    <li>Toque em <b>Criar</b> (<b>+</b>) e escolha o vídeo da pasta <b>Figurinha com Som</b>.</li>
+    <li>Toque no botão de <b>som 🔊</b> e deixe o <b>som original</b>. Envie!</li>
   </ol>
-  <p class="nota">O WhatsApp está liberando a figurinha com som aos poucos (desde nov/2026). Se o botão de som não aparecer,
-  atualize o WhatsApp na Play Store. Enquanto isso dá para mandar como vídeo.</p>`;
+  <p class="nota">O som em figurinha ainda está chegando aos poucos no WhatsApp. Se o botão de som não aparecer,
+  atualize o WhatsApp na Play Store. Enquanto isso, dá para mandar como vídeo.</p>`;
 
-function botoesWhats(fig) {
-  if (galeria) {
-    return `<button class="btn-pri" type="button" data-acao="whats">Abrir o WhatsApp</button>
-      <button class="btn-sec" type="button" data-acao="video">Mandar como vídeo</button>`;
-  }
-  return `<a class="btn-pri" style="text-align:center;text-decoration:none" data-acao="baixar" href="#" download="${nomeArquivo()}">Baixar o vídeo</a>
-    ${navigator.canShare ? '<button class="btn-sec" type="button" data-acao="video">Compartilhar</button>' : ''}`;
-}
-
-function ligarBotoesWhats(fig) {
-  const raiz = $('folhaConteudo');
-  const b = raiz.querySelector('[data-acao="whats"]');
-  if (b) b.addEventListener('click', async () => {
-    try {
-      await garantirNaGaleria(fig);
-      await galeria.abrirWhatsApp();
-    } catch (e) { aviso(e.message || 'Não consegui abrir o WhatsApp.', 4000); }
-  });
-  const v = raiz.querySelector('[data-acao="video"]');
-  if (v) v.addEventListener('click', async () => {
-    try {
-      if (galeria) {
-        const uri = await garantirNaGaleria(fig);
-        await galeria.compartilhar({ uri, mime: 'video/mp4', whatsapp: true });
-      } else {
-        const arq = new File([fig.mp4], nomeArquivo(), { type: 'video/mp4' });
-        await navigator.share({ files: [arq] });
-      }
-    } catch (e) { if (e && e.name !== 'AbortError') aviso(e.message || 'Não consegui compartilhar.'); }
-  });
-  const d = raiz.querySelector('[data-acao="baixar"]');
-  if (d) d.href = urlFolha;
-}
-
-function mostrarPronta(fig, nova) {
-  urlFolha = URL.createObjectURL(fig.mp4);
+/** A figurinha criada (ou tocada na lista): adicionar ao WhatsApp, emoji, mandar com som, editar, apagar. */
+function mostrarFigurinha(fig, nova) {
+  const emoji = (fig.emojis && fig.emojis[0]) || '😂';
   mostrarFolha(`
-    <h3>${nova ? 'Figurinha pronta! 🎉' : 'Figurinha'}</h3>
-    <video src="${urlFolha}" loop playsinline autoplay controls></video>
-    ${nova && fig.uri ? '<p class="nota" style="text-align:center">Salva na galeria: Filmes › Figurinha com Som</p>' : ''}
-    <div class="acoes">${botoesWhats(fig)}</div>
-    ${PASSOS}
-    <div class="acoes" style="margin-top:12px">
-      <button class="btn-sec" type="button" data-acao="editar">Editar</button>
-      <button class="btn-sec perigo" type="button" data-acao="apagar">Apagar do app</button>
-    </div>`, () => {
-    ligarBotoesWhats(fig);
-    const raiz = $('folhaConteudo');
+    <h3>${nova ? 'Figurinha criada! 🎉' : 'Sua figurinha'}</h3>
+    <div class="estrela xadrez"><img alt="Figurinha" src="${urlFolha(fig.webp)}"></div>
+    <span class="rotulo">Emoji (para achar no WhatsApp)</span>
+    <div class="emojis">${EMOJIS.map((e) => `<button type="button" class="${e === emoji ? 'ativa' : ''}">${e}</button>`).join('')}</div>
+    <div class="acoes">
+      <button class="btn-whats" type="button" data-acao="pacote">${ICONE_WHATS}Adicionar ao WhatsApp</button>
+      <button class="cartao-som" type="button" data-acao="som">
+        <i>🔊</i><span><b>Mandar com som</b><small>${fig.comSom ? 'O WhatsApp põe o som na figurinha pelo editor dele' : 'Esta figurinha está sem som: toque em Editar › Som'}</small></span>
+      </button>
+    </div>
+    <div class="links">
+      <button type="button" data-acao="editar">✏️ Editar</button>
+      ${galeria ? '' : '<button type="button" data-acao="baixar">⬇️ Baixar</button>'}
+      <button type="button" data-acao="apagar" class="perigo">🗑️ Apagar</button>
+    </div>`, (raiz) => {
+    raiz.querySelectorAll('.emojis button').forEach((b) => b.addEventListener('click', async () => {
+      raiz.querySelectorAll('.emojis button').forEach((x) => x.classList.toggle('ativa', x === b));
+      fig.emojis = [b.textContent];
+      await guardarFig(fig);
+    }));
+    raiz.querySelector('[data-acao="pacote"]').addEventListener('click', async () => {
+      const pacotes = montarPacotes(await listarFigs());
+      const p = pacotes.find((x) => x.grupo.some((f) => f.id === fig.id)) || pacotes[0];
+      fecharFolha();
+      if (p) adicionarAoWhatsApp(p);
+    });
+    raiz.querySelector('[data-acao="som"]').addEventListener('click', () => {
+      if (!fig.comSom) { aviso('Esta figurinha está sem som. Toque em Editar › Som.', 3500); return; }
+      mostrarComSom(fig);
+    });
     raiz.querySelector('[data-acao="editar"]').addEventListener('click', async () => {
       fecharFolha();
       const f = new File([fig.fonte], fig.fonteNome || 'arquivo', { type: fig.fonte.type });
       await abrirEditor(f, fig);
     });
+    const baixar = raiz.querySelector('[data-acao="baixar"]');
+    if (baixar) baixar.addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = urlFolha(fig.webp);
+      a.download = fig.id + '.webp';
+      a.click();
+    });
     raiz.querySelector('[data-acao="apagar"]').addEventListener('click', async () => {
-      if (!confirm('Apagar esta figurinha do app? (o vídeo continua na galeria)')) return;
+      if (!confirm('Apagar esta figurinha?')) return;
       await apagarFig(fig.id);
       fecharFolha();
+      if (galeria) await sincronizarPacotes(await listarFigs()).catch(() => {});
       mostrarInicio();
     });
+  });
+}
+
+async function mostrarComSom(fig) {
+  let uri;
+  try {
+    uri = await videoComSom(fig);
+  } catch (e) {
+    if (!e.cancelado) aviso(e.message || 'Não consegui preparar o vídeo.', 4500);
+    return;
+  }
+  fecharFolha();
+  mostrarFolha(`
+    <h3>Figurinha com som 🔊</h3>
+    <p class="sub">${galeria ? 'O vídeo está na galeria (Filmes › Figurinha com Som).' : 'Baixe o vídeo e siga os passos no WhatsApp.'}</p>
+    <video src="${urlFolha(fig.mp4)}" loop playsinline autoplay controls></video>
+    <div class="acoes">
+      ${galeria
+        ? `<button class="btn-whats" type="button" data-acao="abrir">${ICONE_WHATS}Abrir o WhatsApp</button>
+           <button class="btn-sec" type="button" data-acao="video">Mandar como vídeo</button>`
+        : '<button class="btn-whats" type="button" data-acao="baixar">⬇️ Baixar o vídeo</button>'}
+    </div>
+    ${PASSOS_SOM}`, (raiz) => {
     const v = raiz.querySelector('video');
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+    const abrir = raiz.querySelector('[data-acao="abrir"]');
+    if (abrir) abrir.addEventListener('click', () => galeria.abrirWhatsApp().catch((e) => aviso(e.message || 'WhatsApp não encontrado.')));
+    const comoVideo = raiz.querySelector('[data-acao="video"]');
+    if (comoVideo) comoVideo.addEventListener('click', () => galeria.compartilhar({ uri, mime: 'video/mp4', whatsapp: true }).catch((e) => aviso(e.message || 'Não consegui compartilhar.')));
+    const baixar = raiz.querySelector('[data-acao="baixar"]');
+    if (baixar) baixar.addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = urlFolha(fig.mp4);
+      a.download = nomeArquivo();
+      a.click();
+    });
   });
 }
 
 async function abrirFig(id) {
   const fig = await lerFig(id);
-  if (fig) mostrarPronta(fig, false);
+  if (fig) mostrarFigurinha(fig, false);
 }
 
-function htmlAjuda() {
-  return `<h3>Como virar figurinha com som</h3>
-    <p style="margin:0;color:var(--fraco)">O app faz um vídeo quadrado curto com o som. O WhatsApp transforma esse vídeo em figurinha com som:</p>
-    ${PASSOS}
-    ${galeria ? '<div class="acoes"><button class="btn-pri" type="button" data-acao="abrir">Abrir o WhatsApp</button></div>' : ''}`;
-}
-function ligarAcoesAjuda() {
-  const b = $('folhaConteudo').querySelector('[data-acao="abrir"]');
-  if (b) b.addEventListener('click', () => galeria.abrirWhatsApp().catch((e) => aviso(e.message || 'WhatsApp não encontrado.')));
-}
+$('ajuda').addEventListener('click', () => mostrarFolha(`
+  <h3>Como funciona</h3>
+  <ol class="passos">
+    <li>Toque em <b>Criar figurinha</b> e escolha um vídeo, GIF ou foto.</li>
+    <li>Corte o pedaço, escreva o texto, escolha o som e o estilo.</li>
+    <li>Toque em <b>Adicionar ao WhatsApp</b>: a figurinha vai para o pacote <b>Figurinha com Som</b>, na aba de figurinhas.</li>
+  </ol>
+  <p class="nota">O WhatsApp ainda não deixa outros apps colocarem <b>som</b> nas figurinhas do pacote: elas vão animadas.
+  Para a figurinha <b>com som</b>, toque nela e em <b>Mandar com som</b>; o app prepara o vídeo e o editor do WhatsApp põe o som.
+  Quando o WhatsApp liberar, o app passa a mandar com som direto.</p>`));
 
 // ---------- Progresso ----------
 

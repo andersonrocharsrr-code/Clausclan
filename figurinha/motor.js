@@ -351,7 +351,8 @@ export class Cancelado extends Error {
 // ---------- Figurinha animada (WebP) ----------
 
 // Tentativas de quadros por segundo × qualidade, da melhor para a mais leve, até caber em 500 KB.
-const TENTATIVAS = [[15, 0.82], [15, 0.68], [12, 0.58], [10, 0.5], [10, 0.38], [8, 0.3], [6, 0.22], [5, 0.14], [4, 0.08]];
+// Prefere manter o movimento (quadros por segundo) e baixar a qualidade antes.
+const TENTATIVAS = [[15, 0.8], [12, 0.62], [12, 0.48], [10, 0.4], [10, 0.3], [10, 0.2], [8, 0.16], [8, 0.08], [6, 0.06], [5, 0.04], [4, 0.02]];
 
 /**
  * Cria a figurinha animada (WebP 512×512 com fundo transparente, até 500 KB).
