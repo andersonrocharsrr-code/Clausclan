@@ -87,7 +87,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .hero {
   max-width: 1200px; margin: 0 auto; padding: 56px 20px 72px;
   display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 48px;
-  min-height: calc(100dvh - 68px); max-height: 860px;
+  min-height: min(calc(100dvh - 68px), 760px);
 }
 .hero h1 { font-size: clamp(2.3rem, 4.8vw, 4rem); line-height: 1.05; font-weight: 700; max-width: 15ch; }
 .hero h1 em { font-style: normal; color: var(--azul); }
