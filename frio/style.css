@@ -160,11 +160,27 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .cel-grande h3 { font-size: clamp(1.5rem, 2.4vw, 2rem); }
 .cel-grande > .ph { font-size: 3.2rem; }
 .cel-gelo { background: var(--gelo); }
-.cel-chope {
+.cel-brilho {
   background:
     radial-gradient(90% 120% at 0% 100%, rgba(74, 156, 236, .22), transparent 60%),
     var(--cartao);
 }
+/* Cartão com foto de fundo (ex.: chopeira): foto meio transparente
+   e um degradê da cor do cartão por cima, para o texto continuar legível. */
+.cel-foto { isolation: isolate; }
+.cel-foto .cel-fundo {
+  position: absolute; inset: 0; z-index: -2;
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%;
+  opacity: .6; transition: transform .6s var(--suave), opacity .4s var(--suave);
+}
+.cel-foto::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(to top, var(--cartao) 18%, color-mix(in srgb, var(--cartao) 70%, transparent) 55%, color-mix(in srgb, var(--cartao) 25%, transparent)),
+    linear-gradient(to right, color-mix(in srgb, var(--cartao) 55%, transparent), transparent 70%);
+}
+.cel-foto:hover .cel-fundo { transform: scale(1.04); opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .cel-foto:hover .cel-fundo { transform: none; } }
 .cel-escura {
   min-height: 0; flex-direction: row; justify-content: flex-start; align-items: center; gap: 22px;
   background: linear-gradient(100deg, var(--fundo-2), var(--cartao));
