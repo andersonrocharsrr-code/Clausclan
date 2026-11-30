@@ -189,6 +189,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .cel-foto-limpeza:hover .cel-fundo { opacity: .55; }
 .cel-foto-instalacao .cel-fundo { object-position: 62% 35%; opacity: .45; }
 .cel-foto-instalacao:hover .cel-fundo { opacity: .55; }
+.cel-foto-conserto .cel-fundo { object-position: 65% 45%; opacity: .5; }
+.cel-foto-conserto:hover .cel-fundo { opacity: .6; }
 .cel-foto:hover .cel-fundo { transform: scale(1.04); opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .cel-foto:hover .cel-fundo { transform: none; } }
 .cel-escura {
