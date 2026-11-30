@@ -1,12 +1,12 @@
 // Companhia do Frio
 // WHATSAPP: número com DDI + DDD, só dígitos. Ex.: Acre (68) 99999-9999 → '5568999999999'.
-// Enquanto estiver vazio, o botão abre o WhatsApp para a pessoa escolher o contato.
-const WHATSAPP = '';
+// Número da Companhia do Frio: +55 62 9540-7352.
+const WHATSAPP = '556295407352';
 
 
 // Todos os botões "Pedir orçamento" e os cartões de serviço abrem o WhatsApp com a mensagem pronta.
 for (const a of document.querySelectorAll('.js-zap')) {
-  const msg = encodeURIComponent(a.dataset.msg || 'Olá! Vim pelo site e quero um orçamento.');
+  const msg = encodeURIComponent(a.dataset.msg || 'Olá, Companhia do Frio! Vim pelo site e gostaria de informações sobre serviços e orçamentos.');
   a.href = `https://wa.me/${WHATSAPP}?text=${msg}`;
   a.target = '_blank';
   a.rel = 'noopener';
