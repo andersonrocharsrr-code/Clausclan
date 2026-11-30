@@ -28,9 +28,10 @@ if ('IntersectionObserver' in window) {
 }
 
 // Barra fixa do WhatsApp: some enquanto os botões da abertura estão na tela
-// e também quando a chamada final aparece (para não ter dois botões iguais juntos).
+// e também na chamada final e no rodapé (para não ter dois botões iguais juntos
+// nem cobrir o rodapé, que já tem o WhatsApp).
 const barra = document.querySelector('.barra-zap');
-const vigiar = [document.querySelector('.hero-acoes'), document.querySelector('.final')];
+const vigiar = [document.querySelector('.hero-acoes'), document.querySelector('.final'), document.querySelector('.rodape')];
 if (barra && 'IntersectionObserver' in window) {
   const vis = new Map();
   barra.classList.add('escondida');

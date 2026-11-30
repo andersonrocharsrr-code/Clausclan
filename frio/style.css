@@ -278,7 +278,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .final-insta:focus-visible { outline: 3px solid var(--azul); outline-offset: 4px; border-radius: 18px; }
 
 /* Rodapé */
-.rodape { text-align: center; padding: 64px 20px 120px; color: var(--texto-2); }
+.rodape { text-align: center; padding: 56px 20px calc(28px + env(safe-area-inset-bottom)); color: var(--texto-2); }
 .rodape img { margin: 0 auto 14px; border-radius: 50%; }
 .rodape p { margin: 4px 0; }
 .rodape a { color: var(--azul); text-decoration: none; }
