@@ -40,3 +40,25 @@ if (barra && 'IntersectionObserver' in window) {
   });
   vigiar.forEach((el) => el && io2.observe(el));
 }
+
+// Marcas: com movimento liberado, vira uma faixa que passa sozinha.
+// As cópias das logos são só visuais (escondidas do leitor de tela).
+const faixa = document.querySelector('.marcas-faixa');
+const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (faixa && !semMovimento) {
+  const lista = faixa.querySelector('.marcas-lista');
+  const originais = [...lista.children];
+  const copiar = () => originais.forEach((li) => {
+    const c = li.cloneNode(true);
+    c.setAttribute('aria-hidden', 'true');
+    c.querySelector('img').alt = '';
+    lista.appendChild(c);
+  });
+  // total 6 voltas (4 originais + 5 cópias de 4): a animação anda metade = 3 voltas
+  for (let i = 0; i < 5; i++) copiar();
+  faixa.classList.add('anda');
+  // no celular: tocar segura a faixa, soltar volta a andar
+  faixa.addEventListener('touchstart', () => faixa.classList.add('parada'), { passive: true });
+  faixa.addEventListener('touchend', () => faixa.classList.remove('parada'), { passive: true });
+  faixa.addEventListener('touchcancel', () => faixa.classList.remove('parada'), { passive: true });
+}
