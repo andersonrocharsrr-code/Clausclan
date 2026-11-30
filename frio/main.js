@@ -3,6 +3,14 @@
 // Número da Companhia do Frio: +55 62 9524-4268.
 const WHATSAPP = '556295244268';
 
+// Contador de toques no WhatsApp (cloudflare/frio-contador). Só conta números por dia:
+// não manda nome, telefone nem nada da pessoa. Em teste no computador (localhost) não conta.
+const CONTADOR = 'https://frio-contador.andersonrocharsrr.workers.dev/t';
+const contar = (dados) => {
+  if (!/github\.io$/.test(location.hostname) || !navigator.sendBeacon) return;
+  try { navigator.sendBeacon(CONTADOR, new Blob([JSON.stringify(dados)], { type: 'text/plain' })); } catch {}
+};
+
 
 // Todos os botões "Pedir orçamento" e os cartões de serviço abrem o WhatsApp com a mensagem pronta.
 for (const a of document.querySelectorAll('.js-zap')) {
@@ -69,6 +77,7 @@ if (faixa && !semMovimento) {
 // O cliente marca o defeito (e, se quiser, marca, casa/comércio e bairro) e o
 // botão já leva ao WhatsApp com tudo escrito para o técnico.
 // Sem JavaScript, o cartão continua abrindo o WhatsApp direto (link normal).
+let servicoAberto;
 const SERVICOS = {
   geladeira: {
     titulo: 'Conserto de Geladeira e Freezer', icone: 'thermometer-cold',
@@ -233,8 +242,10 @@ if (dlg && typeof dlg.showModal === 'function') {
 
   const abrir = (cartao) => {
     cartaoAberto = cartao;
+    servicoAberto = cartao.dataset.servico;
     montar(cartao.dataset.servico);
     dlg.showModal();
+    contar({ t: 'janela', s: cartao.dataset.servico });
     dlg.classList.remove('fechando'); dlg.classList.add('aberto');
     caixa.scrollTop = 0;
     animar(true);
@@ -253,3 +264,22 @@ if (dlg && typeof dlg.showModal === 'function') {
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); fechar(); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-fechar]')) fechar(); });
 }
+
+// Conta cada toque que realmente abre o WhatsApp (ignora o cartão que abre a janela
+// e o botão "Enviar" ainda bloqueado, que cancelam o clique antes de chegar aqui).
+const origemDo = (a) => {
+  if (a.id === 'pedido-enviar') return 'janela';
+  if (a.id === 'pedido-direto') return 'direto';
+  if (a.classList.contains('barra-zap')) return 'barra';
+  if (a.closest('.topo')) return 'topo';
+  if (a.closest('.hero')) return 'abertura';
+  if (a.closest('.final')) return 'final';
+  if (a.closest('.rodape')) return 'rodape';
+  if (a.closest('.cel')) return 'cartao';
+  return 'outro';
+};
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="https://wa.me/"]');
+  if (!a || e.defaultPrevented) return;
+  contar({ t: 'whats', o: origemDo(a), s: a.dataset.servico || (a.closest('#pedido') ? servicoAberto : undefined) });
+});
