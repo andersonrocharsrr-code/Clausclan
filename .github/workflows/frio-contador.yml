@@ -1,0 +1,94 @@
+# Publica o contador de toques no WhatsApp do site da Companhia do Frio (cloudflare/frio-contador)
+# na conta Cloudflare do dono. Segredos usados (Settings → Secrets → Actions): CLOUDFLARE_API_TOKEN,
+# CLOUDFLARE_ACCOUNT_ID e CAIXA_ADMIN_SENHA (a mesma senha do painel do Caixa vale para este painel).
+name: Publicar contador do site Companhia do Frio
+
+on:
+  push:
+    branches: [main, 'ccr-**']
+    paths: ['cloudflare/frio-contador/**', '.github/workflows/frio-contador.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frio-contador
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/frio-contador
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      API: https://api.cloudflare.com/client/v4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir segredos
+        env:
+          ADMIN: ${{ secrets.CAIXA_ADMIN_SENHA }}
+        run: |
+          faltam=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || faltam="$faltam CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || faltam="$faltam CLOUDFLARE_ACCOUNT_ID"
+          [ -n "$ADMIN" ] || faltam="$faltam CAIXA_ADMIN_SENHA"
+          if [ -n "$faltam" ]; then echo "::error::Faltam os segredos:$faltam"; exit 1; fi
+          curl -sf -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API/user/tokens/verify" | jq -e '.success' >/dev/null \
+            || { echo "::error::CLOUDFLARE_API_TOKEN inválido ou sem permissão."; exit 1; }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/frio-contador/package-lock.json
+
+      - run: npm ci
+
+      - name: Subdomínio workers.dev
+        id: sub
+        run: |
+          r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          sub=$(echo "$r" | jq -r '.result.subdomain // empty')
+          [ -n "$sub" ] || { echo "::error::A conta não tem subdomínio workers.dev (o do Caixa já deveria ter criado)."; exit 1; }
+          echo "sub=$sub" >> "$GITHUB_OUTPUT"
+
+      - name: Banco de contagem (KV) e wrangler.toml
+        run: |
+          r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces?per_page=100")
+          id=$(echo "$r" | jq -r '.result[]? | select(.title=="frio-contagem") | .id' | head -1)
+          if [ -z "$id" ]; then
+            r=$(curl -s -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+              --data '{"title":"frio-contagem"}' "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces")
+            id=$(echo "$r" | jq -r '.result.id // empty')
+            [ -n "$id" ] || { echo "::error::Não deu para criar o KV: $(echo "$r" | jq -c '.errors')"; exit 1; }
+          fi
+          sed "s/__KV_ID__/$id/" wrangler.base.toml > wrangler.toml
+
+      - name: Publicar o Worker
+        run: npx wrangler deploy
+
+      - name: Guardar a senha do painel
+        env:
+          ADMIN: ${{ secrets.CAIXA_ADMIN_SENHA }}
+        run: |
+          jq -n --arg a "$ADMIN" '{ADMIN_SENHA:$a}' > "$RUNNER_TEMP/segredos.json"
+          npx wrangler secret bulk "$RUNNER_TEMP/segredos.json"
+          rm -f "$RUNNER_TEMP/segredos.json"
+
+      - name: Conferir no ar
+        env:
+          SUB: ${{ steps.sub.outputs.sub }}
+        run: |
+          url="https://frio-contador.$SUB.workers.dev"
+          for i in 1 2 3 4 5 6; do curl -sf "$url/saude" | jq -e '.ok' >/dev/null && ok=1 && break; sleep 10; done
+          [ -n "$ok" ] || { echo "::error::O contador não respondeu em $url/saude"; exit 1; }
+          # sem a senha o resumo tem que recusar
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$url/admin/resumo")
+          [ "$code" = "401" ] || { echo "::error::/admin/resumo sem senha respondeu $code (esperado 401)"; exit 1; }
+          echo "FRIO_CONTADOR_URL=$url"
+          { echo "### Contador do site publicado"; echo "- Painel: $url/painel"; } >> "$GITHUB_STEP_SUMMARY"
