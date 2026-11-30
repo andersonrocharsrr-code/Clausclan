@@ -1,5 +1,5 @@
 // Companhia do Frio
-// WHATSAPP: número com DDI + DDD, só dígitos. Ex.: Acre (68) 99999-9999 → '5568999999999'.
+// WHATSAPP: número com DDI + DDD, só dígitos. Ex.: (62) 99999-9999 → '5562999999999'.
 // Número da Companhia do Frio: +55 62 9540-7352.
 const WHATSAPP = '556295407352';
 
