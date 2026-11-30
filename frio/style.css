@@ -40,7 +40,9 @@
    As marcações de selecionado e o contorno do teclado (:focus-visible) continuam. */
 html { -webkit-tap-highlight-color: transparent; }
 a, button, input, label, summary, [role="button"] { -webkit-tap-highlight-color: transparent; }
-html { scroll-behavior: smooth; scroll-padding-top: 80px; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
+/* Os links do menu e "Ver serviços" apontam para o título da seção (não para a seção),
+   assim o título para logo abaixo do topo fixo, sem sobra de espaço nem letra cortada. */
 body {
   margin: 0; background: var(--fundo); color: var(--texto);
   font: 400 1rem/1.6 var(--corpo);
@@ -373,6 +375,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
     transition-delay: calc(var(--i, 0) * 80ms);
   }
   .js .revela.visto { opacity: 1; transform: none; }
+  /* títulos das seções só aparecem (sem subir), para o link do menu parar no lugar certo */
+  .js h2.revela { transform: none; }
 
   .barra-zap { transition: transform .35s var(--suave), opacity .25s var(--suave); }
   .js .barra-zap.escondida { transform: translateY(140%); opacity: 0; pointer-events: none; }
