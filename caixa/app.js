@@ -594,7 +594,17 @@ function pintarLista(nome) {
   box.hidden = !aberta || !n;
   box.innerHTML = '';
   if (!n || !aberta) return;
-  st[nome].forEach((item) => box.appendChild(linhaLista(nome, item, 'travada')));
+  st[nome].forEach((item) => {
+    const row = linhaLista(nome, item, 'travada');
+    // Pepino parcial: o nome da cliente fica em cima, fora do quadrado (dentro já tem muita informação).
+    if (nome === 'parciais' && item.cliente) {
+      const bloco = document.createElement('div');
+      bloco.className = 'parc-bloco';
+      bloco.innerHTML = `<div class="parc-nome">👤 ${esc(item.cliente)}</div>`;
+      bloco.appendChild(row);
+      box.appendChild(bloco);
+    } else box.appendChild(row);
+  });
   if (rascunhos[nome]) box.appendChild(linhaLista(nome, rascunhos[nome], 'rascunho'));
 }
 
@@ -2019,7 +2029,8 @@ $$('[data-rs]').forEach((el) => {
 // Lançar um pepino parcial no dia do relatório: valor da nota, recebido e devolução. O que ficou devendo
 // é calculado com os 25% e aparece discreto no canto.
 const campoParc = (k) => $(`[data-parc="${k}"]`);
-const lerParc = () => Object.fromEntries(['valorNota', 'valor', 'devolucao'].map((k) => [k, numero(campoParc(k).value)]));
+const lerParc = () => ({ ...Object.fromEntries(['valorNota', 'valor', 'devolucao'].map((k) => [k, numero(campoParc(k).value)])),
+  cliente: campoParc('cliente').value.trim().replace(/\s+/g, ' ') });
 function previaDevendo() {
   const x = lerParc();
   $('#parcDevendo').textContent = x.valorNota ? `ficou devendo ${R$(devendoCalculado(x))}` : '';
@@ -2030,7 +2041,7 @@ $('#btnLancarParcial').addEventListener('click', () => {
   if (!(x.valorNota > 0)) { toast('Digite o valor da nota.'); return; }
   x.devendo = devendoCalculado(x);
   st.parciais.push(x);
-  ['valorNota', 'valor', 'devolucao'].forEach((k) => { campoParc(k).value = ''; });
+  ['cliente', 'valorNota', 'valor', 'devolucao'].forEach((k) => { campoParc(k).value = ''; });
   previaDevendo();
   document.activeElement?.blur();
   abrirLista('parciais');
