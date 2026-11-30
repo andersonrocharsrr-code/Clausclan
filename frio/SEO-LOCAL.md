@@ -9,7 +9,7 @@ Feito com a skill `page-play-builder` (modo local). Tipo: empresa que atende na 
 |---|---|---|
 | Nome | Companhia do Frio | informado pelo dono |
 | Endereço | Anápolis (GO) e região — endereço da rua ainda não informado | **falta confirmar** |
-| Telefone/WhatsApp | (62) 9540-7352 · +55 62 9540-7352 | informado; **confirmar se o número de ligação tem o 9 na frente: (62) 9 9540-7352** |
+| Telefone/WhatsApp | (62) 9524-4268 · +55 62 9524-4268 | informado; **confirmar se o número de ligação tem o 9 na frente: (62) 9 9524-4268** |
 
 ## Já feito no site
 - Título e descrição com "Anápolis" e os serviços principais.

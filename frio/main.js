@@ -1,7 +1,7 @@
 // Companhia do Frio
 // WHATSAPP: número com DDI + DDD, só dígitos. Ex.: (62) 99999-9999 → '5562999999999'.
-// Número da Companhia do Frio: +55 62 9540-7352.
-const WHATSAPP = '556295407352';
+// Número da Companhia do Frio: +55 62 9524-4268.
+const WHATSAPP = '556295244268';
 
 
 // Todos os botões "Pedir orçamento" e os cartões de serviço abrem o WhatsApp com a mensagem pronta.
