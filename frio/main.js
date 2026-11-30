@@ -62,3 +62,193 @@ if (faixa && !semMovimento) {
   faixa.addEventListener('touchend', () => faixa.classList.remove('parada'), { passive: true });
   faixa.addEventListener('touchcancel', () => faixa.classList.remove('parada'), { passive: true });
 }
+
+// ---------- "Qual é o problema?" ----------
+// Tocar num cartão de serviço abre uma janela que cresce a partir do cartão.
+// O cliente marca o defeito (e, se quiser, marca, casa/comércio e bairro) e o
+// botão já leva ao WhatsApp com tudo escrito para o técnico.
+// Sem JavaScript, o cartão continua abrindo o WhatsApp direto (link normal).
+const SERVICOS = {
+  geladeira: {
+    titulo: 'Conserto de Geladeira e Freezer', icone: 'thermometer-cold',
+    opcoes: [
+      ['thermometer-hot', 'Não gela ou gela pouco'], ['power', 'Não liga'],
+      ['speaker-high', 'Faz barulho'], ['snowflake', 'Junta muito gelo'],
+      ['drop', 'Vazando água'], ['lightning', 'Desliga sozinha'],
+      ['door-open', 'Porta não veda'], ['question', 'Outro problema'],
+    ],
+  },
+  horizontal: {
+    titulo: 'Freezer Horizontal', icone: 'package',
+    opcoes: [
+      ['thermometer-hot', 'Não congela'], ['power', 'Não liga'],
+      ['speaker-high', 'Faz barulho'], ['snowflake', 'Junta muito gelo'],
+      ['door-open', 'Tampa não veda'], ['drop', 'Vazando água'],
+      ['lightning', 'Desarma o disjuntor'], ['question', 'Outro problema'],
+    ],
+  },
+  cervejeira: {
+    titulo: 'Freezer Cervejeira', icone: 'beer-bottle',
+    opcoes: [
+      ['thermometer-hot', 'Cerveja não gela'], ['snowflake', 'Congela demais'],
+      ['warning', 'Erro no visor'], ['power', 'Não liga'],
+      ['speaker-high', 'Faz barulho'], ['door-open', 'Porta não veda'],
+      ['question', 'Outro problema'],
+    ],
+  },
+  chopeira: {
+    titulo: 'Sanitização de Chopeira', icone: 'beer-stein',
+    pergunta: 'Do que você precisa?',
+    opcoes: [
+      ['spray-bottle', 'Sanitização de rotina'], ['thermometer-hot', 'Chope saindo quente'],
+      ['wind', 'Muita espuma'], ['smiley-sad', 'Gosto estranho'],
+      ['drop', 'Vazamento'], ['power', 'Não liga'],
+      ['question', 'Outro problema'],
+    ],
+  },
+  instalacao: {
+    titulo: 'Instalação de Ar-Condicionado', icone: 'snowflake',
+    pergunta: 'Do que você precisa?',
+    opcoes: [
+      ['plus-circle', 'Instalar aparelho novo'], ['arrows-out-cardinal', 'Mudar de lugar'],
+      ['fan', 'Mais de um aparelho'], ['toolbox', 'Suporte e tubulação'],
+      ['wrench', 'Desinstalar'], ['question', 'Ajuda para escolher os BTUs'],
+    ],
+  },
+  limpeza: {
+    titulo: 'Limpeza e Higienização', icone: 'wind',
+    pergunta: 'Do que você precisa?',
+    opcoes: [
+      ['calendar-check', 'Limpeza de rotina'], ['smiley-sad', 'Cheiro ruim'],
+      ['drop', 'Pingando água'], ['thermometer-hot', 'Gelando pouco'],
+      ['fan', 'Mais de um aparelho'], ['question', 'Outro'],
+    ],
+  },
+  'conserto-ar': {
+    titulo: 'Conserto de Ar-Condicionado', icone: 'wrench',
+    opcoes: [
+      ['thermometer-hot', 'Não gela'], ['drop', 'Pingando água'],
+      ['power', 'Não liga'], ['speaker-high', 'Faz barulho'],
+      ['smiley-sad', 'Cheiro ruim'], ['warning', 'Luz piscando ou erro'],
+      ['lightning', 'Desliga sozinho'], ['question', 'Outro problema'],
+    ],
+  },
+  camara: {
+    titulo: 'Câmara Fria e Balcão do Comércio', icone: 'warehouse', local: 'Comércio',
+    opcoes: [
+      ['thermometer-hot', 'Não está gelando'], ['bell-ringing', 'Temperatura subindo'],
+      ['snowflake', 'Formando muito gelo'], ['door-open', 'Porta não veda'],
+      ['speaker-high', 'Barulho no motor'], ['plus-circle', 'Montagem nova'],
+      ['calendar-check', 'Manutenção preventiva'], ['question', 'Outro problema'],
+    ],
+  },
+};
+const MARCAS = ['Midea', 'Consul', 'Brastemp', 'Electrolux', 'Metalfrio', 'Gelopar', 'Outra', 'Não sei'];
+const LOCAIS = [['house', 'Casa'], ['storefront', 'Comércio']];
+
+const dlg = document.getElementById('pedido');
+if (dlg && typeof dlg.showModal === 'function') {
+  const $ = (id) => document.getElementById(id);
+  const elDef = $('op-defeitos'), elMarca = $('op-marca'), elLocal = $('op-local');
+  const enviar = $('pedido-enviar'), enviarTxt = $('pedido-enviar-txt'), direto = $('pedido-direto');
+  const bairro = $('pedido-bairro'), caixa = dlg.querySelector('.pedido-in');
+  let atual = null, cartaoAberto = null;
+
+  const botaoOpcao = (icone, texto, classe) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = classe; b.setAttribute('aria-pressed', 'false'); b.dataset.valor = texto;
+    b.innerHTML = (icone ? `<i class="ph ph-${icone}" aria-hidden="true"></i>` : '') +
+      `<span>${texto}</span><i class="ph ph-check marca-ok" aria-hidden="true"></i>`;
+    return b;
+  };
+  const marcados = (el) => [...el.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.valor);
+  const link = (txt) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(txt)}`;
+
+  const atualizar = () => {
+    const defeitos = marcados(elDef), marca = marcados(elMarca)[0], local = marcados(elLocal)[0];
+    const b = bairro.value.trim();
+    const linhas = ['Olá, Companhia do Frio! Vim pelo site.', '', `*Serviço:* ${atual.titulo}`];
+    if (defeitos.length) linhas.push(`*${atual.pergunta ? 'Preciso de' : 'Problema'}:* ${defeitos.join(', ')}`);
+    if (marca) linhas.push(`*Marca:* ${marca}`);
+    if (local || b) linhas.push(`*Local:* ${[local, b && `bairro ${b}`].filter(Boolean).join(', ')}`);
+    linhas.push('', 'Pode me passar um orçamento?');
+    enviar.href = link(linhas.join('\n'));
+    const ok = defeitos.length > 0;
+    enviar.setAttribute('aria-disabled', String(!ok));
+    enviarTxt.textContent = ok ? `Enviar no WhatsApp (${defeitos.length})` : 'Escolha o problema';
+  };
+
+  const montar = (chave) => {
+    atual = SERVICOS[chave];
+    $('pedido-titulo').textContent = atual.titulo;
+    $('pedido-icone').className = `ph ph-${atual.icone}`;
+    $('pedido-pergunta').textContent = atual.pergunta || 'O que está acontecendo?';
+    elDef.replaceChildren(...atual.opcoes.map(([ic, t], i) => {
+      const b = botaoOpcao(ic, t, 'opcao'); b.style.setProperty('--i', i); return b;
+    }));
+    elMarca.replaceChildren(...MARCAS.map((m) => botaoOpcao('', m, 'pilula')));
+    $('grupo-marca').hidden = chave === 'chopeira';
+    elLocal.replaceChildren(...LOCAIS.map(([ic, t]) => botaoOpcao(ic, t, 'pilula')));
+    if (atual.local) elLocal.querySelector(`[data-valor="${atual.local}"]`).setAttribute('aria-pressed', 'true');
+    bairro.value = '';
+    direto.href = link(`Olá, Companhia do Frio! Vim pelo site e quero falar com o técnico sobre: ${atual.titulo}.`);
+    atualizar();
+  };
+
+  // múltipla escolha nos defeitos; marca e local são de uma escolha só (tocar de novo desmarca)
+  elDef.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); atualizar();
+  });
+  for (const grupo of [elMarca, elLocal]) {
+    grupo.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const ligar = b.getAttribute('aria-pressed') !== 'true';
+      grupo.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', String(ligar)); atualizar();
+    });
+  }
+  bairro.addEventListener('input', atualizar);
+  enviar.addEventListener('click', (e) => {
+    if (enviar.getAttribute('aria-disabled') === 'true') {
+      e.preventDefault();
+      elDef.classList.remove('chama'); void elDef.offsetWidth; elDef.classList.add('chama');
+    }
+  });
+
+  // Animação: a janela "nasce" do cartão tocado (FLIP) e as opções entram em cascata.
+  const animar = (abrindo) => {
+    if (semMovimento || !cartaoAberto || !caixa.animate) return null;
+    const c = cartaoAberto.getBoundingClientRect(), d = caixa.getBoundingClientRect();
+    const dx = (c.left + c.width / 2) - (d.left + d.width / 2);
+    const dy = (c.top + c.height / 2) - (d.top + d.height / 2);
+    const sx = Math.max(c.width / d.width, .2), sy = Math.max(c.height / d.height, .2);
+    const de = { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 0, borderRadius: '40px' };
+    const para = { transform: 'none', opacity: 1, borderRadius: '22px' };
+    return caixa.animate(abrindo ? [de, para] : [para, de], {
+      duration: abrindo ? 460 : 260, easing: abrindo ? 'cubic-bezier(.22,1,.36,1)' : 'cubic-bezier(.4,0,1,1)', fill: 'none',
+    });
+  };
+
+  const abrir = (cartao) => {
+    cartaoAberto = cartao;
+    montar(cartao.dataset.servico);
+    dlg.showModal();
+    dlg.classList.remove('fechando'); dlg.classList.add('aberto');
+    caixa.scrollTop = 0;
+    animar(true);
+  };
+  const fechar = () => {
+    if (!dlg.open || dlg.classList.contains('fechando')) return;
+    dlg.classList.add('fechando'); dlg.classList.remove('aberto');
+    const a = animar(false);
+    const fim = () => { dlg.classList.remove('fechando'); dlg.close(); cartaoAberto && cartaoAberto.focus({ preventScroll: true }); };
+    a ? (a.onfinish = fim) : fim();
+  };
+
+  for (const cartao of document.querySelectorAll('.cel[data-servico]')) {
+    cartao.addEventListener('click', (e) => { e.preventDefault(); abrir(cartao); });
+  }
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); fechar(); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-fechar]')) fechar(); });
+}
