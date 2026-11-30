@@ -1,6 +1,7 @@
 # Publica o contador de toques no WhatsApp do site da Companhia do Frio (cloudflare/frio-contador)
 # na conta Cloudflare do dono. Segredos usados (Settings → Secrets → Actions): CLOUDFLARE_API_TOKEN,
-# CLOUDFLARE_ACCOUNT_ID e CAIXA_ADMIN_SENHA (a mesma senha do painel do Caixa vale para este painel).
+# CLOUDFLARE_ACCOUNT_ID e a senha do painel: FRIO_PAINEL_SENHA (própria deste painel). Se ela ainda não
+# existir, usa CAIXA_ADMIN_SENHA (a do painel do Caixa).
 name: Publicar contador do site Companhia do Frio
 
 on:
@@ -31,12 +32,12 @@ jobs:
 
       - name: Conferir segredos
         env:
-          ADMIN: ${{ secrets.CAIXA_ADMIN_SENHA }}
+          ADMIN: ${{ secrets.FRIO_PAINEL_SENHA || secrets.CAIXA_ADMIN_SENHA }}
         run: |
           faltam=""
           [ -n "$CLOUDFLARE_API_TOKEN" ] || faltam="$faltam CLOUDFLARE_API_TOKEN"
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || faltam="$faltam CLOUDFLARE_ACCOUNT_ID"
-          [ -n "$ADMIN" ] || faltam="$faltam CAIXA_ADMIN_SENHA"
+          [ -n "$ADMIN" ] || faltam="$faltam FRIO_PAINEL_SENHA"
           if [ -n "$faltam" ]; then echo "::error::Faltam os segredos:$faltam"; exit 1; fi
           curl -sf -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API/user/tokens/verify" | jq -e '.success' >/dev/null \
             || { echo "::error::CLOUDFLARE_API_TOKEN inválido ou sem permissão."; exit 1; }
@@ -74,11 +75,13 @@ jobs:
 
       - name: Guardar a senha do painel
         env:
-          ADMIN: ${{ secrets.CAIXA_ADMIN_SENHA }}
+          ADMIN: ${{ secrets.FRIO_PAINEL_SENHA || secrets.CAIXA_ADMIN_SENHA }}
+          PROPRIA: ${{ secrets.FRIO_PAINEL_SENHA != '' }}
         run: |
           jq -n --arg a "$ADMIN" '{ADMIN_SENHA:$a}' > "$RUNNER_TEMP/segredos.json"
           npx wrangler secret bulk "$RUNNER_TEMP/segredos.json"
           rm -f "$RUNNER_TEMP/segredos.json"
+          if [ "$PROPRIA" = "true" ]; then echo "Senha do painel: FRIO_PAINEL_SENHA"; else echo "Senha do painel: CAIXA_ADMIN_SENHA (crie FRIO_PAINEL_SENHA para ter uma só deste painel)"; fi
 
       - name: Conferir no ar
         env:

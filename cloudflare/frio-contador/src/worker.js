@@ -5,7 +5,8 @@
 // nada de IP, nome, telefone ou cookie. Cada dia é uma chave no KV: "dia:AAAA-MM-DD" →
 // { whats, janelas, origens: {topo: n, ...}, servicos: {geladeira: n, ...} }.
 //
-// O dono vê os números em /painel (senha = segredo ADMIN_SENHA, o mesmo CAIXA_ADMIN_SENHA do Caixa).
+// O dono vê os números em /painel (senha = segredo ADMIN_SENHA, vindo de FRIO_PAINEL_SENHA no GitHub;
+// sem ela, usa CAIXA_ADMIN_SENHA).
 // Obs.: o KV não soma de forma atômica; dois toques no mesmo instante podem contar como um.
 // Para o movimento de um site de bairro isso é desprezível.
 
