@@ -231,6 +231,32 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .foto.vazia figcaption { font-size: .9rem; }
 
 /* Como funciona */
+/* Perguntas frequentes: <details> nativo (abre com toque ou teclado, sem JS). */
+.faq { margin-top: 32px; display: grid; gap: 10px; max-width: 860px; }
+.faq-item {
+  border: 1px solid var(--linha); border-radius: var(--raio); background: var(--cartao);
+  transition: border-color .2s var(--suave);
+}
+.faq-item[open] { border-color: color-mix(in srgb, var(--azul) 45%, var(--linha)); }
+.faq-item summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 18px 20px; cursor: pointer; list-style: none;
+  font: 600 1.05rem/1.35 var(--disp); color: var(--texto);
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary .ph {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--azul); background: color-mix(in srgb, var(--azul) 14%, transparent);
+  transition: transform .3s var(--suave);
+}
+.faq-item[open] summary .ph { transform: rotate(180deg); }
+.faq-item summary:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; border-radius: var(--raio); }
+.faq-item p { margin: 0; padding: 0 20px 18px; color: var(--texto-2); max-width: 70ch; }
+@media (prefers-reduced-motion: no-preference) {
+  .faq-item[open] p { animation: faq-abre .35s var(--suave); }
+}
+@keyframes faq-abre { from { opacity: 0; transform: translateY(-6px); } }
+
 .passos {
   list-style: none; margin: 40px 0 0; padding: 0;
   display: grid; grid-template-columns: repeat(3, 1fr);
