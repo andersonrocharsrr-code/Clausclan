@@ -182,6 +182,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 /* Geladeira: a foto é clara, então fica mais apagada e com a geladeira à direita. */
 .cel-foto-geladeira .cel-fundo { object-position: 75% 35%; opacity: .45; }
 .cel-foto-geladeira:hover .cel-fundo { opacity: .55; }
+.cel-foto-cervejeira .cel-fundo { object-position: 68% 40%; }
 .cel-foto:hover .cel-fundo { transform: scale(1.04); opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .cel-foto:hover .cel-fundo { transform: none; } }
 .cel-escura {
