@@ -179,6 +179,26 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
     linear-gradient(to top, var(--cartao) 18%, color-mix(in srgb, var(--cartao) 70%, transparent) 55%, color-mix(in srgb, var(--cartao) 25%, transparent)),
     linear-gradient(to right, color-mix(in srgb, var(--cartao) 55%, transparent), transparent 70%);
 }
+/* Geladeira: a foto é clara, então fica mais apagada e com a geladeira à direita. */
+.cel-foto-geladeira .cel-fundo { object-position: 75% 35%; opacity: .45; }
+.cel-foto-geladeira:hover .cel-fundo { opacity: .55; }
+.cel-foto-cervejeira .cel-fundo { object-position: 68% 40%; }
+.cel-foto-horizontal .cel-fundo { object-position: 72% 62%; opacity: .62; }
+.cel-foto-horizontal:hover .cel-fundo { opacity: .72; }
+.cel-foto-limpeza .cel-fundo { object-position: 70% 20%; opacity: .45; }
+.cel-foto-limpeza:hover .cel-fundo { opacity: .55; }
+.cel-foto-instalacao .cel-fundo { object-position: 62% 35%; opacity: .45; }
+.cel-foto-instalacao:hover .cel-fundo { opacity: .55; }
+.cel-foto-conserto .cel-fundo { object-position: 65% 45%; opacity: .5; }
+.cel-foto-conserto:hover .cel-fundo { opacity: .6; }
+.cel-foto-camara .cel-fundo { object-position: 70% 45%; opacity: .55; }
+.cel-foto-camara:hover .cel-fundo { opacity: .65; }
+@media (min-width: 521px) {
+  /* faixa larga: texto à esquerda, então o degradê vai da esquerda para a direita */
+  .cel-foto-camara::before {
+    background: linear-gradient(to right, var(--cartao) 12%, color-mix(in srgb, var(--cartao) 65%, transparent) 50%, color-mix(in srgb, var(--cartao) 20%, transparent));
+  }
+}
 .cel-foto:hover .cel-fundo { transform: scale(1.04); opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .cel-foto:hover .cel-fundo { transform: none; } }
 .cel-escura {
