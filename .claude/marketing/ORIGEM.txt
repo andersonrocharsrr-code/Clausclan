@@ -1,0 +1,5 @@
+Pacote de apoio das skills de marketing (aaron-he-zhu/aaron-marketing-skills, v20.2.0, Apache-2.0).
+Instaladas só 3 áreas, 48 skills, em .claude/skills/: SEO e Google (seo-geo), redes sociais (social) e anúncios pagos (ad).
+Aqui ficam os arquivos que elas citam: references/, protocol/, scripts/, CONNECTORS.md, SECURITY.md.
+Os links internos das skills foram reescritos para apontar para cá.
+Não instalado: os hooks do plugin e as áreas email, influencer, launch e narrative.

@@ -89,7 +89,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 48px;
   min-height: calc(100dvh - 68px); max-height: 860px;
 }
-.hero h1 { font-size: clamp(2.4rem, 5.2vw, 4.3rem); line-height: 1.05; font-weight: 700; max-width: 13ch; }
+.hero h1 { font-size: clamp(2.3rem, 4.8vw, 4rem); line-height: 1.05; font-weight: 700; max-width: 15ch; }
 .hero h1 em { font-style: normal; color: var(--azul); }
 .hero p { color: var(--texto-2); font-size: 1.15rem; max-width: 46ch; margin: 22px 0 32px; }
 .hero-acoes { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -113,20 +113,24 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .secao h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); line-height: 1.1; font-weight: 700; }
 .secao-sub { color: var(--texto-2); margin: 12px 0 36px; max-width: 60ch; font-size: 1.05rem; }
 
-/* Serviços: bento 4 colunas, 5 células */
+/* Serviços: bento 4 colunas, 8 células */
 .bento {
   display: grid; gap: 14px;
   grid-template-columns: repeat(4, 1fr);
   grid-template-areas:
     "a a b b"
     "a a c d"
-    "e e e e";
+    "e e f g"
+    "h h h h";
 }
 .bento .cel:nth-child(1) { grid-area: a; }
 .bento .cel:nth-child(2) { grid-area: b; }
 .bento .cel:nth-child(3) { grid-area: c; }
 .bento .cel:nth-child(4) { grid-area: d; }
 .bento .cel:nth-child(5) { grid-area: e; }
+.bento .cel:nth-child(6) { grid-area: f; }
+.bento .cel:nth-child(7) { grid-area: g; }
+.bento .cel:nth-child(8) { grid-area: h; }
 
 .cel {
   position: relative; display: flex; flex-direction: column; justify-content: flex-end;
@@ -156,6 +160,11 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .cel-grande h3 { font-size: clamp(1.5rem, 2.4vw, 2rem); }
 .cel-grande > .ph { font-size: 3.2rem; }
 .cel-gelo { background: var(--gelo); }
+.cel-chope {
+  background:
+    radial-gradient(90% 120% at 0% 100%, rgba(74, 156, 236, .22), transparent 60%),
+    var(--cartao);
+}
 .cel-escura {
   min-height: 0; flex-direction: row; justify-content: flex-start; align-items: center; gap: 22px;
   background: linear-gradient(100deg, var(--fundo-2), var(--cartao));
@@ -218,6 +227,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .rodape { text-align: center; padding: 64px 20px 120px; color: var(--texto-2); }
 .rodape img { margin: 0 auto 14px; border-radius: 50%; }
 .rodape p { margin: 4px 0; }
+.rodape a { color: var(--azul); text-decoration: none; }
+.rodape a:hover { text-decoration: underline; }
 .pequeno { font-size: .85rem; }
 
 /* Barra fixa do WhatsApp (só celular) */
@@ -236,7 +247,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .topo-in { justify-content: space-between; }
   .hero { grid-template-columns: 1fr; min-height: 0; max-height: none; padding: 32px 20px 56px; gap: 36px; }
   .hero-emblema { order: -1; width: min(62vw, 260px); }
-  .bento { grid-template-columns: 1fr 1fr; grid-template-areas: "a a" "b b" "c d" "e e"; }
+  .bento { grid-template-columns: 1fr 1fr; grid-template-areas: "a a" "b b" "c d" "e e" "f g" "h h"; }
   .cel-grande { min-height: 300px; }
   .galeria { grid-template-columns: 1fr 1fr; grid-template-rows: 220px 160px 160px; }
   .f-alta { grid-row: span 1; grid-column: span 2; }
@@ -251,7 +262,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 @media (max-width: 520px) {
   .topo .botao-pequeno span { display: none; }
   .topo .botao-pequeno { width: 44px; padding: 0; }
-  .bento { grid-template-columns: 1fr; grid-template-areas: "a" "b" "c" "d" "e"; }
+  .bento { grid-template-columns: 1fr; grid-template-areas: "a" "b" "c" "d" "e" "f" "g" "h"; }
   .cel { min-height: 0; }
   .cel > .ph { padding-bottom: 18px; }
   .cel-escura { flex-direction: column; align-items: flex-start; gap: 0; padding-right: 72px; }
@@ -297,7 +308,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .marcas-faixa { margin-top: 20px; }
 .marcas-lista {
   list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px;
 }
 .marcas-lista li {
   display: grid; place-items: center; height: 96px; padding: 18px 22px;
@@ -307,6 +318,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .marcas-lista img { height: 44px; max-width: 100%; width: auto; object-fit: contain; }
 .marcas-lista .m-midea { height: 52px; }
 .marcas-lista .m-consul { height: 36px; }
+.marcas-lista .m-brastemp { height: 36px; }
+.marcas-lista .m-electrolux { height: 34px; }
 .marcas-nota { text-align: center; font-size: .8rem; color: var(--texto-2); margin: 14px 0 0; opacity: .8; }
 
 .marcas-faixa.anda {
@@ -333,6 +346,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .marcas-lista img { height: 34px; }
   .marcas-lista .m-midea { height: 46px; }
   .marcas-lista .m-consul { height: 30px; }
+  .marcas-lista .m-brastemp { height: 30px; }
+  .marcas-lista .m-electrolux { height: 28px; }
   .marcas-faixa.anda { margin-inline: -20px; }
   .anda .marcas-lista { gap: 10px; --marcas-tempo: 45s; }
   .anda .marcas-lista li { width: 170px; }
