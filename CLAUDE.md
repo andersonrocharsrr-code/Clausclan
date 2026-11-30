@@ -131,3 +131,11 @@ Bom para aberturas, viradas de assunto e comparações "hoje × naquele dia". Ex
 - **Volta ao passado em sépia:** mesmo enquadramento, primeiro "hoje" em cores e depois o passado em sépia
   (filtro `feColorMatrix`, sépia parcial para o fogo continuar com um pouco de cor).
 - **Som:** batida de tímpano em cada corte e cordas em staccato por baixo.
+
+## Figma (MCP)
+
+- `.mcp.json` liga o servidor Framelink (`figma-developer-mcp`, telemetria desligada): o Claude lê telas do Figma
+  pelo link (`get_figma_data`) e baixa as imagens (`download_figma_images`) para transformar em código.
+- A chave do Figma **não fica no repositório**: é um segredo de rede do ambiente do Claude para `api.figma.com`
+  no cabeçalho `X-Figma-Token` (o proxy troca o valor de mentira do `.mcp.json` pela chave verdadeira).
+- O arquivo do Figma precisa estar acessível para a conta dona da chave.
