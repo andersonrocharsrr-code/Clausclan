@@ -179,6 +179,9 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
     linear-gradient(to top, var(--cartao) 18%, color-mix(in srgb, var(--cartao) 70%, transparent) 55%, color-mix(in srgb, var(--cartao) 25%, transparent)),
     linear-gradient(to right, color-mix(in srgb, var(--cartao) 55%, transparent), transparent 70%);
 }
+/* Geladeira: a foto é clara, então fica mais apagada e com a geladeira à direita. */
+.cel-foto-geladeira .cel-fundo { object-position: 75% 35%; opacity: .45; }
+.cel-foto-geladeira:hover .cel-fundo { opacity: .55; }
 .cel-foto:hover .cel-fundo { transform: scale(1.04); opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .cel-foto:hover .cel-fundo { transform: none; } }
 .cel-escura {
