@@ -183,6 +183,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .cel-foto-geladeira .cel-fundo { object-position: 75% 35%; opacity: .45; }
 .cel-foto-geladeira:hover .cel-fundo { opacity: .55; }
 .cel-foto-cervejeira .cel-fundo { object-position: 68% 40%; }
+.cel-foto-horizontal .cel-fundo { object-position: 72% 62%; opacity: .62; }
+.cel-foto-horizontal:hover .cel-fundo { opacity: .72; }
 .cel-foto:hover .cel-fundo { transform: scale(1.04); opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .cel-foto:hover .cel-fundo { transform: none; } }
 .cel-escura {
