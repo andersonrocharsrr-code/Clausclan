@@ -191,6 +191,14 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .cel-foto-instalacao:hover .cel-fundo { opacity: .55; }
 .cel-foto-conserto .cel-fundo { object-position: 65% 45%; opacity: .5; }
 .cel-foto-conserto:hover .cel-fundo { opacity: .6; }
+.cel-foto-camara .cel-fundo { object-position: 70% 45%; opacity: .55; }
+.cel-foto-camara:hover .cel-fundo { opacity: .65; }
+@media (min-width: 521px) {
+  /* faixa larga: texto à esquerda, então o degradê vai da esquerda para a direita */
+  .cel-foto-camara::before {
+    background: linear-gradient(to right, var(--cartao) 12%, color-mix(in srgb, var(--cartao) 65%, transparent) 50%, color-mix(in srgb, var(--cartao) 20%, transparent));
+  }
+}
 .cel-foto:hover .cel-fundo { transform: scale(1.04); opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .cel-foto:hover .cel-fundo { transform: none; } }
 .cel-escura {
