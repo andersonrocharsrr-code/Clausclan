@@ -440,10 +440,11 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .marcas-lista .m-electrolux { height: 34px; }
 .marcas-nota { text-align: center; font-size: .8rem; color: var(--texto-2); margin: 14px 0 0; opacity: .8; }
 
+/* A faixa vai de ponta a ponta da tela e as placas entram e saem pela borda,
+   sem esfumado (o esfumado de placa branca sobre fundo escuro virava uma mancha cinza). */
 .marcas-faixa.anda {
   overflow: hidden; padding: 10px 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+  margin-inline: calc(50% - 50vw);
 }
 .anda .marcas-lista {
   display: flex; width: max-content; gap: 14px;
@@ -466,7 +467,6 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .marcas-lista .m-consul { height: 30px; }
   .marcas-lista .m-brastemp { height: 30px; }
   .marcas-lista .m-electrolux { height: 28px; }
-  .marcas-faixa.anda { margin-inline: -20px; }
   .anda .marcas-lista { gap: 10px; --marcas-tempo: 45s; }
   .anda .marcas-lista li { width: 170px; }
   @keyframes marcas-rolar { to { transform: translateX(calc(-50% - 5px)); } }
