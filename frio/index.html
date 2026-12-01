@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Geist:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="vendor/phosphor.css">
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=41">
   <script>document.documentElement.classList.add('js')</script>
   <script type="application/ld+json">
 {
@@ -354,15 +354,39 @@
       <div class="trabalhos">
         <article class="trabalho revela">
           <div class="trabalho-fotos">
-            <img src="img/trabalho-compressor-1.webp" width="720" height="1280" loading="lazy" decoding="async"
-                 alt="Técnico da Companhia do Frio trocando o compressor de uma geladeira, com o compressor novo no chão">
-            <img src="img/trabalho-compressor-2.webp" width="720" height="1280" loading="lazy" decoding="async"
-                 alt="Compressor novo instalado na geladeira, com manifold e bomba de vácuo ligados">
+            <figure class="trabalho-foto">
+              <img data-visor src="img/trabalho-compressor-1.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Técnico da Companhia do Frio trocando o compressor de uma geladeira, com o compressor novo no chão">
+            </figure>
+            <figure class="trabalho-foto">
+              <img data-visor src="img/trabalho-compressor-2.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Compressor novo instalado na geladeira, com manifold e bomba de vácuo ligados">
+            </figure>
           </div>
           <div class="trabalho-info">
             <span class="trabalho-tag"><i class="ph ph-wrench" aria-hidden="true"></i>Geladeira</span>
             <h3>Troca de Compressor</h3>
             <p>Compressor trocado, vácuo no sistema com bomba de vácuo e recarga de gás com manifold.</p>
+          </div>
+        </article>
+        <article class="trabalho revela">
+          <div class="trabalho-fotos">
+            <figure class="trabalho-foto">
+              <img data-visor data-rotulo="Antes" src="img/trabalho-condensador-antes.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Antes: condensador entupido de poeira e sujeira">
+              <figcaption class="foto-rotulo">Antes</figcaption>
+            </figure>
+            <figure class="trabalho-foto">
+              <img data-visor data-rotulo="Depois" src="img/trabalho-condensador-depois.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Depois: condensador lavado e limpo">
+              <figcaption class="foto-rotulo foto-rotulo-depois">Depois</figcaption>
+            </figure>
+          </div>
+          <div class="trabalho-info">
+            <span class="trabalho-tag"><i class="ph ph-sparkle" aria-hidden="true"></i>Manutenção</span>
+            <h3>Limpeza de Condensador</h3>
+            <p>Condensador tomado de poeira e sujeira, lavado até ficar limpo.</p>
+            <p class="trabalho-dica"><i class="ph ph-calendar-check" aria-hidden="true"></i><span>A limpeza do condensador deve ser feita <b>de 6 em 6 meses</b>.</span></p>
           </div>
         </article>
       </div>
@@ -487,11 +511,20 @@
     </div>
   </dialog>
 
+  <!-- Visualizador de fotos dos trabalhos: abre ao tocar numa foto; arrastar para o lado mostra a próxima (main.js monta) -->
+  <dialog class="visor" id="visor" aria-label="Fotos dos trabalhos">
+    <div class="visor-trilho" id="visor-trilho"></div>
+    <button class="visor-btn visor-fechar" type="button" aria-label="Fechar" data-fechar-visor><i class="ph ph-x" aria-hidden="true"></i></button>
+    <button class="visor-btn visor-ant" type="button" aria-label="Foto anterior"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+    <button class="visor-btn visor-prox" type="button" aria-label="Próxima foto"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
+    <p class="visor-legenda" id="visor-legenda" aria-live="polite"></p>
+  </dialog>
+
   <!-- Barra fixa do WhatsApp (celular) -->
   <a class="barra-zap js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site e gostaria de informações sobre serviços e orçamentos." aria-label="Pedir orçamento no WhatsApp">
     <i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento
   </a>
 
-  <script src="main.js?v=8"></script>
+  <script src="main.js?v=10"></script>
 </body>
 </html>

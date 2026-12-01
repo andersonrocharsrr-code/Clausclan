@@ -228,6 +228,20 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 }
 .trabalho-info h3 { font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 700; margin: 14px 0 8px; }
 .trabalho-info p { color: var(--texto-2); margin: 0; max-width: 42ch; }
+.trabalho-foto { position: relative; margin: 0; }
+.foto-rotulo {
+  position: absolute; left: 10px; top: 10px; padding: 4px 12px; border-radius: 999px; pointer-events: none;
+  font: 700 .8rem var(--corpo); letter-spacing: .02em; color: #fff;
+  background: rgba(10, 14, 20, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+.foto-rotulo-depois { background: color-mix(in srgb, #4a9cec 85%, transparent); border-color: transparent; color: #0a1a2c; }
+.trabalho-dica {
+  display: flex; gap: 10px; align-items: flex-start; margin-top: 14px !important; padding: 12px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--azul) 10%, transparent); color: var(--texto) !important;
+}
+.trabalho-dica .ph { color: var(--azul); font-size: 1.2rem; flex: none; margin-top: 2px; }
+.trabalho-dica b { color: var(--azul); }
 
 /* Como funciona */
 /* Perguntas frequentes: <details> nativo (abre com toque ou teclado, sem JS). */
@@ -607,3 +621,52 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 @keyframes pedido-fundo { from { opacity: 0; } }
 @keyframes pedido-opcao { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes pedido-chama { 30% { border-color: var(--azul); transform: scale(1.02); } }
+
+/* ---------- Visor de fotos dos trabalhos ----------
+   Tela cheia escura; as fotos ficam num trilho com rolagem horizontal encaixada,
+   então arrastar o dedo passa de uma para a outra (o próprio celular faz a física). */
+.trabalho-fotos img[data-visor] { cursor: zoom-in; transition: transform .2s var(--suave), filter .2s var(--suave); }
+.trabalho-fotos img[data-visor]:hover { filter: brightness(1.08); }
+.trabalho-fotos img[data-visor]:active { transform: scale(.98); }
+.trabalho-fotos img[data-visor]:focus-visible { outline: 3px solid var(--azul); outline-offset: 3px; }
+body.visor-aberto { overflow: hidden; }
+.visor {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: rgba(4, 6, 9, .97); color: #eef2f6; overflow: hidden;
+}
+.visor::backdrop { background: rgba(0, 0, 0, .6); }
+.visor[open] { display: block; }
+.visor-trilho {
+  display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none;
+}
+.visor-trilho::-webkit-scrollbar { display: none; }
+.visor-trilho figure {
+  flex: 0 0 100%; height: 100%; margin: 0; scroll-snap-align: center; scroll-snap-stop: always;
+  display: flex; align-items: center; justify-content: center; padding: 64px 12px 72px;
+}
+.visor-trilho img {
+  display: block; width: auto; height: auto; max-width: 100%;
+  max-height: calc(100dvh - 136px); object-fit: contain; border-radius: 12px;
+}
+.visor-btn {
+  position: absolute; z-index: 1; width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
+  background: rgba(20, 26, 34, .72); color: #eef2f6; display: grid; place-items: center; font-size: 1.3rem; cursor: pointer;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: opacity .2s var(--suave), background-color .2s var(--suave);
+}
+.visor-btn:hover { background: rgba(40, 50, 62, .85); }
+.visor-btn:disabled { opacity: 0; pointer-events: none; }
+.visor-btn:focus-visible { outline: 3px solid #4a9cec; outline-offset: 2px; }
+.visor-fechar { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+.visor-ant, .visor-prox { top: 50%; translate: 0 -50%; }
+.visor-ant { left: 16px; } .visor-prox { right: 16px; }
+.visor-legenda {
+  position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); margin: 0;
+  text-align: center; font-size: .92rem; color: #a3adb9;
+}
+@media (hover: none) { .visor-ant, .visor-prox { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .visor[open] { animation: visor-entra .28s var(--suave); }
+}
+@keyframes visor-entra { from { opacity: 0; } }
