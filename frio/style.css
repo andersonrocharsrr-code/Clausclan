@@ -89,30 +89,26 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .botao-linha:hover { background: var(--fundo-2); }
 .botao-pequeno { min-height: 42px; padding: 0 18px; font-size: .95rem; }
 
-/* ---------- Abertura ---------- */
-.hero {
-  max-width: 1200px; margin: 0 auto; padding: 56px 20px 72px;
-  display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 48px;
-  min-height: min(calc(100dvh - 68px - 100px), 700px);
+/* ---------- Abertura ----------
+   Card preto na largura toda: a logo (com o fundo preto dela, sem a bola) de um lado
+   e o título e os botões do outro. O card é preto nos dois modos, então as cores do
+   texto dentro dele são fixas. */
+.hero { max-width: 1200px; margin: 0 auto; padding: 28px 20px 40px; }
+.hero-card {
+  display: grid; grid-template-columns: minmax(240px, 400px) 1fr; align-items: center; gap: 48px;
+  background: #010101; border: 1px solid #1f2731; border-radius: 32px; padding: 40px 56px 40px 32px;
+  box-shadow: 0 40px 90px -45px rgba(40, 120, 220, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
+  color: #eef2f6;
 }
-.hero h1 { font-size: clamp(2.3rem, 4.8vw, 4rem); line-height: 1.05; font-weight: 700; max-width: 15ch; }
-.hero h1 em { font-style: normal; color: var(--azul); }
-.hero p { color: var(--texto-2); font-size: 1.15rem; max-width: 46ch; margin: 22px 0 32px; }
+.hero-logo { width: 100%; height: auto; }
+.hero h1 { font-size: clamp(2.3rem, 4.6vw, 3.8rem); line-height: 1.05; font-weight: 700; max-width: 15ch; color: #eef2f6; }
+.hero h1 em { font-style: normal; color: #4a9cec; }
+.hero p { color: #a3adb9; font-size: 1.15rem; max-width: 46ch; margin: 22px 0 32px; }
 .hero-acoes { display: flex; flex-wrap: wrap; gap: 12px; }
-
-.hero-emblema { position: relative; justify-self: center; width: min(100%, 440px); aspect-ratio: 1; }
-.hero-emblema img {
-  position: relative; width: 100%; height: 100%; border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(160, 190, 220, .14), 0 40px 90px -30px rgba(40, 120, 220, .55);
-}
-.anel {
-  position: absolute; inset: -9%; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(74, 156, 236, .22), transparent 70%);
-}
-.anel::after {
-  content: ""; position: absolute; inset: 5%; border-radius: 50%;
-  border: 1px dashed color-mix(in srgb, var(--azul) 35%, transparent);
-}
+.hero .botao:not(.botao-linha) { background: #4a9cec; color: #0a1a2c; }
+.hero .botao:not(.botao-linha):hover { background: #2f86e0; }
+.hero .botao-linha { color: #eef2f6; border-color: #2a333e; }
+.hero .botao-linha:hover { background: #12161b; }
 
 /* ---------- Seções ---------- */
 .secao { max-width: 1200px; margin: 0 auto; padding: 88px 20px 0; }
@@ -331,8 +327,9 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 @media (max-width: 900px) {
   .menu { display: none; }
   .topo-in { justify-content: space-between; }
-  .hero { grid-template-columns: 1fr; min-height: 0; max-height: none; padding: 32px 20px 56px; gap: 36px; }
-  .hero-emblema { order: -1; width: min(62vw, 260px); }
+  .hero { padding: 16px 16px 32px; }
+  .hero-card { grid-template-columns: 1fr; gap: 8px; padding: 8px 22px 28px; border-radius: 26px; }
+  .hero-logo { width: min(78%, 300px); justify-self: center; }
   .bento { grid-template-columns: 1fr 1fr; grid-template-areas: "a a" "b b" "c d" "e e" "f g" "h h"; }
   .cel-grande { min-height: 300px; }
   .galeria { grid-template-columns: 1fr 1fr; grid-template-rows: 220px 160px 160px; }
@@ -366,7 +363,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
     animation: entrar .7s var(--suave) forwards;
     animation-delay: calc(var(--i, 0) * 90ms + 80ms);
   }
-  .js .hero-emblema.entra { transform: translateY(14px) scale(.96); }
+  .js .hero-logo.entra { transform: translateY(10px) scale(.97); }
   @keyframes entrar { to { opacity: 1; transform: none; filter: none; } }
 
   .js .revela {
