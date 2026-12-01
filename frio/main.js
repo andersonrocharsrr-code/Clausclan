@@ -356,27 +356,35 @@ if (visor && todasFotos.length && typeof visor.showModal === 'function') {
   addEventListener('resize', () => { if (visor.open) ir(atual, false); });
 }
 
-// ---------- Chamadas: imagens passam sozinhas a cada 2 segundos ----------
-// Para enquanto o dedo/mouse está em cima ou o card está fora da tela; volta a andar depois.
-// O cliente também pode arrastar ou tocar nas bolinhas.
+// ---------- Chamadas: imagens passam sozinhas a cada 6 segundos ----------
+// Se a pessoa passar antes (arrastando ou tocando nas bolinhas), a contagem de 6 s
+// recomeça a partir da imagem que ela escolheu. Para enquanto o dedo/mouse está em cima
+// ou o card está fora da tela; volta a andar depois.
 const chamTrilho = document.querySelector('.cham-trilho');
 if (chamTrilho) {
   const pontos = [...document.querySelectorAll('.cham-pontos button')];
   const total = pontos.length;
-  let atualCham = 0, parado = false, visivel = true, timer;
+  const TEMPO = 6000;
+  let atualCham = 0, parado = false, visivel = true, timer, automatico = false;
   const passo = () => chamTrilho.clientWidth + 12;
   const marcar = (i) => pontos.forEach((p, k) => p.setAttribute('aria-current', k === i ? 'true' : 'false'));
-  const irCham = (i) => {
+  const irCham = (i, auto = false) => {
+    automatico = auto;
     atualCham = (i + total) % total;
     chamTrilho.scrollTo({ left: atualCham * passo(), behavior: semMovimento ? 'instant' : 'smooth' });
     marcar(atualCham);
   };
-  const tocar = () => { clearInterval(timer); timer = setInterval(() => { if (!parado && visivel && !document.hidden) irCham(atualCham + 1); }, 2000); };
+  const tocar = () => { clearInterval(timer); timer = setInterval(() => { if (!parado && visivel && !document.hidden) irCham(atualCham + 1, true); }, TEMPO); };
   pontos.forEach((p, k) => p.addEventListener('click', () => { irCham(k); tocar(); }));
   let espera;
   chamTrilho.addEventListener('scroll', () => {
     clearTimeout(espera);
-    espera = setTimeout(() => { atualCham = Math.round(chamTrilho.scrollLeft / passo()); marcar(atualCham); }, 90);
+    espera = setTimeout(() => {
+      const novo = Math.round(chamTrilho.scrollLeft / passo());
+      // a pessoa passou por conta própria: recomeça a contagem de 6 s
+      if (!automatico && novo !== atualCham) tocar();
+      automatico = false; atualCham = novo; marcar(atualCham);
+    }, 120);
   }, { passive: true });
   const segura = () => { parado = true; }, solta = () => { parado = false; tocar(); };
   chamTrilho.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') segura(); });
