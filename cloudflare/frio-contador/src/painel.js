@@ -89,7 +89,13 @@ export const PAINEL = `<!doctype html>
   async function carregar(senha) {
     $('erro').textContent = '';
     const r = await fetch('/admin/resumo?dias=30', { headers: { Authorization: 'Bearer ' + senha } });
-    if (r.status === 401) { sessionStorage.removeItem('frio.senha'); $('erro').textContent = 'Senha errada.'; return; }
+    if (r.status === 429) { sessionStorage.removeItem('frio.senha'); $('erro').textContent = 'Muitas senhas erradas. Espere 15 minutos e tente de novo.'; return; }
+    if (r.status === 401) {
+      sessionStorage.removeItem('frio.senha');
+      const d = await r.json().catch(() => ({}));
+      $('erro').textContent = 'Senha errada.' + (typeof d.restam === 'number' ? (d.restam ? ' Restam ' + d.restam + ' tentativas.' : ' A próxima errada bloqueia por 15 minutos.') : '');
+      return;
+    }
     if (!r.ok) { $('erro').textContent = 'Não deu para carregar agora. Tente de novo.'; return; }
     sessionStorage.setItem('frio.senha', senha);
     const { dias } = await r.json();           // dias[0] = hoje
