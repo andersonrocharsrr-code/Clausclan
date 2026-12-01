@@ -12,7 +12,7 @@
 
 import { PAINEL } from './painel.js';
 
-const ORIGENS = new Set(['topo', 'abertura', 'barra', 'final', 'rodape', 'janela', 'direto', 'cartao']);
+const ORIGENS = new Set(['topo', 'abertura', 'barra', 'final', 'rodape', 'janela', 'direto', 'cartao', 'chamada']);
 const SERVICOS = new Set(['geladeira', 'horizontal', 'cervejeira', 'chopeira', 'instalacao', 'limpeza', 'conserto-ar', 'camara']);
 const SITES = ['https://andersonrocharsrr-code.github.io'];
 

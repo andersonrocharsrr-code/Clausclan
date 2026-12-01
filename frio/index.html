@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Geist:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="vendor/phosphor.css">
-  <link rel="stylesheet" href="style.css?v=59">
+  <link rel="stylesheet" href="style.css?v=60">
   <script>document.documentElement.classList.add('js')</script>
   <script type="application/ld+json">
 {
@@ -262,6 +262,58 @@
         <li><i class="ph ph-money" aria-hidden="true"></i><span><b>Dinheiro</b></span></li>
         <li class="v-cartao"><i class="ph ph-credit-card" aria-hidden="true"></i><span><b>Cartão</b> em até 3x sem juros</span></li>
       </ul>
+    </section>
+
+    <!-- 1a2. Chamadas: card com imagens que passam sozinhas a cada 2 s (main.js) -->
+    <section class="chamadas" aria-roledescription="carrossel" aria-label="Chamadas">
+      <div class="cham-trilho" tabindex="0">
+        <article class="cham" aria-roledescription="slide" aria-label="1 de 5">
+          <img src="img/geladeira.webp" alt="" style="object-position:50% 50%" fetchpriority="high" decoding="async">
+          <div class="cham-txt">
+            <span class="cham-tag"><i class="ph ph-warning-diamond" aria-hidden="true"></i>Sinal de alerta</span>
+            <h3>Gelando menos que antes? Não espere parar de vez.</h3>
+            <p>Quanto antes o técnico vê, menor o estrago.</p>
+            <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site. Minha geladeira está gelando menos que antes e quero um orçamento."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
+          </div>
+        </article>
+        <article class="cham" aria-roledescription="slide" aria-label="2 de 5">
+          <img src="img/freezer-horizontal.webp" alt="" style="object-position:70% 55%" loading="lazy" decoding="async">
+          <div class="cham-txt">
+            <span class="cham-tag"><i class="ph ph-storefront" aria-hidden="true"></i>Para o seu comércio</span>
+            <h3>Freezer parado é mercadoria perdida.</h3>
+            <p>Atendemos mercados, bares e açougues. Preventiva com visita marcada.</p>
+            <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site. Tenho um comércio e quero orçamento para freezer."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
+          </div>
+        </article>
+        <article class="cham" aria-roledescription="slide" aria-label="3 de 5">
+          <img src="img/trabalho-condensador-antes.webp" alt="" style="object-position:50% 50%" loading="lazy" decoding="async">
+          <div class="cham-txt">
+            <span class="cham-tag"><i class="ph ph-calendar-check" aria-hidden="true"></i>Manutenção</span>
+            <h3>Condensador sujo faz gastar mais energia.</h3>
+            <p>A limpeza deve ser feita de 6 em 6 meses.</p>
+            <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site e quero orçamento de limpeza do condensador."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
+          </div>
+        </article>
+        <article class="cham" aria-roledescription="slide" aria-label="4 de 5">
+          <img src="img/chopeira.webp" alt="" style="object-position:50% 45%" loading="lazy" decoding="async">
+          <div class="cham-txt">
+            <span class="cham-tag"><i class="ph ph-beer-stein" aria-hidden="true"></i>Chopeira</span>
+            <h3>Chope quente ou com gosto estranho espanta cliente.</h3>
+            <p>Sanitização e manutenção de chopeiras.</p>
+            <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site e quero orçamento para a chopeira."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
+          </div>
+        </article>
+        <article class="cham" aria-roledescription="slide" aria-label="5 de 5">
+          <img src="img/trabalho-compressor-2.webp" alt="" style="object-position:50% 60%" loading="lazy" decoding="async">
+          <div class="cham-txt">
+            <span class="cham-tag"><i class="ph ph-shield-check" aria-hidden="true"></i>Garantia de 3 meses</span>
+            <h3>“Dispensei o outro orçamento, pra já fechar com vocês!”</h3>
+            <p>Cliente, pelo WhatsApp</p>
+            <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site e gostaria de informações sobre serviços e orçamentos."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
+          </div>
+        </article>
+      </div>
+      <div class="cham-pontos"><button type="button" aria-label="Chamada 1" aria-current="true"></button><button type="button" aria-label="Chamada 2"></button><button type="button" aria-label="Chamada 3"></button><button type="button" aria-label="Chamada 4"></button><button type="button" aria-label="Chamada 5"></button></div>
     </section>
 
     <!-- 1b. Marcas que atendemos (logos oficiais tiradas dos sites de cada fabricante) -->
@@ -585,6 +637,6 @@
     <i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento
   </a>
 
-  <script src="main.js?v=13"></script>
+  <script src="main.js?v=14"></script>
 </body>
 </html>
