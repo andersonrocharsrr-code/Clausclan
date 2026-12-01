@@ -327,24 +327,27 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .final p { position: relative; color: var(--texto-2); margin: 16px auto 30px; max-width: 40ch; }
 .final p .ph { vertical-align: -2px; color: var(--azul); }
 .final .botao { position: relative; }
-/* Instagram: só o símbolo com as cores do Instagram e, embaixo, o nome discreto.
-   (As cores são da marca Instagram, por isso fogem do azul do site.) */
-.final-insta {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  width: fit-content; margin: 22px auto 0; text-decoration: none;
-}
-.insta-icone {
-  width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center;
+/* Redes (Instagram e Facebook): só os símbolos com as cores de cada marca e,
+   embaixo, o nome discreto. As cores são das marcas, por isso fogem do azul do site. */
+.final-redes { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 22px auto 0; }
+.redes-icones { display: flex; gap: 14px; }
+.rede { display: block; border-radius: 18px; text-decoration: none; }
+.insta-icone, .face-icone {
+  width: 54px; height: 54px; display: grid; place-items: center;
   color: #fff; font-size: 2rem;
-  background:
-    radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
-  box-shadow: 0 10px 24px -10px rgba(214, 36, 159, .55);
   transition: transform .25s var(--suave), box-shadow .25s var(--suave);
 }
+.insta-icone {
+  border-radius: 16px;
+  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
+  box-shadow: 0 10px 24px -10px rgba(214, 36, 159, .55);
+}
+/* Facebook: a imagem do símbolo que o Anderson mandou (img/facebook.webp), redonda. */
+.face-icone { display: block; border-radius: 50%; box-shadow: 0 10px 24px -10px rgba(24, 119, 242, .6); }
 .insta-nome { font-size: .8rem; color: var(--texto-2); letter-spacing: .01em; }
-.final-insta:hover .insta-icone { transform: translateY(-2px) scale(1.04); box-shadow: 0 14px 28px -10px rgba(214, 36, 159, .65); }
-.final-insta:active .insta-icone { transform: scale(.96); }
-.final-insta:focus-visible { outline: 3px solid var(--azul); outline-offset: 4px; border-radius: 18px; }
+.rede:hover .insta-icone, .rede:hover .face-icone { transform: translateY(-2px) scale(1.04); }
+.rede:active .insta-icone, .rede:active .face-icone { transform: scale(.96); }
+.rede:focus-visible { outline: 3px solid var(--azul); outline-offset: 4px; }
 
 /* Rodapé */
 .rodape { text-align: center; padding: 56px 20px calc(28px + env(safe-area-inset-bottom)); color: var(--texto-2); }
