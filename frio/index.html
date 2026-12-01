@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Geist:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="vendor/phosphor.css">
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=34">
   <script>document.documentElement.classList.add('js')</script>
   <script type="application/ld+json">
 {
@@ -235,7 +235,10 @@
     <!-- 1. Abertura -->
     <section class="hero">
       <div class="hero-card">
-        <img class="hero-logo entra" style="--i:0" src="img/logo-card.webp" width="640" height="640" alt="Companhia do Frio" fetchpriority="high">
+        <picture class="hero-logo entra" style="--i:0">
+          <source srcset="img/logo-solta-escura.webp" media="(prefers-color-scheme: light)">
+          <img src="img/logo-solta.webp" width="462" height="520" alt="Companhia do Frio" fetchpriority="high">
+        </picture>
         <div class="hero-texto">
           <h1 class="entra" style="--i:0">Conserto de Geladeira e Freezer <em>em Anápolis.</em></h1>
           <p class="entra" style="--i:1">Conserto, recarga de gás e manutenção de geladeira, freezer, cervejeira e freezer horizontal. Vamos até a sua casa ou comércio.</p>
