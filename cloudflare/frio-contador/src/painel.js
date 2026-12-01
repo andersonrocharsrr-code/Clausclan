@@ -72,7 +72,7 @@ export const PAINEL = `<!doctype html>
   const NOMES_S = { geladeira: 'Geladeira e freezer', horizontal: 'Freezer horizontal', cervejeira: 'Cervejeira', chopeira: 'Chopeira',
     instalacao: 'Instalação de ar', limpeza: 'Limpeza de ar', 'conserto-ar': 'Conserto de ar', camara: 'Câmara fria e balcão' };
   const NOMES_O = { topo: 'Botão do topo', abertura: 'Início da página', barra: 'Barra fixa (celular)', final: 'Chamada final',
-    rodape: 'Rodapé', janela: 'Janela "Qual é o problema?"', direto: '"Falar direto com o técnico"', cartao: 'Cartão (sem janela)', outro: 'Outro' };
+    rodape: 'Rodapé', janela: 'Janela "Qual é o problema?"', direto: '"Falar direto com o técnico"', cartao: 'Cartão (sem janela)', chamada: 'Card de chamadas', outro: 'Outro' };
   const $ = (id) => document.getElementById(id);
   const soma = (dias, f) => dias.reduce((a, d) => a + f(d), 0);
   const junta = (dias, campo) => { const r = {}; for (const d of dias) for (const [k, v] of Object.entries(d[campo] || {})) r[k] = (r[k] || 0) + v; return r; };

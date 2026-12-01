@@ -273,6 +273,7 @@ const origemDo = (a) => {
   if (a.classList.contains('barra-zap')) return 'barra';
   if (a.closest('.topo')) return 'topo';
   if (a.closest('.hero')) return 'abertura';
+  if (a.closest('.chamadas')) return 'chamada';
   if (a.closest('.final')) return 'final';
   if (a.closest('.rodape')) return 'rodape';
   if (a.closest('.cel')) return 'cartao';
@@ -353,4 +354,38 @@ if (visor && todasFotos.length && typeof visor.showModal === 'function') {
     if (e.key === 'ArrowLeft') { e.preventDefault(); ir(atual - 1); }
   });
   addEventListener('resize', () => { if (visor.open) ir(atual, false); });
+}
+
+// ---------- Chamadas: imagens passam sozinhas a cada 2 segundos ----------
+// Para enquanto o dedo/mouse está em cima ou o card está fora da tela; volta a andar depois.
+// O cliente também pode arrastar ou tocar nas bolinhas.
+const chamTrilho = document.querySelector('.cham-trilho');
+if (chamTrilho) {
+  const pontos = [...document.querySelectorAll('.cham-pontos button')];
+  const total = pontos.length;
+  let atualCham = 0, parado = false, visivel = true, timer;
+  const passo = () => chamTrilho.clientWidth + 12;
+  const marcar = (i) => pontos.forEach((p, k) => p.setAttribute('aria-current', k === i ? 'true' : 'false'));
+  const irCham = (i) => {
+    atualCham = (i + total) % total;
+    chamTrilho.scrollTo({ left: atualCham * passo(), behavior: semMovimento ? 'instant' : 'smooth' });
+    marcar(atualCham);
+  };
+  const tocar = () => { clearInterval(timer); timer = setInterval(() => { if (!parado && visivel && !document.hidden) irCham(atualCham + 1); }, 2000); };
+  pontos.forEach((p, k) => p.addEventListener('click', () => { irCham(k); tocar(); }));
+  let espera;
+  chamTrilho.addEventListener('scroll', () => {
+    clearTimeout(espera);
+    espera = setTimeout(() => { atualCham = Math.round(chamTrilho.scrollLeft / passo()); marcar(atualCham); }, 90);
+  }, { passive: true });
+  const segura = () => { parado = true; }, solta = () => { parado = false; tocar(); };
+  chamTrilho.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') segura(); });
+  chamTrilho.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') solta(); });
+  chamTrilho.addEventListener('touchstart', segura, { passive: true });
+  chamTrilho.addEventListener('touchend', solta, { passive: true });
+  chamTrilho.addEventListener('focusin', segura);
+  chamTrilho.addEventListener('focusout', solta);
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visivel = e.isIntersecting; }).observe(chamTrilho);
+  addEventListener('resize', () => irCham(atualCham));
+  marcar(0); tocar();
 }
