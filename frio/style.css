@@ -333,24 +333,17 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .redes-icones { display: flex; gap: 14px; }
 .rede { display: block; border-radius: 18px; text-decoration: none; }
 .insta-icone, .face-icone {
-  width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center;
+  width: 54px; height: 54px; display: grid; place-items: center;
   color: #fff; font-size: 2rem;
   transition: transform .25s var(--suave), box-shadow .25s var(--suave);
 }
 .insta-icone {
+  border-radius: 16px;
   background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
   box-shadow: 0 10px 24px -10px rgba(214, 36, 159, .55);
 }
-/* Facebook igual ao ícone do app: quadrado azul arredondado com o "f" branco saindo
-   pela parte de baixo. O ícone (Phosphor facebook-logo, preenchido) é um círculo com o
-   "f" vazado: círculo na mesma cor do quadrado + disco branco atrás = só o "f" aparece. */
-.face-icone {
-  position: relative; overflow: hidden; color: #1877f2;
-  background: #1877f2;
-  box-shadow: 0 10px 24px -10px rgba(24, 119, 242, .6);
-}
-.face-icone::before { content: ""; position: absolute; left: 50%; top: 64%; width: 60px; height: 60px; translate: -50% -50%; border-radius: 50%; background: #fff; }
-.face-icone svg { position: absolute; left: 50%; top: 64%; width: 82px; height: 82px; translate: -50% -50%; color: #1877f2; }
+/* Facebook: a imagem do símbolo que o Anderson mandou (img/facebook.webp), redonda. */
+.face-icone { display: block; border-radius: 50%; box-shadow: 0 10px 24px -10px rgba(24, 119, 242, .6); }
 .insta-nome { font-size: .8rem; color: var(--texto-2); letter-spacing: .01em; }
 .rede:hover .insta-icone, .rede:hover .face-icone { transform: translateY(-2px) scale(1.04); }
 .rede:active .insta-icone, .rede:active .face-icone { transform: scale(.96); }
