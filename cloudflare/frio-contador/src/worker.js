@@ -58,6 +58,30 @@ async function registrar(env, req) {
   return new Response(null, { status: 204 });
 }
 
+// Bloqueio de tentativas no painel: depois de 5 senhas erradas, o mesmo aparelho/rede
+// fica 15 minutos sem poder tentar. Guarda só um resumo (hash) do IP, nunca o IP em si,
+// e a marca some sozinha depois dos 15 minutos.
+const MAX_ERROS = 5;
+const BLOQUEIO_S = 15 * 60;
+async function chaveErros(req) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'sem-ip';
+  const h = await crypto.subtle.digest('SHA-256', utf8(`frio|${ip}`));
+  return 'erros:' + [...new Uint8Array(h)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function painelProtegido(env, req, url) {
+  const chave = await chaveErros(req);
+  const erros = parseInt((await env.CONTAGEM.get(chave)) || '0', 10);
+  if (erros >= MAX_ERROS) {
+    return json({ erro: 'bloqueado', minutos: Math.round(BLOQUEIO_S / 60) }, 429);
+  }
+  if (!senhaOk(env, req)) {
+    await env.CONTAGEM.put(chave, String(erros + 1), { expirationTtl: BLOQUEIO_S });
+    return json({ erro: 'senha', restam: Math.max(0, MAX_ERROS - erros - 1) }, 401);
+  }
+  if (erros) await env.CONTAGEM.delete(chave);
+  return resumo(env, url);
+}
+
 async function resumo(env, url) {
   const dias = Math.min(Math.max(parseInt(url.searchParams.get('dias') || '30', 10) || 30, 1), 365);
   const lista = [];
@@ -77,10 +101,7 @@ export default {
       if (req.method === 'GET' && (url.pathname === '/painel' || url.pathname === '/')) {
         return new Response(PAINEL, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
       }
-      if (req.method === 'GET' && url.pathname === '/admin/resumo') {
-        if (!senhaOk(env, req)) return json({ erro: 'senha' }, 401);
-        return await resumo(env, url);
-      }
+      if (req.method === 'GET' && url.pathname === '/admin/resumo') return await painelProtegido(env, req, url);
       return json({ erro: 'não encontrado' }, 404);
     } catch (e) {
       return json({ erro: 'falha' }, 500);
