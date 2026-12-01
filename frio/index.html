@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Geist:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="vendor/phosphor.css">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=38">
   <script>document.documentElement.classList.add('js')</script>
   <script type="application/ld+json">
 {
@@ -348,13 +348,23 @@
     <!-- 3. Trabalhos (galeria) -->
     <section class="secao" id="trabalhos" aria-labelledby="t-trabalhos">
       <h2 id="t-trabalhos" class="revela">Trabalhos Feitos</h2>
-      <p class="secao-sub revela">Algumas instalações e consertos da nossa equipe.</p>
-      <!-- FOTOS: troque cada <div class="foto vazia"> por <img class="foto" src="img/trabalho-N.webp" alt="descrição"> -->
-      <div class="galeria">
-        <figure class="foto vazia f-alta revela"><i class="ph ph-camera" aria-hidden="true"></i><figcaption>Foto de Instalação</figcaption></figure>
-        <figure class="foto vazia revela"><i class="ph ph-camera" aria-hidden="true"></i><figcaption>Foto de Limpeza</figcaption></figure>
-        <figure class="foto vazia revela"><i class="ph ph-camera" aria-hidden="true"></i><figcaption>Foto de Conserto</figcaption></figure>
-        <figure class="foto vazia f-larga revela"><i class="ph ph-camera" aria-hidden="true"></i><figcaption>Foto de Câmara Fria</figcaption></figure>
+      <p class="secao-sub revela">Alguns serviços feitos pela nossa equipe.</p>
+      <!-- Cada trabalho é um <article class="trabalho">: fotos (img/trabalho-*.webp) + título e descrição.
+           Para um trabalho novo, copie o bloco abaixo e troque as fotos e o texto. -->
+      <div class="trabalhos">
+        <article class="trabalho revela">
+          <div class="trabalho-fotos">
+            <img src="img/trabalho-compressor-1.webp" width="720" height="1280" loading="lazy" decoding="async"
+                 alt="Técnico da Companhia do Frio trocando o compressor de uma geladeira, com o compressor novo no chão">
+            <img src="img/trabalho-compressor-2.webp" width="720" height="1280" loading="lazy" decoding="async"
+                 alt="Compressor novo instalado na geladeira, com manifold e bomba de vácuo ligados">
+          </div>
+          <div class="trabalho-info">
+            <span class="trabalho-tag"><i class="ph ph-wrench" aria-hidden="true"></i>Geladeira</span>
+            <h3>Troca de Compressor</h3>
+            <p>Compressor trocado, vácuo no sistema com bomba de vácuo e recarga de gás com manifold.</p>
+          </div>
+        </article>
       </div>
     </section>
 

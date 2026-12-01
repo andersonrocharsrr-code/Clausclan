@@ -210,22 +210,24 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .cel-escura h3 + p { margin-top: 6px; }
 .cel-escura { padding-right: 76px; }
 
-/* Galeria */
-.galeria {
-  display: grid; gap: 14px;
-  grid-template-columns: 1.1fr 1fr 1fr;
-  grid-template-rows: 240px 240px;
+/* Trabalhos feitos: cada trabalho é um card com as fotos lado a lado e o texto. */
+.trabalhos { display: grid; gap: 16px; }
+.trabalho {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: 28px;
+  padding: 14px; border-radius: 24px; background: var(--cartao); border: 1px solid var(--linha);
 }
-.foto { margin: 0; border-radius: var(--raio); overflow: hidden; width: 100%; height: 100%; object-fit: cover; }
-.f-alta { grid-row: span 2; }
-.f-larga { grid-column: span 2; }
-.foto.vazia {
-  display: grid; place-content: center; justify-items: center; gap: 10px;
-  border: 1.5px dashed var(--linha); color: var(--texto-2);
-  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--azul) 5%, transparent) 14px 15px), var(--fundo-2);
+.trabalho-fotos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.trabalho-fotos img {
+  width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 62%;
+  border-radius: 16px; background: var(--fundo-2);
 }
-.foto.vazia .ph { font-size: 1.8rem; color: var(--azul); }
-.foto.vazia figcaption { font-size: .9rem; }
+.trabalho-info { padding: 8px 14px 8px 0; }
+.trabalho-tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  font-size: .82rem; font-weight: 600; color: var(--azul); background: color-mix(in srgb, var(--azul) 14%, transparent);
+}
+.trabalho-info h3 { font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 700; margin: 14px 0 8px; }
+.trabalho-info p { color: var(--texto-2); margin: 0; max-width: 42ch; }
 
 /* Como funciona */
 /* Perguntas frequentes: <details> nativo (abre com toque ou teclado, sem JS). */
@@ -339,17 +341,13 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .hero p { grid-column: 1 / -1; font-size: 1rem; margin: 0; line-height: 1.5; max-width: none; }
   .hero-acoes { grid-column: 1 / -1; flex-wrap: nowrap; gap: 10px; }
   .hero-acoes .botao { flex: 1 1 0; min-height: 50px; padding: 0 14px; font-size: .98rem; }
-}
-@media (max-width: 400px) {
-  .hero-card { padding: 18px 14px; gap: 12px 12px; grid-template-columns: 84px 1fr; }
-  .hero-logo { width: 84px; }
-  .hero-acoes { gap: 8px; }
-  .hero-acoes .botao { min-width: 0; padding: 0 10px; gap: 6px; font-size: .9rem; }
   .bento { grid-template-columns: 1fr 1fr; grid-template-areas: "a a" "b b" "c d" "e e" "f g" "h h"; }
   .cel-grande { min-height: 300px; }
-  .galeria { grid-template-columns: 1fr 1fr; grid-template-rows: 220px 160px 160px; }
-  .f-alta { grid-row: span 1; grid-column: span 2; }
-  .f-larga { grid-column: span 2; }
+  .trabalho { grid-template-columns: 1fr; gap: 14px; padding: 10px; border-radius: 20px; }
+  .trabalho-fotos { gap: 8px; }
+  .trabalho-fotos img { border-radius: 12px; }
+  .trabalho-info { padding: 0 8px 8px; }
+  .trabalho-info h3 { margin-top: 10px; }
   .passos { grid-template-columns: 1fr; }
   .passos li, .passos li + li { padding: 24px 0; border-left: 0; border-bottom: 1px solid var(--linha); }
   .passos li { display: grid; grid-template-columns: 56px 1fr; column-gap: 12px; }
@@ -365,6 +363,12 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .cel > .ph { padding-bottom: 18px; }
   .cel-escura { flex-direction: column; align-items: flex-start; gap: 0; padding-right: 72px; }
   .cel-escura > .ph { padding-bottom: 18px; }
+}
+@media (max-width: 400px) {
+  .hero-card { padding: 18px 14px; gap: 12px 12px; grid-template-columns: 84px 1fr; }
+  .hero-logo { width: 84px; }
+  .hero-acoes { gap: 8px; }
+  .hero-acoes .botao { min-width: 0; padding: 0 10px; gap: 6px; font-size: .9rem; }
 }
 
 /* ---------- Movimento ----------
