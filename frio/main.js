@@ -303,7 +303,7 @@ if (visor && fotosVisor.length && typeof visor.showModal === 'function') {
     fig.append(img);
     return fig;
   }));
-  const titulo = (f) => f.closest('.trabalho')?.querySelector('h3')?.textContent || '';
+  const titulo = (f) => f.closest('.trabalho')?.querySelector('h3')?.textContent || (f.closest('.depo') ? 'Depoimento de cliente' : '');
   const mostrarLegenda = () => {
     const f = fotosVisor[atual], rot = f.dataset.rotulo ? ` · ${f.dataset.rotulo}` : '';
     legenda.textContent = `${titulo(f)}${rot} · ${atual + 1} de ${fotosVisor.length}`;

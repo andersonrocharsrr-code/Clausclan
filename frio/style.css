@@ -247,6 +247,23 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .trabalho-dica .ph { color: var(--azul); font-size: 1.2rem; flex: none; margin-top: 2px; }
 .trabalho-dica b { color: var(--azul); }
 
+/* Depoimentos: mensagens reais de clientes (WhatsApp) */
+.depoimentos { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; align-items: stretch; }
+.depo {
+  position: relative; margin: 0; padding: 24px 26px; border-radius: 24px;
+  background: var(--cartao); border: 1px solid var(--linha);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+}
+.depo-aspas { font-size: 2.2rem; color: var(--azul); line-height: 1; }
+.depo:not(.depo-com-foto) { justify-content: center; }
+.depo blockquote { margin: 0; }
+.depo blockquote p { margin: 0 0 6px; font: 600 clamp(1.15rem, 2vw, 1.4rem)/1.35 var(--disp); color: var(--texto); }
+.depo figcaption { display: flex; align-items: center; gap: 8px; color: var(--texto-2); font-size: .9rem; }
+.depo figcaption .ph { color: #25d366; font-size: 1.15rem; }
+.depo-com-foto { flex-direction: row; align-items: stretch; padding: 14px; gap: 22px; }
+.depo-foto { width: 42%; max-width: 220px; height: auto; align-self: center; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 62%; border-radius: 16px; cursor: zoom-in; }
+.depo-texto { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 10px 10px 10px 0; }
+
 /* Como funciona */
 /* Perguntas frequentes: <details> nativo (abre com toque ou teclado, sem JS). */
 .faq { margin-top: 32px; display: grid; gap: 10px; max-width: 860px; }
@@ -367,6 +384,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .trabalho-fotos-uma img.foto-chopeira { object-position: 50% 38%; }
   .trabalho-fotos img { border-radius: 12px; }
   .trabalho-info { padding: 0 8px 8px; }
+  .depoimentos { grid-template-columns: 1fr; }
+  .depo { padding: 20px; }
   .trabalho-info h3 { margin-top: 10px; }
   .passos { grid-template-columns: 1fr; }
   .passos li, .passos li + li { padding: 24px 0; border-left: 0; border-bottom: 1px solid var(--linha); }
@@ -383,6 +402,9 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .cel > .ph { padding-bottom: 18px; }
   .cel-escura { flex-direction: column; align-items: flex-start; gap: 0; padding-right: 72px; }
   .cel-escura > .ph { padding-bottom: 18px; }
+  .depo-com-foto { flex-direction: column; }
+  .depo-foto { width: 100%; max-width: none; aspect-ratio: 4 / 3; object-position: 50% 62%; }
+  .depo-texto { padding: 4px 8px 8px; }
 }
 @media (max-width: 400px) {
   .hero-card { padding: 18px 14px; gap: 12px 12px; grid-template-columns: 84px 1fr; }
