@@ -90,25 +90,24 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .botao-pequeno { min-height: 42px; padding: 0 18px; font-size: .95rem; }
 
 /* ---------- Abertura ----------
-   Card preto na largura toda: a logo (com o fundo preto dela, sem a bola) de um lado
-   e o título e os botões do outro. O card é preto nos dois modos, então as cores do
-   texto dentro dele são fixas. */
+   Card na cor do site (escuro ou claro), com a logo solta (sem o fundo preto) de um
+   lado e o título e os botões do outro. No modo claro entra a versão escura da logo,
+   porque a parte prateada sumiria no fundo branco. */
 .hero { max-width: 1200px; margin: 0 auto; padding: 28px 20px 40px; }
 .hero-card {
   display: grid; grid-template-columns: minmax(240px, 400px) 1fr; align-items: center; gap: 48px;
-  background: #010101; border: 1px solid #1f2731; border-radius: 32px; padding: 40px 56px 40px 32px;
+  background:
+    radial-gradient(70% 90% at 15% 50%, color-mix(in srgb, var(--azul) 16%, transparent), transparent 70%),
+    var(--cartao);
+  border: 1px solid var(--linha); border-radius: 32px; padding: 40px 56px 40px 32px;
   box-shadow: 0 40px 90px -45px rgba(40, 120, 220, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
-  color: #eef2f6;
 }
-.hero-logo { width: 100%; height: auto; }
-.hero h1 { font-size: clamp(2.3rem, 4.6vw, 3.8rem); line-height: 1.05; font-weight: 700; max-width: 15ch; color: #eef2f6; }
-.hero h1 em { font-style: normal; color: #4a9cec; }
-.hero p { color: #a3adb9; font-size: 1.15rem; max-width: 46ch; margin: 22px 0 32px; }
+.hero-logo { display: block; justify-self: center; width: min(100%, 300px); }
+.hero-logo img { display: block; width: 100%; height: auto; filter: drop-shadow(0 16px 36px rgba(40, 120, 220, .30)); }
+.hero h1 { font-size: clamp(2.3rem, 4.6vw, 3.8rem); line-height: 1.05; font-weight: 700; max-width: 15ch; }
+.hero h1 em { font-style: normal; color: var(--azul); }
+.hero p { color: var(--texto-2); font-size: 1.15rem; max-width: 46ch; margin: 22px 0 32px; }
 .hero-acoes { display: flex; flex-wrap: wrap; gap: 12px; }
-.hero .botao:not(.botao-linha) { background: #4a9cec; color: #0a1a2c; }
-.hero .botao:not(.botao-linha):hover { background: #2f86e0; }
-.hero .botao-linha { color: #eef2f6; border-color: #2a333e; }
-.hero .botao-linha:hover { background: #12161b; }
 
 /* ---------- Seções ---------- */
 .secao { max-width: 1200px; margin: 0 auto; padding: 88px 20px 0; }
@@ -328,8 +327,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .menu { display: none; }
   .topo-in { justify-content: space-between; }
   .hero { padding: 16px 16px 32px; }
-  .hero-card { grid-template-columns: 1fr; gap: 8px; padding: 8px 22px 28px; border-radius: 26px; }
-  .hero-logo { width: min(78%, 300px); justify-self: center; }
+  .hero-card { grid-template-columns: 1fr; gap: 20px; padding: 28px 22px; border-radius: 26px; }
+  .hero-logo { width: min(52%, 200px); }
   .bento { grid-template-columns: 1fr 1fr; grid-template-areas: "a a" "b b" "c d" "e e" "f g" "h h"; }
   .cel-grande { min-height: 300px; }
   .galeria { grid-template-columns: 1fr 1fr; grid-template-rows: 220px 160px 160px; }
