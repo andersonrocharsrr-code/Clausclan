@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Geist:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="vendor/phosphor.css">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=50">
   <script>document.documentElement.classList.add('js')</script>
   <script type="application/ld+json">
 {
@@ -348,13 +348,99 @@
     <!-- 3. Trabalhos (galeria) -->
     <section class="secao" id="trabalhos" aria-labelledby="t-trabalhos">
       <h2 id="t-trabalhos" class="revela">Trabalhos Feitos</h2>
-      <p class="secao-sub revela">Algumas instalações e consertos da nossa equipe.</p>
-      <!-- FOTOS: troque cada <div class="foto vazia"> por <img class="foto" src="img/trabalho-N.webp" alt="descrição"> -->
-      <div class="galeria">
-        <figure class="foto vazia f-alta revela"><i class="ph ph-camera" aria-hidden="true"></i><figcaption>Foto de Instalação</figcaption></figure>
-        <figure class="foto vazia revela"><i class="ph ph-camera" aria-hidden="true"></i><figcaption>Foto de Limpeza</figcaption></figure>
-        <figure class="foto vazia revela"><i class="ph ph-camera" aria-hidden="true"></i><figcaption>Foto de Conserto</figcaption></figure>
-        <figure class="foto vazia f-larga revela"><i class="ph ph-camera" aria-hidden="true"></i><figcaption>Foto de Câmara Fria</figcaption></figure>
+      <p class="secao-sub revela">Alguns serviços feitos pela nossa equipe.</p>
+      <!-- Cada trabalho é um <article class="trabalho">: fotos (img/trabalho-*.webp) + título e descrição.
+           Para um trabalho novo, copie o bloco abaixo e troque as fotos e o texto. -->
+      <div class="trabalhos">
+        <article class="trabalho revela">
+          <div class="trabalho-fotos">
+            <figure class="trabalho-foto">
+              <img data-visor src="img/trabalho-compressor-1.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Técnico da Companhia do Frio trocando o compressor de uma geladeira, com o compressor novo no chão">
+            </figure>
+            <figure class="trabalho-foto">
+              <img data-visor src="img/trabalho-compressor-2.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Compressor novo instalado na geladeira, com manifold e bomba de vácuo ligados">
+            </figure>
+          </div>
+          <div class="trabalho-info">
+            <span class="trabalho-tag"><i class="ph ph-wrench" aria-hidden="true"></i>Geladeira</span>
+            <h3>Troca de Compressor</h3>
+            <p>Compressor trocado, vácuo no sistema com bomba de vácuo e recarga de gás com manifold.</p>
+          </div>
+        </article>
+        <article class="trabalho revela">
+          <div class="trabalho-fotos">
+            <figure class="trabalho-foto">
+              <img data-visor data-rotulo="Antes" src="img/trabalho-condensador-antes.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Antes: condensador entupido de poeira e sujeira">
+              <figcaption class="foto-rotulo">Antes</figcaption>
+            </figure>
+            <figure class="trabalho-foto">
+              <img data-visor data-rotulo="Depois" src="img/trabalho-condensador-depois.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Depois: condensador lavado e limpo">
+              <figcaption class="foto-rotulo foto-rotulo-depois">Depois</figcaption>
+            </figure>
+          </div>
+          <div class="trabalho-info">
+            <span class="trabalho-tag"><i class="ph ph-sparkle" aria-hidden="true"></i>Manutenção</span>
+            <h3>Limpeza de Condensador</h3>
+            <p>Condensador tomado de poeira e sujeira, lavado até ficar limpo.</p>
+            <p class="trabalho-dica"><i class="ph ph-calendar-check" aria-hidden="true"></i><span>A limpeza do condensador deve ser feita <b>de 6 em 6 meses</b>.</span></p>
+          </div>
+        </article>
+        <article class="trabalho revela">
+          <div class="trabalho-fotos trabalho-fotos-uma">
+            <figure class="trabalho-foto">
+              <img data-visor src="img/trabalho-gas.webp" width="900" height="1200" loading="lazy" decoding="async"
+                   alt="Manifold e bomba de vácuo ligados na geladeira para a reposição de gás">
+            </figure>
+          </div>
+          <div class="trabalho-info">
+            <span class="trabalho-tag"><i class="ph ph-thermometer-cold" aria-hidden="true"></i>Geladeira</span>
+            <h3>Reposição de Gás</h3>
+            <p>Vácuo no sistema com bomba de vácuo e reposição do gás com manifold, conferindo as pressões.</p>
+          </div>
+        </article>
+        <article class="trabalho revela">
+          <div class="trabalho-fotos trabalho-fotos-uma">
+            <figure class="trabalho-foto">
+              <img data-visor class="foto-chopeira" src="img/trabalho-chopeira.webp" width="720" height="1280" loading="lazy" decoding="async"
+                   alt="Chopeira de inox com duas torneiras no balcão de um restaurante, depois da manutenção">
+            </figure>
+          </div>
+          <div class="trabalho-info">
+            <span class="trabalho-tag"><i class="ph ph-beer-stein" aria-hidden="true"></i>Chopeira</span>
+            <h3>Manutenções Preventivas e Reparadoras de Chopeiras</h3>
+            <p>Manutenção preventiva para a chopeira não parar no meio do movimento, e conserto quando ela dá defeito. Atendemos bares e restaurantes.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3b. O que dizem os clientes (mensagens reais recebidas no WhatsApp; sem nome do cliente) -->
+    <section class="secao" id="depoimentos" aria-labelledby="t-depoimentos">
+      <h2 id="t-depoimentos" class="revela">O que Dizem Nossos Clientes</h2>
+      <p class="secao-sub revela">Mensagens que recebemos no WhatsApp depois do serviço.</p>
+      <div class="depoimentos">
+        <figure class="depo depo-print revela">
+          <i class="ph ph-quotes depo-aspas" aria-hidden="true"></i>
+          <img data-visor data-grande="img/feedback-mensagem-print.webp" data-rotulo="Print da conversa" class="depo-msg" src="img/feedback-mensagem.webp" width="532" height="198" loading="lazy" decoding="async"
+               alt="Mensagem no WhatsApp: Dispensei o outro orçamento, pra já fechar com vocês! Parabéns pelo atendimento de vocês dois.">
+          <figcaption><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Cliente, pelo WhatsApp (mensagem original)</figcaption>
+        </figure>
+        <figure class="depo depo-com-foto revela">
+          <img data-visor data-grande="img/feedback-freezer-print.webp" data-rotulo="Print da conversa" class="depo-foto" src="img/feedback-freezer.webp" width="389" height="670" loading="lazy" decoding="async"
+               alt="Foto enviada pela cliente: garrafa gelando dentro do freezer depois do conserto">
+          <div class="depo-texto">
+            <i class="ph ph-quotes depo-aspas" aria-hidden="true"></i>
+            <blockquote>
+              <p>“Gelando horrores. O cara é bom.”</p>
+              <p>“Maravilhoso. Atendimento 10.”</p>
+            </blockquote>
+            <figcaption><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Cliente, pelo WhatsApp, com foto do freezer consertado</figcaption>
+          </div>
+        </figure>
       </div>
     </section>
 
@@ -477,11 +563,20 @@
     </div>
   </dialog>
 
+  <!-- Visualizador de fotos dos trabalhos: abre ao tocar numa foto; arrastar para o lado mostra a próxima (main.js monta) -->
+  <dialog class="visor" id="visor" aria-label="Fotos dos trabalhos">
+    <div class="visor-trilho" id="visor-trilho"></div>
+    <button class="visor-btn visor-fechar" type="button" aria-label="Fechar" data-fechar-visor><i class="ph ph-x" aria-hidden="true"></i></button>
+    <button class="visor-btn visor-ant" type="button" aria-label="Foto anterior"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+    <button class="visor-btn visor-prox" type="button" aria-label="Próxima foto"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
+    <p class="visor-legenda" id="visor-legenda" aria-live="polite"></p>
+  </dialog>
+
   <!-- Barra fixa do WhatsApp (celular) -->
   <a class="barra-zap js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site e gostaria de informações sobre serviços e orçamentos." aria-label="Pedir orçamento no WhatsApp">
     <i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento
   </a>
 
-  <script src="main.js?v=8"></script>
+  <script src="main.js?v=13"></script>
 </body>
 </html>
