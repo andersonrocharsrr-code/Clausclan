@@ -356,15 +356,15 @@ if (visor && todasFotos.length && typeof visor.showModal === 'function') {
   addEventListener('resize', () => { if (visor.open) ir(atual, false); });
 }
 
-// ---------- Chamadas: imagens passam sozinhas a cada 6 segundos ----------
-// Se a pessoa passar antes (arrastando ou tocando nas bolinhas), a contagem de 6 s
+// ---------- Chamadas: imagens passam sozinhas a cada 8 segundos ----------
+// Se a pessoa passar antes (arrastando ou tocando nas bolinhas), a contagem de 8 s
 // recomeça a partir da imagem que ela escolheu. Para enquanto o dedo/mouse está em cima
 // ou o card está fora da tela; volta a andar depois.
 const chamTrilho = document.querySelector('.cham-trilho');
 if (chamTrilho) {
   const pontos = [...document.querySelectorAll('.cham-pontos button')];
   const total = pontos.length;
-  const TEMPO = 6000;
+  const TEMPO = 8000;
   let atualCham = 0, parado = false, visivel = true, timer, automatico = false;
   const passo = () => chamTrilho.clientWidth + 12;
   const marcar = (i) => pontos.forEach((p, k) => p.setAttribute('aria-current', k === i ? 'true' : 'false'));
@@ -396,4 +396,19 @@ if (chamTrilho) {
   if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visivel = e.isIntersecting; }).observe(chamTrilho);
   addEventListener('resize', () => irCham(atualCham));
   marcar(0); tocar();
+
+  // Tocar na imagem (fora do botão do WhatsApp) leva à parte do site daquela chamada,
+  // centraliza na tela e acende um brilho rápido no destino.
+  chamTrilho.addEventListener('click', (e) => {
+    const link = e.target.closest('.cham-link');
+    if (!link) return;
+    const alvo = document.querySelector(link.getAttribute('href'));
+    if (!alvo) return;
+    e.preventDefault();
+    alvo.classList.add('visto');
+    alvo.scrollIntoView({ behavior: semMovimento ? 'instant' : 'smooth', block: 'center' });
+    alvo.classList.remove('destaque'); void alvo.offsetWidth;
+    setTimeout(() => alvo.classList.add('destaque'), semMovimento ? 0 : 450);
+    setTimeout(() => alvo.classList.remove('destaque'), 2600);
+  });
 }

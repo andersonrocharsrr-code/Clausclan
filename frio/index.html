@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Geist:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="vendor/phosphor.css">
-  <link rel="stylesheet" href="style.css?v=60">
+  <link rel="stylesheet" href="style.css?v=61">
   <script>document.documentElement.classList.add('js')</script>
   <script type="application/ld+json">
 {
@@ -264,14 +264,14 @@
       </ul>
     </section>
 
-    <!-- 1a2. Chamadas: card com imagens que passam sozinhas a cada 6 s (main.js) -->
+    <!-- 1a2. Chamadas: card com imagens que passam sozinhas a cada 8 s (main.js) -->
     <section class="chamadas" aria-roledescription="carrossel" aria-label="Chamadas">
       <div class="cham-trilho" tabindex="0">
         <article class="cham" aria-roledescription="slide" aria-label="1 de 5">
           <img src="img/geladeira.webp" alt="" style="object-position:50% 50%" fetchpriority="high" decoding="async">
           <div class="cham-txt">
             <span class="cham-tag"><i class="ph ph-warning-diamond" aria-hidden="true"></i>Sinal de alerta</span>
-            <h3>Gelando menos que antes? Não espere parar de vez.</h3>
+            <h3><a class="cham-link" href="#serv-geladeira">Gelando menos que antes? Não espere parar de vez.</a></h3>
             <p>Quanto antes o técnico vê, menor o estrago.</p>
             <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site. Minha geladeira está gelando menos que antes e quero um orçamento."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
           </div>
@@ -280,7 +280,7 @@
           <img src="img/freezer-horizontal.webp" alt="" style="object-position:70% 55%" loading="lazy" decoding="async">
           <div class="cham-txt">
             <span class="cham-tag"><i class="ph ph-storefront" aria-hidden="true"></i>Para o seu comércio</span>
-            <h3>Freezer parado é mercadoria perdida.</h3>
+            <h3><a class="cham-link" href="#serv-horizontal">Freezer parado é mercadoria perdida.</a></h3>
             <p>Atendemos mercados, bares e açougues. Preventiva com visita marcada.</p>
             <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site. Tenho um comércio e quero orçamento para freezer."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
           </div>
@@ -289,7 +289,7 @@
           <img src="img/limpeza-ar.webp" alt="" style="object-position:65% 25%" loading="lazy" decoding="async">
           <div class="cham-txt">
             <span class="cham-tag"><i class="ph ph-lightning" aria-hidden="true"></i>Conta de luz</span>
-            <h3>Seu ar-condicionado sujo está aumentando a sua conta de luz.</h3>
+            <h3><a class="cham-link" href="#serv-limpeza">Seu ar-condicionado sujo está aumentando a sua conta de luz.</a></h3>
             <p>Limpeza e higienização: ar mais gelado e consumo menor de energia.</p>
             <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site e quero orçamento de limpeza do ar-condicionado."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
           </div>
@@ -298,7 +298,7 @@
           <img src="img/chopeira.webp" alt="" style="object-position:50% 45%" loading="lazy" decoding="async">
           <div class="cham-txt">
             <span class="cham-tag"><i class="ph ph-beer-stein" aria-hidden="true"></i>Chopeira</span>
-            <h3>Cliente que pega chope quente não volta.</h3>
+            <h3><a class="cham-link" href="#serv-chopeira">Cliente que pega chope quente não volta.</a></h3>
             <p>Sanitização e manutenção de chopeiras para bares e restaurantes.</p>
             <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site e quero orçamento para a chopeira."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
           </div>
@@ -307,7 +307,7 @@
           <img src="img/trabalho-compressor-2.webp" alt="" style="object-position:50% 60%" loading="lazy" decoding="async">
           <div class="cham-txt">
             <span class="cham-tag"><i class="ph ph-chat-circle-text" aria-hidden="true"></i>Cliente real</span>
-            <h3>Ela tinha outro orçamento. Dispensou para fechar com a gente.</h3>
+            <h3><a class="cham-link" href="#depo-orcamento">Ela tinha outro orçamento. Dispensou para fechar com a gente.</a></h3>
             <p>Garantia de 3 meses em todo serviço.</p>
             <a class="botao js-zap" href="#" data-msg="Olá, Companhia do Frio! Vim pelo site e gostaria de informações sobre serviços e orçamentos."><i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento</a>
           </div>
@@ -337,14 +337,14 @@
       <h2 id="t-servicos" class="revela">Serviços de Refrigeração em Anápolis</h2>
       <p class="secao-sub revela">Toque no serviço, escolha o problema e a mensagem já vai pronta para o técnico no WhatsApp.</p>
       <div class="bento">
-        <a class="cel cel-grande cel-foto cel-foto-geladeira revela js-zap" data-servico="geladeira" href="#" data-msg="Olá! Quero conserto de geladeira ou freezer.">
+        <a class="cel cel-grande cel-foto cel-foto-geladeira revela js-zap" id="serv-geladeira" data-servico="geladeira" href="#" data-msg="Olá! Quero conserto de geladeira ou freezer.">
           <img class="cel-fundo" src="img/geladeira.webp" width="1200" height="900" alt="" loading="lazy" decoding="async">
           <i class="ph ph-thermometer-cold" aria-hidden="true"></i>
           <h3>Conserto de Geladeira e Freezer</h3>
           <p>Não gela, faz barulho, junta gelo ou desliga sozinha? Conserto, recarga de gás e troca de peças de geladeira, freezer e bebedouro, na sua casa ou comércio.</p>
           <span class="seta"><i class="ph ph-arrow-up-right" aria-hidden="true"></i></span>
         </a>
-        <a class="cel cel-gelo cel-foto cel-foto-horizontal revela js-zap" data-servico="horizontal" href="#" data-msg="Olá! Quero conserto de freezer horizontal.">
+        <a class="cel cel-gelo cel-foto cel-foto-horizontal revela js-zap" id="serv-horizontal" data-servico="horizontal" href="#" data-msg="Olá! Quero conserto de freezer horizontal.">
           <img class="cel-fundo" src="img/freezer-horizontal.webp" width="1200" height="670" alt="" loading="lazy" decoding="async">
           <i class="ph ph-package" aria-hidden="true"></i>
           <h3>Freezer Horizontal</h3>
@@ -358,7 +358,7 @@
           <p>Conserto, recarga de gás e ajuste de temperatura. Cerveja no ponto certo.</p>
           <span class="seta"><i class="ph ph-arrow-up-right" aria-hidden="true"></i></span>
         </a>
-        <a class="cel cel-foto revela js-zap" data-servico="chopeira" href="#" data-msg="Olá! Quero orçamento de sanitização de chopeira.">
+        <a class="cel cel-foto revela js-zap" id="serv-chopeira" data-servico="chopeira" href="#" data-msg="Olá! Quero orçamento de sanitização de chopeira.">
           <img class="cel-fundo" src="img/chopeira.webp" width="1200" height="675" alt="" loading="lazy" decoding="async">
           <i class="ph ph-beer-stein" aria-hidden="true"></i>
           <h3>Sanitização de Chopeira</h3>
@@ -372,7 +372,7 @@
           <p>Split, piso-teto e cassete. Suporte, tubulação e dreno feitos do jeito certo para o aparelho durar.</p>
           <span class="seta"><i class="ph ph-arrow-up-right" aria-hidden="true"></i></span>
         </a>
-        <a class="cel cel-foto cel-foto-limpeza revela js-zap" data-servico="limpeza" href="#" data-msg="Olá! Quero orçamento de limpeza do ar-condicionado.">
+        <a class="cel cel-foto cel-foto-limpeza revela js-zap" id="serv-limpeza" data-servico="limpeza" href="#" data-msg="Olá! Quero orçamento de limpeza do ar-condicionado.">
           <img class="cel-fundo" src="img/limpeza-ar.webp" width="1200" height="670" alt="" loading="lazy" decoding="async">
           <i class="ph ph-wind" aria-hidden="true"></i>
           <h3>Limpeza e Higienização</h3>
@@ -476,7 +476,7 @@
       <h2 id="t-depoimentos" class="revela">O que Dizem Nossos Clientes</h2>
       <p class="secao-sub revela">Mensagens que recebemos no WhatsApp depois do serviço.</p>
       <div class="depoimentos">
-        <figure class="depo depo-print revela">
+        <figure class="depo depo-print revela" id="depo-orcamento">
           <i class="ph ph-quotes depo-aspas" aria-hidden="true"></i>
           <img data-visor data-grande="img/feedback-mensagem-print.webp" data-rotulo="Print da conversa" class="depo-msg" src="img/feedback-mensagem.webp" width="532" height="198" loading="lazy" decoding="async"
                alt="Mensagem no WhatsApp: Dispensei o outro orçamento, pra já fechar com vocês! Parabéns pelo atendimento de vocês dois.">
@@ -637,6 +637,6 @@
     <i class="ph ph-whatsapp-logo" aria-hidden="true"></i>Pedir orçamento
   </a>
 
-  <script src="main.js?v=15"></script>
+  <script src="main.js?v=17"></script>
 </body>
 </html>
