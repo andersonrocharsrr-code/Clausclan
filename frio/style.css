@@ -262,7 +262,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .depo figcaption .ph { color: #25d366; font-size: 1.15rem; }
 .depo-msg {
   display: block; width: 100%; max-width: 440px; height: auto; cursor: zoom-in;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .35)); transform: rotate(-1.2deg);
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .35));
 }
 .depo-com-foto { flex-direction: row; align-items: stretch; padding: 14px; gap: 22px; }
 /* foto inteira, sem corte (proporção original do celular) */
