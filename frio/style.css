@@ -502,7 +502,14 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .cham-tag { display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; border-radius: 999px; font-size: .82rem; font-weight: 600; color: #0a1a2c; background: #4a9cec; }
 .cham h3 { font: 700 clamp(1.5rem, 3.4vw, 2.4rem)/1.15 var(--disp); margin: 14px 0 8px; color: #fff; }
 .cham p { margin: 0 0 18px; color: #c9d3de; }
-.cham .botao { background: #4a9cec; color: #0a1a2c; }
+/* o título é um link que cobre o card inteiro (tocar na imagem leva à parte do site);
+   o botão do WhatsApp fica por cima e continua abrindo a conversa */
+.cham-link { color: inherit; text-decoration: none; }
+.cham-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.cham-link:focus-visible { outline: none; }
+.cham-link:focus-visible::after { outline: 3px solid #4a9cec; outline-offset: -4px; border-radius: 28px; }
+.cham { cursor: pointer; }
+.cham .botao { position: relative; z-index: 2; background: #4a9cec; color: #0a1a2c; }
 .cham .botao:hover { background: #2f86e0; }
 .cham-pontos { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
 .cham-pontos button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: var(--linha); cursor: pointer; transition: width .3s var(--suave), background-color .3s var(--suave); }
@@ -729,3 +736,11 @@ body.visor-aberto { overflow: hidden; }
   .visor[open] { animation: visor-entra .28s var(--suave); }
 }
 @keyframes visor-entra { from { opacity: 0; } }
+
+/* destino de um toque no card de chamadas: brilho azul por um instante */
+.destaque { animation: destaque 1.8s var(--suave); }
+@keyframes destaque {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  25%, 60% { box-shadow: 0 0 0 4px var(--azul), 0 0 40px 6px color-mix(in srgb, var(--azul) 45%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .destaque { animation: none; outline: 3px solid var(--azul); outline-offset: 4px; } }

@@ -396,4 +396,19 @@ if (chamTrilho) {
   if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visivel = e.isIntersecting; }).observe(chamTrilho);
   addEventListener('resize', () => irCham(atualCham));
   marcar(0); tocar();
+
+  // Tocar na imagem (fora do botão do WhatsApp) leva à parte do site daquela chamada,
+  // centraliza na tela e acende um brilho rápido no destino.
+  chamTrilho.addEventListener('click', (e) => {
+    const link = e.target.closest('.cham-link');
+    if (!link) return;
+    const alvo = document.querySelector(link.getAttribute('href'));
+    if (!alvo) return;
+    e.preventDefault();
+    alvo.classList.add('visto');
+    alvo.scrollIntoView({ behavior: semMovimento ? 'instant' : 'smooth', block: 'center' });
+    alvo.classList.remove('destaque'); void alvo.offsetWidth;
+    setTimeout(() => alvo.classList.add('destaque'), semMovimento ? 0 : 450);
+    setTimeout(() => alvo.classList.remove('destaque'), 2600);
+  });
 }
