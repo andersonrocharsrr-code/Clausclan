@@ -284,36 +284,44 @@ document.addEventListener('click', (e) => {
   contar({ t: 'whats', o: origemDo(a), s: a.dataset.servico || (a.closest('#pedido') ? servicoAberto : undefined) });
 });
 
-// ---------- Visor de fotos dos trabalhos ----------
+// ---------- Visor de fotos (trabalhos e depoimentos) ----------
 // Tocar numa foto (img[data-visor]) abre em tela cheia. As fotos ficam num trilho
 // com rolagem horizontal "encaixada": arrastar o dedo passa para a próxima.
+// Cada grupo é separado: as fotos dos serviços passam só entre si, e os prints dos
+// depoimentos só entre si (grupo = seção onde a foto está).
 // No computador: setas na tela, setas do teclado e Esc. Fecha no X ou tocando fora da foto.
 const visor = document.getElementById('visor');
-const fotosVisor = [...document.querySelectorAll('img[data-visor]')];
-if (visor && fotosVisor.length && typeof visor.showModal === 'function') {
+const todasFotos = [...document.querySelectorAll('img[data-visor]')];
+if (visor && todasFotos.length && typeof visor.showModal === 'function') {
   const trilho = document.getElementById('visor-trilho');
   const legenda = document.getElementById('visor-legenda');
   const ant = visor.querySelector('.visor-ant'), prox = visor.querySelector('.visor-prox');
-  let atual = 0;
+  const grupoDe = (f) => f.closest('section')?.id || 'fotos';
+  let fotos = [], atual = 0;
 
-  trilho.replaceChildren(...fotosVisor.map((f) => {
-    const fig = document.createElement('figure');
-    const img = document.createElement('img');
-    // data-grande: no visor mostra outra imagem (ex.: o print inteiro do WhatsApp), em vez do recorte do card
-    img.src = f.dataset.grande || f.currentSrc || f.src; img.alt = f.alt; img.decoding = 'async'; img.loading = 'lazy';
-    fig.append(img);
-    return fig;
-  }));
   const titulo = (f) => f.closest('.trabalho')?.querySelector('h3')?.textContent || (f.closest('.depo') ? 'Depoimento de cliente' : '');
   const mostrarLegenda = () => {
-    const f = fotosVisor[atual], rot = f.dataset.rotulo ? ` · ${f.dataset.rotulo}` : '';
-    legenda.textContent = `${titulo(f)}${rot} · ${atual + 1} de ${fotosVisor.length}`;
-    ant.disabled = atual === 0; prox.disabled = atual === fotosVisor.length - 1;
+    const f = fotos[atual]; if (!f) return;
+    const rot = f.dataset.rotulo ? ` · ${f.dataset.rotulo}` : '';
+    legenda.textContent = `${titulo(f)}${rot} · ${atual + 1} de ${fotos.length}`;
+    ant.disabled = atual === 0; prox.disabled = atual === fotos.length - 1;
   };
   const ir = (i, suave = true) => {
-    atual = Math.max(0, Math.min(fotosVisor.length - 1, i));
+    atual = Math.max(0, Math.min(fotos.length - 1, i));
     trilho.scrollTo({ left: atual * trilho.clientWidth, behavior: suave && !semMovimento ? 'smooth' : 'instant' });
     mostrarLegenda();
+  };
+  // monta o trilho só com as fotos do grupo tocado
+  const montar = (grupo) => {
+    fotos = todasFotos.filter((f) => grupoDe(f) === grupo);
+    trilho.replaceChildren(...fotos.map((f) => {
+      const fig = document.createElement('figure');
+      const img = document.createElement('img');
+      // data-grande: no visor mostra outra imagem (ex.: o print inteiro do WhatsApp), em vez do recorte do card
+      img.src = f.dataset.grande || f.currentSrc || f.src; img.alt = f.alt; img.decoding = 'async';
+      fig.append(img);
+      return fig;
+    }));
   };
   // ao arrastar com o dedo, descobre em qual foto parou
   let espera;
@@ -322,10 +330,14 @@ if (visor && fotosVisor.length && typeof visor.showModal === 'function') {
     espera = setTimeout(() => { atual = Math.round(trilho.scrollLeft / trilho.clientWidth); mostrarLegenda(); }, 80);
   }, { passive: true });
 
-  fotosVisor.forEach((f, i) => {
+  todasFotos.forEach((f) => {
     f.tabIndex = 0; f.setAttribute('role', 'button');
     f.setAttribute('aria-label', `Abrir foto em tela cheia: ${f.alt}`);
-    const abrir = () => { visor.showModal(); document.body.classList.add('visor-aberto'); ir(i, false); };
+    const abrir = () => {
+      montar(grupoDe(f));
+      visor.showModal(); document.body.classList.add('visor-aberto');
+      ir(fotos.indexOf(f), false);
+    };
     f.addEventListener('click', abrir);
     f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
   });
