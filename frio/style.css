@@ -232,6 +232,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 /* trabalho com uma foto só: a foto ocupa a largura das duas, em formato deitado */
 .trabalho-fotos-uma { grid-template-columns: 1fr; }
 .trabalho-fotos-uma img { aspect-ratio: 16 / 10; object-position: 50% 30%; }
+.trabalho-fotos-uma img.foto-chopeira { object-position: 50% 24%; }
 .foto-rotulo {
   position: absolute; left: 10px; top: 10px; padding: 4px 12px; border-radius: 999px; pointer-events: none;
   font: 700 .8rem var(--corpo); letter-spacing: .02em; color: #fff;
@@ -363,6 +364,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .trabalho { grid-template-columns: 1fr; gap: 14px; padding: 10px; border-radius: 20px; }
   .trabalho-fotos { gap: 8px; }
   .trabalho-fotos-uma img { aspect-ratio: 4 / 3; object-position: 50% 30%; }
+  .trabalho-fotos-uma img.foto-chopeira { object-position: 50% 38%; }
   .trabalho-fotos img { border-radius: 12px; }
   .trabalho-info { padding: 0 8px 8px; }
   .trabalho-info h3 { margin-top: 10px; }
