@@ -299,7 +299,8 @@ if (visor && fotosVisor.length && typeof visor.showModal === 'function') {
   trilho.replaceChildren(...fotosVisor.map((f) => {
     const fig = document.createElement('figure');
     const img = document.createElement('img');
-    img.src = f.currentSrc || f.src; img.alt = f.alt; img.decoding = 'async';
+    // data-grande: no visor mostra outra imagem (ex.: o print inteiro do WhatsApp), em vez do recorte do card
+    img.src = f.dataset.grande || f.currentSrc || f.src; img.alt = f.alt; img.decoding = 'async'; img.loading = 'lazy';
     fig.append(img);
     return fig;
   }));
