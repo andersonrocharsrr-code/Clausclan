@@ -1996,8 +1996,35 @@ $('#btnBrancoDesfazer').addEventListener('click', () => {
   toast('Correção desfeita: notas em branco voltaram ao valor do app.');
 });
 $('#brancoSistema').addEventListener('blur', (e) => { if (e.target.value.trim()) e.target.value = brl(numero(e.target.value)); });
+// Atualização de KM: data de hoje (muda sozinha), nome, veículo, placa, Km e locadora (os mesmos do "Carro e supervisor").
+function textoKm() {
+  const g = ls.get(KEY_REL, {});
+  const [a, m, d] = hoje().split('-');
+  return ['ATUALIZAÇÃO DE KM.', '', `${d}/${m}/${a.slice(2)}`, '',
+    `NOME: ${g.nomeKm || st.nome || ''}`, '', `VEÍCULO: ${g.modelo || ''}`, '', `PLACA: ${g.placa || ''}`, '',
+    `KM: ${g.km || ''}`, '', `LOCADORA: ${g.locadora || ''}`].join('\n');
+}
+function pintarKmCard() {
+  if (!$('#kmTexto')) return;
+  const g = ls.get(KEY_REL, {});
+  $('#kmTexto').textContent = textoKm();
+  $('#kmResumo').textContent = g.km ? `${g.km} km` : '';
+  // Os campos repetidos (aqui e em "Carro e supervisor") ficam iguais, menos o que está sendo digitado.
+  $$('[data-rg]').forEach((el) => {
+    if (el === document.activeElement) return;
+    el.value = (el.dataset.rg === 'nomeKm' ? (g.nomeKm ?? st.nome) : g[el.dataset.rg]) ?? '';
+  });
+}
+$('#btnKmEditar').addEventListener('click', () => {
+  const c = $('#kmCampos');
+  c.hidden = !c.hidden;
+  $('#btnKmEditar').textContent = c.hidden ? '✏️ Editar' : '✓ Pronto';
+});
+$('#btnKmCopiar').addEventListener('click', async () => toast((await copiar(textoKm())) ? 'Atualização de KM copiada ✓' : 'Não deu para copiar.'));
+$('#btnKmMandar').addEventListener('click', () => compartilhar(textoKm(), 'Atualização de KM'));
 function pintarRelatorio() {
   pintarBranco();
+  pintarKmCard();
   const pre = $('#relTexto');
   if (pre) pre.textContent = licencaOk() ? relatorio(relDia()) : '🔒 Licença vencida: o relatório fica travado até a licença ser renovada.';
 }
