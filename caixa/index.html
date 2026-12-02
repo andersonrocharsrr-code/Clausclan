@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Caixa">
-  <link rel="stylesheet" href="style.css?v=98">
+  <link rel="stylesheet" href="style.css?v=99">
 </head>
 <body>
   <!-- Introdução ao abrir: a maquininha imprime a nota do fechamento, o carimbo "FECHADO" bate e aparece o nome. Um toque pula. -->
@@ -333,6 +333,27 @@
       <div class="row-actions">
         <button type="button" class="btn btn--primary" id="btnBrancoCorrigir">✓ Corrigir</button>
         <button type="button" class="btn btn--ghost" id="btnBrancoDesfazer" hidden>Desfazer correção</button>
+      </div>
+    </details>
+
+    <!-- Atualização de KM: mini relatório para mandar; data do dia e Km do "Carro e supervisor" -->
+    <details class="card card--recolhe" id="cardKm">
+      <summary class="card__head">
+        <h2><span class="seta">▸</span> Atualização de KM</h2>
+        <strong class="total" id="kmResumo"></strong>
+      </summary>
+      <pre id="kmTexto" class="rel-texto km-texto"></pre>
+      <div class="row-actions">
+        <button type="button" class="btn btn--primary" id="btnKmMandar">💬 Mandar</button>
+        <button type="button" class="btn" id="btnKmCopiar">📋 Copiar</button>
+        <button type="button" class="btn btn--ghost km-editar" id="btnKmEditar">✏️ Editar</button>
+      </div>
+      <div class="grid km-campos" id="kmCampos" hidden>
+        <label>Nome<input data-rg="nomeKm" enterkeyhint="done" autocomplete="off"></label>
+        <label>Veículo<input data-rg="modelo" enterkeyhint="done" autocomplete="off"></label>
+        <label>Placa<input data-rg="placa" enterkeyhint="done" autocomplete="off" autocapitalize="characters"></label>
+        <label>Km<input data-rg="km" enterkeyhint="done" inputmode="numeric"></label>
+        <label>Locadora<input data-rg="locadora" enterkeyhint="done" autocomplete="off"></label>
       </div>
     </details>
 
@@ -1080,6 +1101,6 @@
   <script src="vendor/nacl-fast.min.js?v=1"></script>
   <script src="licenca-config.js?v=2"></script>
   <script src="versao-app.js?v=1"></script>
-  <script type="module" src="app.js?v=124"></script>
+  <script type="module" src="app.js?v=125"></script>
 </body>
 </html>
