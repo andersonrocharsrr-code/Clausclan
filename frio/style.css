@@ -741,3 +741,10 @@ body.visor-aberto { overflow: hidden; }
   25%, 60% { box-shadow: 0 0 0 4px var(--azul), 0 0 40px 6px color-mix(in srgb, var(--azul) 45%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .destaque { animation: none; outline: 3px solid var(--azul); outline-offset: 4px; } }
+
+/* Com o GSAP ligado, a rolagem suave é feita pelo GSAP (o "smooth" do CSS atrapalharia). */
+html.gsap-on { scroll-behavior: auto; }
+/* Com o GSAP ligado (efeitos.js), a foto dos cartões acompanha a rolagem: sem transição do CSS
+   nela e sem o zoom do mouse, que brigariam com o movimento. */
+.gsap-on .cel-foto .cel-fundo { transition: none; }
+.gsap-on .cel-foto:hover .cel-fundo { transform: none; }
