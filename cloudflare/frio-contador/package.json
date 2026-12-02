@@ -1,0 +1,8 @@
+{
+  "name": "frio-contador",
+  "private": true,
+  "description": "Contador de toques no WhatsApp do site da Companhia do Frio (Cloudflare Worker). Publicado pelo GitHub Actions.",
+  "devDependencies": {
+    "wrangler": "4.149.0"
+  }
+}
