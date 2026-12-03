@@ -1,0 +1,8 @@
+{
+  "name": "frio-site",
+  "private": true,
+  "description": "Publica o site da Companhia do Frio (pasta frio/) no Cloudflare Pages. Publicado pelo GitHub Actions.",
+  "devDependencies": {
+    "wrangler": "4.149.0"
+  }
+}
