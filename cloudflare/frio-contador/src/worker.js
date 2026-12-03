@@ -14,7 +14,7 @@ import { PAINEL } from './painel.js';
 
 const ORIGENS = new Set(['topo', 'abertura', 'barra', 'final', 'rodape', 'janela', 'direto', 'cartao', 'chamada']);
 const SERVICOS = new Set(['geladeira', 'horizontal', 'cervejeira', 'chopeira', 'instalacao', 'limpeza', 'conserto-ar', 'camara']);
-const SITES = ['https://andersonrocharsrr-code.github.io', 'https://companhiadofrio.pages.dev'];
+const SITES = ['https://andersonrocharsrr-code.github.io', 'https://companhiadofrio.pages.dev', 'https://companhiadofrio.com.br', 'https://www.companhiadofrio.com.br'];
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },

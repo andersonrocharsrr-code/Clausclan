@@ -76,3 +76,31 @@ jobs:
           [ -n "$ok" ] || { echo "::error::O site não respondeu em $alvo"; exit 1; }
           echo "Site no ar: $alvo"
           { echo "### Site da Companhia do Frio publicado"; echo "- Endereço: $alvo"; echo "- Endereço oficial (main): https://$SUB"; } >> "$GITHUB_STEP_SUMMARY"
+
+      # Liga o domínio próprio ao site (só no main). Se o token não tiver permissão de DNS,
+      # o passo só avisa: dá para ligar à mão em Workers e Pages → companhiadofrio → Domínios personalizados.
+      - name: Domínio companhiadofrio.com.br
+        if: github.ref_name == 'main'
+        continue-on-error: true
+        env:
+          DOMINIO: companhiadofrio.com.br
+          SUB: ${{ steps.proj.outputs.sub }}
+        run: |
+          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          zona=$(curl -s "${auth[@]}" "$API/zones?name=$DOMINIO" | jq -r '.result[0].id // empty')
+          [ -n "$zona" ] || echo "::warning::Sem acesso à zona $DOMINIO pelo token (falta 'Zone: Read' / 'DNS: Edit'); crio só o domínio no Pages."
+          for nome in "$DOMINIO" "www.$DOMINIO"; do
+            r=$(curl -s "${auth[@]}" -X POST --data "{\"name\":\"$nome\"}" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJETO/domains")
+            echo "Pages $nome: $(echo "$r" | jq -c '{success, erro: .errors[0].message, status: .result.status}')"
+            if [ -n "$zona" ]; then
+              existe=$(curl -s "${auth[@]}" "$API/zones/$zona/dns_records?name=$nome" | jq -r '.result | length')
+              if [ "$existe" = "0" ]; then
+                r=$(curl -s "${auth[@]}" -X POST --data "{\"type\":\"CNAME\",\"name\":\"$nome\",\"content\":\"$SUB\",\"proxied\":true}" "$API/zones/$zona/dns_records")
+                echo "DNS $nome: $(echo "$r" | jq -c '{success, erro: .errors[0].message}')"
+              else
+                echo "DNS $nome: já existe registro, não mexo."
+              fi
+            fi
+          done
+          sleep 20
+          curl -s "${auth[@]}" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJETO/domains" | jq -r '.result[] | "\(.name): \(.status)"' | tee -a "$GITHUB_STEP_SUMMARY"
