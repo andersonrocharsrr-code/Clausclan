@@ -7,7 +7,7 @@ const WHATSAPP = '556295244268';
 // não manda nome, telefone nem nada da pessoa. Em teste no computador (localhost) não conta.
 const CONTADOR = 'https://frio-contador.andersonrocharsrr.workers.dev/t';
 const contar = (dados) => {
-  if (!/github\.io$/.test(location.hostname) || !navigator.sendBeacon) return;
+  if (!/(github\.io|companhiadofrio\.pages\.dev|companhiadofrio\.com\.br)$/.test(location.hostname) || !navigator.sendBeacon) return;
   try { navigator.sendBeacon(CONTADOR, new Blob([JSON.stringify(dados)], { type: 'text/plain' })); } catch {}
 };
 
