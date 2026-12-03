@@ -624,3 +624,7 @@ summary:focus,summary:focus-visible,summary:active{outline:none;box-shadow:none}
 .parc-bloco{margin:14px 0 4px}
 .parc-bloco+.parc-bloco{border-top:1px dashed var(--line);padding-top:12px}
 .parc-nome{font-weight:700;font-size:15px;margin:0 4px 6px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Atualização de KM */
+.km-texto{margin:2px 0 12px}
+.km-editar{margin-left:auto;padding:8px 12px;font-size:14px}
+.km-campos{margin-top:12px}
