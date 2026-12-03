@@ -71,7 +71,8 @@ jobs:
           URL: ${{ steps.pub.outputs.url }}
         run: |
           alvo="$URL"; [ "$GITHUB_REF_NAME" = "main" ] && alvo="https://$SUB"
-          for i in 1 2 3 4 5 6; do curl -sf "$alvo/" | grep -q "Companhia do Frio" && ok=1 && break; sleep 10; done
+          # projeto novo: o endereço pode levar alguns minutos para responder
+          for i in $(seq 1 30); do curl -sfL "$alvo/" | grep -q "Companhia do Frio" && ok=1 && break; sleep 10; done
           [ -n "$ok" ] || { echo "::error::O site não respondeu em $alvo"; exit 1; }
           echo "Site no ar: $alvo"
           { echo "### Site da Companhia do Frio publicado"; echo "- Endereço: $alvo"; echo "- Endereço oficial (main): https://$SUB"; } >> "$GITHUB_STEP_SUMMARY"
