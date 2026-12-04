@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Foto Nota</title>
+  <title>Clipper</title>
   <meta name="description" content="Fotos e prints fixados em conversas, com anotações, datas e informações.">
   <meta name="theme-color" content="#101318">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <!-- ============ Lista de conversas ============ -->
   <section id="telaLista" class="tela">
     <header class="topo">
-      <div class="marca"><img src="icon.svg" alt=""><h1>Foto Nota</h1></div>
+      <div class="marca"><img src="icon.svg" alt=""><h1>Clipper</h1></div>
       <button id="btnMenuLista" class="icone" aria-label="Mais opções">⋮</button>
     </header>
     <div class="busca">
@@ -26,7 +26,7 @@
       <div class="vazio__ilustra">📌</div>
       <h2>Guarde fotos com anotações</h2>
       <p>Crie uma conversa, fixe uma foto ou print no topo e vá anotando embaixo, com data e informações.</p>
-      <p class="dica">Dica: no print ou na Galeria, toque em <b>Compartilhar</b> e escolha <b>Foto Nota</b>.</p>
+      <p class="dica">Dica: no print ou na Galeria, toque em <b>Compartilhar</b> e escolha <b>Clipper</b>.</p>
     </div>
     <button id="btnNova" class="fab" aria-label="Nova conversa">＋</button>
   </section>
@@ -103,6 +103,6 @@
   <input id="arqBackup" type="file" accept="application/json,.json" hidden>
   <input id="inData" type="date" class="data-oculta" tabindex="-1" aria-hidden="true">
 
-  <script src="app.js?v=1" type="module"></script>
+  <script src="app.js?v=2" type="module"></script>
 </body>
 </html>

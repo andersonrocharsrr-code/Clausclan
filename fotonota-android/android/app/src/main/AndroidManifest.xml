@@ -19,7 +19,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Compartilhar" um print ou foto de outro app (Galeria, WhatsApp...) direto para o Foto Nota -->
+            <!-- "Compartilhar" um print ou foto de outro app (Galeria, WhatsApp...) direto para o Clipper -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

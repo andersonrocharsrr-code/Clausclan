@@ -1,6 +1,6 @@
 {
-  "name": "Foto Nota",
-  "short_name": "Foto Nota",
+  "name": "Clipper",
+  "short_name": "Clipper",
   "description": "Fotos e prints fixados em conversas, com anotações, datas e informações.",
   "lang": "pt-BR",
   "start_url": "./",

@@ -2,7 +2,7 @@
   "name": "fotonota-android",
   "private": true,
   "version": "1.0.0",
-  "description": "Foto Nota (fotos e prints fixados em conversas, com anotações e datas) como app Android nativo (Capacitor). O APK é gerado pelo GitHub Actions.",
+  "description": "Clipper (fotos e prints fixados em conversas, com anotações e datas) como app Android nativo (Capacitor). O APK é gerado pelo GitHub Actions.",
   "scripts": {
     "www": "node scripts/prepare-www.mjs"
   },

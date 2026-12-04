@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Foto Nota</string>
-    <string name="title_activity_main">Foto Nota</string>
+    <string name="app_name">Clipper</string>
+    <string name="title_activity_main">Clipper</string>
     <string name="package_name">io.github.andersonrocharsrr_code.fotonota</string>
     <string name="custom_url_scheme">io.github.andersonrocharsrr_code.fotonota</string>
 </resources>

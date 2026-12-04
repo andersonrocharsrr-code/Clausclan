@@ -1,4 +1,4 @@
-/* Foto Nota: conversas com fotos/prints fixados no topo e anotações com data embaixo.
+/* Clipper: conversas com fotos/prints fixados no topo e anotações com data embaixo.
    Tudo fica guardado no próprio celular (IndexedDB). Funciona no navegador (PWA) e no APK (Capacitor). */
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -698,7 +698,7 @@ async function compartilharFoto(m) {
   const f = await pegar('fotos', m.fotoId);
   if (!f) return;
   const ext = f.tipo === 'image/png' ? 'png' : 'jpg';
-  const nome = `foto-nota-${chaveDia(m.criada)}-${m.id.slice(-4)}.${ext}`;
+  const nome = `clipper-${chaveDia(m.criada)}-${m.id.slice(-4)}.${ext}`;
   try {
     if (SHARE && FS) {
       const r = await FS.writeFile({ path: nome, data: await blobParaBase64(f.blob), directory: 'CACHE' });
@@ -863,7 +863,7 @@ if (APP) {
 
 /* ================= Menu da lista: cópia de segurança ================= */
 $('#btnMenuLista').addEventListener('click', () => {
-  menu('Foto Nota', [
+  menu('Clipper', [
     { ic: '💾', txt: 'Salvar cópia de segurança', acao: salvarBackup },
     { ic: '♻️', txt: 'Restaurar cópia de segurança', acao: () => { $('#arqBackup').value = ''; $('#arqBackup').click(); } },
     { ic: 'ℹ️', txt: 'Como usar', acao: comoUsar },
@@ -876,7 +876,7 @@ function comoUsar() {
     • A primeira foto ou print fica <b>📌 fixada no topo</b>. Toque numa foto da conversa para fixar outras.<br>
     • Embaixo, escreva anotações. Com <b>📅</b> a anotação ganha uma data (vencimento, consulta, entrega…).<br>
     • Toque e segure numa anotação para editar, pôr data, copiar, enviar ou apagar.<br>
-    • Em qualquer foto ou print do celular, toque em <b>Compartilhar → Foto Nota</b> para guardar direto.<br>
+    • Em qualquer foto ou print do celular, toque em <b>Compartilhar → Clipper</b> para guardar direto.<br>
     • Tudo fica só neste celular. Use <b>Salvar cópia de segurança</b> e guarde o arquivo no Drive ou WhatsApp.</div>
     <div class="botoes"><button class="btn btn--pri" data-ok>Entendi</button></div>`);
   $('[data-ok]', corpo).addEventListener('click', fecharFolha);
@@ -888,7 +888,7 @@ async function salvarBackup() {
     for (const f of await todos('fotos')) fotos.push({ id: f.id, tipo: f.tipo, w: f.w, h: f.h, dados: await blobParaBase64(f.blob) });
     const dados = { app: 'fotonota', versao: 1, salvoEm: new Date().toISOString(), conversas: (await todos('conversas')).map(limpa), mensagens: await todos('mensagens'), fotos };
     const json = JSON.stringify(dados);
-    const nome = `foto-nota-backup-${chaveDia(Date.now())}.json`;
+    const nome = `clipper-backup-${chaveDia(Date.now())}.json`;
     if (SHARE && FS) {
       const r = await FS.writeFile({ path: nome, data: json, directory: 'CACHE', encoding: 'utf8' });
       await SHARE.share({ files: [r.uri], dialogTitle: 'Guardar a cópia (Drive, WhatsApp…)' });
@@ -918,7 +918,7 @@ $('#arqBackup').addEventListener('change', async (e) => {
     aviso(novas ? `${novas} conversa${novas > 1 ? 's' : ''} restaurada${novas > 1 ? 's' : ''}` : 'Tudo já estava no celular');
   } catch (err) {
     console.error(err);
-    aviso('Esse arquivo não é uma cópia do Foto Nota');
+    aviso('Esse arquivo não é uma cópia do Clipper');
   }
 });
 

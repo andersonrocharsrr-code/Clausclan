@@ -1,8 +1,8 @@
-# Gera o APK do Foto Nota (fotos e prints fixados em conversas com anotações, pasta fotonota-android/, feito com Capacitor) a partir do site em fotonota/.
-# No main, com o segredo NEXA_SIGNING_SEED configurado, publica o APK na Release "fotonota" (link fixo):
-#   https://github.com/andersonrocharsrr-code/Clausclan/releases/download/fotonota/fotonota.apk
+# Gera o APK do Clipper (fotos e prints fixados em conversas com anotações, pasta fotonota-android/, feito com Capacitor) a partir do site em fotonota/.
+# No main, com o segredo NEXA_SIGNING_SEED configurado, publica o APK na Release "clipper" (link fixo):
+#   https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/clipper.apk
 # Sem o segredo, gera só um APK de teste (debug), disponível em "Artifacts" na execução.
-name: Gerar APK do Foto Nota
+name: Gerar APK do Clipper
 
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
       - name: Copiar o app para dentro do projeto Android
         run: npm run www && npx cap sync android
 
-      # Mesma chave do Nexa Money (gerada pelo mesmo script e segredo); o Foto Nota tem seu próprio applicationId.
+      # Mesma chave do Nexa Money (gerada pelo mesmo script e segredo); o Clipper tem seu próprio applicationId.
       - name: Criar a chave de assinatura
         env:
           NEXA_SIGNING_SEED: ${{ secrets.NEXA_SIGNING_SEED }}
@@ -67,16 +67,16 @@ jobs:
           chmod +x gradlew
           if [ -n "$FOTONOTA_KEYSTORE" ]; then
             ./gradlew assembleRelease --no-daemon --stacktrace
-            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/fotonota.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/clipper.apk"
           else
             ./gradlew assembleDebug --no-daemon --stacktrace
-            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/fotonota.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/clipper.apk"
           fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: fotonota-apk
-          path: ${{ runner.temp }}/fotonota.apk
+          path: ${{ runner.temp }}/clipper.apk
 
       # Release própria (não marcada como "latest"), para não trocar o link de download do Nexa Money.
       - name: Publicar a versão nova
@@ -84,10 +84,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view fotonota --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create fotonota --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
-              --title "Foto Nota — fotos fixadas com anotações" \
-              --notes "Baixe o arquivo fotonota.apk no celular e toque nele para instalar. Os dados continuam no celular ao atualizar."
+          if ! gh release view clipper --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create clipper --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+              --title "Clipper — fotos e prints fixados com anotações" \
+              --notes "Baixe o arquivo clipper.apk no celular e toque nele para instalar. Os dados continuam no celular ao atualizar."
           fi
-          gh release upload fotonota "$RUNNER_TEMP/fotonota.apk" --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit fotonota --repo "$GITHUB_REPOSITORY" --latest=false --title "Foto Nota — fotos fixadas com anotações (versão $FOTONOTA_BUILD)"
+          gh release upload clipper "$RUNNER_TEMP/clipper.apk" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit clipper --repo "$GITHUB_REPOSITORY" --latest=false --title "Clipper — fotos e prints fixados com anotações (versão $FOTONOTA_BUILD)"
