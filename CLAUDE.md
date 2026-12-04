@@ -104,6 +104,11 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/figurinha/figurinha.apk
   Para testar: `cd figurinha && python3 -m http.server 8767` (no Chromium o som sai em Opus; no Android, AAC).
   Foto/GIF começam "Sem som"; no teste de voz toque em `#modosSom [data-modo="voz"]` antes de `#gravar`.
+- **Clipper** (`fotonota/` + `fotonota-android/`): conversas com foto/print fixado no topo e anotações com data embaixo.
+  Tudo no IndexedDB `fotonota` (conversas, mensagens, fotos); cópia de segurança em `.json` pelo menu ⋮.
+  "Compartilhar → Clipper" de outro app chega pelo `RecebidoPlugin.java` (`pegar()` + evento `recebido`).
+  APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/clipper.apk
+  Para testar: `cd fotonota && python3 -m http.server 8768`; ao mudar, suba o `?v=` e o `CACHE` do `sw.js`.
 A mesma regra vale: testar, PR, merge só quando o Anderson mandar.
 
 ## Vídeos documentários (ex.: Pearl Harbor)

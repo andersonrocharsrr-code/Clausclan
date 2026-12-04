@@ -1,0 +1,979 @@
+/* Clipper: conversas com fotos/prints fixados no topo e anotações com data embaixo.
+   Tudo fica guardado no próprio celular (IndexedDB). Funciona no navegador (PWA) e no APK (Capacitor). */
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const ic = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
+
+/* ---------------- Capacitor (só no APK) ---------------- */
+const Cap = window.Capacitor;
+const NATIVO = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+const plugin = (n) => (NATIVO ? (Cap.Plugins && Cap.Plugins[n]) || (Cap.registerPlugin && Cap.registerPlugin(n)) || null : null);
+const APP = plugin('App');
+const SHARE = plugin('Share');
+const FS = plugin('Filesystem');
+const RECEBIDO = plugin('Recebido');
+
+/* ---------------- Banco de dados (IndexedDB) ---------------- */
+let dbP = null;
+function abrirDB() {
+  if (dbP) return dbP;
+  dbP = new Promise((ok, erro) => {
+    const r = indexedDB.open('fotonota', 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      db.createObjectStore('conversas', { keyPath: 'id' });
+      const m = db.createObjectStore('mensagens', { keyPath: 'id' });
+      m.createIndex('conversa', 'conversaId');
+      db.createObjectStore('fotos', { keyPath: 'id' });
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => erro(r.error);
+  });
+  return dbP;
+}
+const pedido = (r) => new Promise((ok, erro) => { r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); });
+async function loja(nome, modo = 'readonly') { return (await abrirDB()).transaction(nome, modo).objectStore(nome); }
+async function todos(nome) { return pedido((await loja(nome)).getAll()); }
+async function pegar(nome, id) { return pedido((await loja(nome)).get(id)); }
+async function gravar(nome, obj) { return pedido((await loja(nome, 'readwrite')).put(obj)); }
+async function apagar(nome, id) { return pedido((await loja(nome, 'readwrite')).delete(id)); }
+async function mensagensDe(conversaId) {
+  const lista = await pedido((await loja('mensagens')).index('conversa').getAll(conversaId));
+  return lista.sort((a, b) => a.criada - b.criada);
+}
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------------- Fotos ---------------- */
+async function carregarImagem(blob) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch { /* cai no <img> */ }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally { URL.revokeObjectURL(url); }
+}
+function reduzir(img, max, tipo, qualidade) {
+  const w0 = img.width, h0 = img.height;
+  const k = Math.min(1, max / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  if (tipo === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }
+  g.drawImage(img, 0, 0, w, h);
+  return new Promise((ok) => c.toBlob((b) => ok({ blob: b, w, h }), tipo, qualidade));
+}
+// Guarda a foto (até 2400 px; prints em PNG pequenos ficam como estão, para o texto não borrar) e a miniatura.
+async function guardarFoto(arquivo) {
+  const img = await carregarImagem(arquivo);
+  const grande = Math.max(img.width, img.height);
+  let principal;
+  if (arquivo.type === 'image/png' && arquivo.size < 4e6 && grande <= 2600) principal = { blob: arquivo, w: img.width, h: img.height };
+  else if (arquivo.type === 'image/jpeg' && arquivo.size < 1.5e6 && grande <= 2400) principal = { blob: arquivo, w: img.width, h: img.height };
+  else principal = await reduzir(img, 2400, 'image/jpeg', 0.88);
+  const mini = await reduzir(img, 640, 'image/jpeg', 0.8);
+  if (img.close) img.close();
+  const foto = { id: novoId(), blob: principal.blob, tipo: principal.blob.type, w: principal.w, h: principal.h, mini: mini.blob };
+  await gravar('fotos', foto);
+  return foto;
+}
+const urls = new Map(); // "id:mini" → object URL
+async function urlFoto(id, mini = true) {
+  const k = id + (mini ? ':m' : ':g');
+  if (urls.has(k)) return urls.get(k);
+  const f = await pegar('fotos', id);
+  if (!f) return '';
+  const u = URL.createObjectURL(mini ? f.mini || f.blob : f.blob);
+  urls.set(k, u);
+  return u;
+}
+function soltarUrls(id) {
+  for (const k of [id + ':m', id + ':g']) if (urls.has(k)) { URL.revokeObjectURL(urls.get(k)); urls.delete(k); }
+}
+function dataUrlParaBlob(d) {
+  const [cab, b64] = d.split(',');
+  const tipo = (cab.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: tipo });
+}
+function blobParaBase64(blob) {
+  return new Promise((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1]);
+    r.onerror = () => erro(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+/* ---------------- Datas ---------------- */
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const doisDig = (n) => String(n).padStart(2, '0');
+const hora = (t) => { const d = new Date(t); return `${doisDig(d.getHours())}:${doisDig(d.getMinutes())}`; };
+const chaveDia = (t) => { const d = new Date(t); return `${d.getFullYear()}-${doisDig(d.getMonth() + 1)}-${doisDig(d.getDate())}`; };
+function nomeDia(t) {
+  const hoje = chaveDia(Date.now()), ontem = chaveDia(Date.now() - 864e5), k = chaveDia(t);
+  if (k === hoje) return 'Hoje';
+  if (k === ontem) return 'Ontem';
+  const d = new Date(t);
+  const ano = d.getFullYear() === new Date().getFullYear() ? '' : ` de ${d.getFullYear()}`;
+  return `${SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}${ano}`;
+}
+function quandoCurto(t) {
+  const k = chaveDia(t);
+  if (k === chaveDia(Date.now())) return hora(t);
+  if (k === chaveDia(Date.now() - 864e5)) return 'Ontem';
+  const d = new Date(t);
+  return `${doisDig(d.getDate())}/${doisDig(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)}`;
+}
+// "2026-12-15" → "15/12/2026 (terça)"
+function dataEvento(iso) {
+  const [a, m, d] = iso.split('-').map(Number);
+  const dt = new Date(a, m - 1, d);
+  return `${doisDig(d)}/${doisDig(m)}/${a} (${SEMANA[dt.getDay()]})`;
+}
+
+/* ---------------- Utilidades de tela ---------------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let avisoT = 0;
+function aviso(txt) {
+  const el = $('#aviso');
+  el.textContent = txt; el.hidden = false;
+  clearTimeout(avisoT);
+  avisoT = setTimeout(() => { el.hidden = true; }, 2600);
+}
+function vibrar() { try { navigator.vibrate && navigator.vibrate(12); } catch { /* sem vibração */ } }
+
+/* ---------------- Estado ---------------- */
+let conversas = [];      // todas, em memória (são poucas)
+let textosBusca = new Map(); // conversaId → texto das anotações (para procurar)
+let atual = null;        // conversa aberta
+let msgsAtual = [];
+let dataEscolhida = '';  // data da próxima anotação (AAAA-MM-DD)
+let editando = null;     // mensagem sendo editada
+let paraDataDe = null;   // mensagem que vai receber a data escolhida no calendário
+
+async function recarregarConversas() {
+  conversas = await todos('conversas');
+  const msgs = await todos('mensagens');
+  textosBusca = new Map();
+  const ultima = new Map();
+  const nFotos = new Map();
+  for (const m of msgs) {
+    if (m.tipo === 'foto') nFotos.set(m.conversaId, (nFotos.get(m.conversaId) || 0) + 1);
+    if (m.texto) textosBusca.set(m.conversaId, (textosBusca.get(m.conversaId) || '') + '\n' + m.texto);
+    const u = ultima.get(m.conversaId);
+    if (!u || m.criada > u.criada) ultima.set(m.conversaId, m);
+  }
+  for (const c of conversas) { c._ultima = ultima.get(c.id) || null; c._fotos = nFotos.get(c.id) || 0; }
+  conversas.sort((a, b) => (b.atualizada || 0) - (a.atualizada || 0));
+}
+
+/* ================= LISTA ================= */
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function trecho(texto, termo) {
+  const t = String(texto || '');
+  const i = semAcento(t).indexOf(termo);
+  if (i < 0) return null;
+  const ini = i < 30 ? 0 : Math.max(0, t.lastIndexOf(' ', i - 15) + 1);
+  return (ini ? '…' : '') + esc(t.slice(ini, i)) + '<mark>' + esc(t.slice(i, i + termo.length)) + '</mark>' + esc(t.slice(i + termo.length, i + termo.length + 60));
+}
+async function desenharLista() {
+  const termo = semAcento($('#busca').value.trim());
+  const ul = $('#lista');
+  const itens = [];
+  for (const c of conversas) {
+    let l2;
+    if (termo) {
+      const noTitulo = semAcento(c.titulo).includes(termo);
+      const achado = trecho(c.info, termo) || (textosBusca.get(c.id) || '').split('\n').map((t) => trecho(t, termo)).find(Boolean);
+      if (!noTitulo && !achado) continue;
+      l2 = achado || resumoUltima(c);
+    } else l2 = resumoUltima(c);
+    itens.push({ c, l2 });
+  }
+  $('#vazio').hidden = conversas.length > 0;
+  if (!itens.length) {
+    ul.innerHTML = conversas.length ? '<li class="sem-resultado">Nada encontrado.</li>' : '';
+    return;
+  }
+  const n = conversas.length;
+  $('#contaConversas').textContent = n ? `${n} conversa${n > 1 ? 's' : ''}` : 'Suas fotos com anotações';
+  ul.innerHTML = itens.map(({ c, l2 }, k) => {
+    const nf = (c.fixadas || []).length;
+    return `
+    <li class="cartao" data-id="${c.id}" style="animation-delay:${Math.min(k, 10) * 35}ms">
+      <div class="cartao__capa" data-foto="${esc(capa(c) || '')}">
+        ${capa(c) ? '' : `<span class="letra">${esc(inicial(c.titulo))}</span>`}
+        ${nf ? `<span class="selo vidro">${ic('pino')}${nf > 1 ? nf : ''}</span>` : ''}
+        ${c._fotos > 1 ? `<span class="selo selo--fotos vidro">${ic('imagem')}${c._fotos}</span>` : ''}
+      </div>
+      <div class="cartao__corpo">
+        <div class="cartao__titulo"><b>${esc(c.titulo)}</b><time>${quandoCurto(c.atualizada || c.criada)}</time></div>
+        <div class="cartao__resumo">${l2}</div>
+      </div>
+    </li>`;
+  }).join('');
+  for (const cp of $$('.cartao__capa[data-foto]', ul)) {
+    const id = cp.dataset.foto;
+    if (!id) continue;
+    urlFoto(id).then((u) => { if (u) cp.insertAdjacentHTML('afterbegin', `<img src="${u}" alt="">`); });
+  }
+}
+const inicial = (t) => (String(t || '?').trim()[0] || '?').toUpperCase();
+const capa = (c) => (c.fixadas && c.fixadas[0]) || c.capa || '';
+function resumoUltima(c) {
+  const m = c._ultima;
+  if (!m) return esc(c.info ? c.info.split('\n')[0] : 'Sem anotações ainda');
+  if (m.tipo === 'foto') return esc(m.texto || 'Foto');
+  return (m.data ? dataEvento(m.data).slice(0, 5) + ' · ' : '') + esc(m.texto);
+}
+$('#busca').addEventListener('input', desenharLista);
+$('#lista').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-id]');
+  if (li) abrirConversa(li.dataset.id);
+});
+
+/* ================= FOLHA (menus e formulários) ================= */
+let aoFecharFolha = null;
+function abrirFolha(html, aoFechar) {
+  $('#folhaCorpo').innerHTML = html;
+  $('#folha').hidden = false;
+  $('#fundoFolha').hidden = false;
+  aoFecharFolha = aoFechar || null;
+  return $('#folhaCorpo');
+}
+function fecharFolha() {
+  if ($('#folha').hidden) return false;
+  $('#folha').hidden = true;
+  $('#fundoFolha').hidden = true;
+  $('#folhaCorpo').innerHTML = '';
+  const f = aoFecharFolha; aoFecharFolha = null;
+  if (f) f();
+  return true;
+}
+$('#fundoFolha').addEventListener('click', fecharFolha);
+// Menu de opções: [{ ic, txt, acao, perigo }]
+function menu(titulo, opcoes) {
+  const corpo = abrirFolha(`${titulo ? `<h3>${esc(titulo)}</h3>` : ''}<div class="opcoes">${opcoes.map((o, i) =>
+    `<button data-i="${i}" class="${o.perigo ? 'perigo' : ''}"><span class="tile${o.foto ? ' foto' : ''}" ${o.foto ? `data-foto="${esc(o.foto)}"` : ''}>${ic(o.ic)}</span>${esc(o.txt)}</button>`).join('')}</div>`);
+  for (const t of $$('.tile[data-foto]', corpo)) urlFoto(t.dataset.foto).then((u) => { if (u) t.innerHTML = `<img src="${u}" alt="">`; });
+  $$('[data-i]', corpo).forEach((b) => b.addEventListener('click', () => {
+    const o = opcoes[+b.dataset.i];
+    fecharFolha();
+    o.acao();
+  }));
+}
+function confirmar(titulo, texto, botao = 'Apagar') {
+  return new Promise((ok) => {
+    let resp = false;
+    const corpo = abrirFolha(`<h3>${esc(titulo)}</h3><p class="sub">${esc(texto)}</p>
+      <div class="botoes"><button class="btn" data-n>Cancelar</button><button class="btn btn--perigo" data-s>${esc(botao)}</button></div>`, () => ok(resp));
+    $('[data-n]', corpo).addEventListener('click', fecharFolha);
+    $('[data-s]', corpo).addEventListener('click', () => { resp = true; fecharFolha(); });
+  });
+}
+
+/* ---------- Escolher fotos (câmera ou galeria) ---------- */
+let esperaArquivos = null;
+function escolherFotos(deOnde) {
+  return new Promise((ok) => {
+    esperaArquivos = ok;
+    const inp = deOnde === 'camera' ? $('#arqCamera') : $('#arqGaleria');
+    inp.value = '';
+    inp.click();
+  });
+}
+for (const id of ['#arqCamera', '#arqGaleria']) {
+  $(id).addEventListener('change', (e) => {
+    const arqs = [...e.target.files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|gif)$/i.test(f.name));
+    const f = esperaArquivos; esperaArquivos = null;
+    if (f) f(arqs);
+  });
+}
+
+/* ---------- Nova conversa ---------- */
+function novaConversa(arquivosIniciais = []) {
+  let arquivos = [...arquivosIniciais];
+  const corpo = abrirFolha(`
+    <h3>Nova conversa</h3>
+    <label class="campo"><span>Nome (ex.: Conta de luz, Terreno, Receita do médico)</span>
+      <input id="ncTitulo" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
+    <div id="ncPrevia" class="previa"></div>
+    <div class="escolher-foto">
+      <button class="btn" data-de="camera">${ic('camera')}Tirar foto</button>
+      <button class="btn" data-de="galeria">${ic('imagem')}Galeria ou print</button>
+    </div>
+    <label class="campo"><span>Informações (opcional)</span>
+      <textarea id="ncInfo" rows="3" placeholder="Endereço, telefone, valor, observações…"></textarea></label>
+    <div class="botoes"><button class="btn" data-cancelar>Cancelar</button><button class="btn btn--pri" data-criar>Criar</button></div>`);
+  const previa = $('#ncPrevia', corpo);
+  const desenharPrevia = () => {
+    previa.innerHTML = '';
+    arquivos.forEach((a, i) => {
+      const u = URL.createObjectURL(a);
+      const d = document.createElement('div');
+      d.innerHTML = `<img src="${u}" alt=""><button aria-label="Tirar">${ic('x')}</button>`;
+      $('button', d).addEventListener('click', () => { arquivos.splice(i, 1); desenharPrevia(); });
+      previa.appendChild(d);
+    });
+  };
+  desenharPrevia();
+  $$('[data-de]', corpo).forEach((b) => b.addEventListener('click', async () => {
+    const novos = await escolherFotos(b.dataset.de);
+    if (novos.length) { arquivos.push(...novos); desenharPrevia(); }
+  }));
+  $('[data-cancelar]', corpo).addEventListener('click', fecharFolha);
+  $('[data-criar]', corpo).addEventListener('click', async () => {
+    const titulo = $('#ncTitulo', corpo).value.trim() || (arquivos.length ? 'Fotos de ' + nomeDia(Date.now()).toLowerCase() : '');
+    if (!titulo) { $('#ncTitulo', corpo).focus(); aviso('Dê um nome para a conversa'); return; }
+    const info = $('#ncInfo', corpo).value.trim();
+    corpo.innerHTML = '<div class="carregando">Guardando…</div>';
+    const agora = Date.now();
+    const c = { id: novoId(), titulo, info, criada: agora, atualizada: agora, fixadas: [] };
+    await gravar('conversas', c);
+    await adicionarFotos(c, arquivos, '', true);
+    fecharFolha();
+    await recarregarConversas();
+    desenharLista();
+    abrirConversa(c.id);
+  });
+  if (!arquivos.length) setTimeout(() => $('#ncTitulo', corpo)?.focus(), 250);
+}
+$('#btnNova').addEventListener('click', () => novaConversa());
+
+// Cria uma anotação-foto para cada arquivo; a primeira pode ir para o topo (fixada).
+async function adicionarFotos(c, arquivos, legenda = '', fixarPrimeira = false, data = '') {
+  let t = Date.now();
+  let ok = 0;
+  for (const [i, a] of arquivos.entries()) {
+    try {
+      const f = await guardarFoto(a);
+      const m = { id: novoId(), conversaId: c.id, tipo: 'foto', fotoId: f.id, texto: i === 0 ? legenda : '', data: i === 0 ? data : '', criada: t++ };
+      await gravar('mensagens', m);
+      if (fixarPrimeira && i === 0) c.fixadas = [f.id, ...(c.fixadas || [])];
+      if (!c.capa) c.capa = f.id;
+      ok++;
+    } catch (e) {
+      console.error(e);
+      aviso('Não consegui abrir uma das fotos');
+    }
+  }
+  c.atualizada = Date.now();
+  await gravar('conversas', limpa(c));
+  return ok;
+}
+const limpa = (c) => { const { _ultima, _fotos, ...resto } = c; return resto; };
+
+/* ================= CONVERSA ================= */
+async function abrirConversa(id, { semHistorico = false, realce = null } = {}) {
+  atual = await pegar('conversas', id);
+  if (!atual) return;
+  if (!semHistorico) history.pushState({ conversa: id }, '');
+  $('#telaLista').hidden = true;
+  $('#telaConversa').hidden = false;
+  limparCompor();
+  await desenharConversa();
+  if (realce) {
+    const el = $(`.msg[data-id="${realce}"]`);
+    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('realce'); setTimeout(() => el.classList.remove('realce'), 1600); }
+  }
+}
+function fecharConversa() {
+  atual = null;
+  $('#telaConversa').hidden = true;
+  $('#telaLista').hidden = false;
+  recarregarConversas().then(desenharLista);
+}
+
+async function desenharConversa(rolarFim = true) {
+  const c = atual;
+  msgsAtual = await mensagensDe(c.id);
+  $('#cabTitulo').textContent = c.titulo;
+  const nf = msgsAtual.filter((m) => m.tipo === 'foto').length, nt = msgsAtual.length - nf;
+  $('#cabSub').textContent = [nt ? `${nt} anotaç${nt > 1 ? 'ões' : 'ão'}` : '', nf ? `${nf} foto${nf > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || 'toque para ver as informações';
+  const cabFoto = $('#cabFoto');
+  cabFoto.textContent = inicial(c.titulo);
+  if (capa(c)) urlFoto(capa(c)).then((u) => { if (u && atual === c) cabFoto.innerHTML = `<img src="${u}" alt="">`; });
+
+  // Informações da conversa
+  const info = $('#infoCard');
+  info.hidden = !c.info;
+  if (c.info) info.innerHTML = `${ic('info')}<span>${esc(c.info)}</span>`;
+
+  await desenharFixadas();
+
+  // Anotações, separadas por dia
+  const box = $('#msgs');
+  if (!msgsAtual.length) {
+    box.innerHTML = `<div class="msgs__vazio">${ic('conversa')}<br>Escreva uma anotação embaixo ou toque na câmera para guardar uma foto ou print.<br><br>Para fixar uma foto no topo, toque nela e escolha <b>Fixar</b>.</div>`;
+    return;
+  }
+  let dia = '';
+  const partes = [];
+  for (const m of msgsAtual) {
+    const k = chaveDia(m.criada);
+    if (k !== dia) { dia = k; partes.push(`<div class="dia vidro">${esc(nomeDia(m.criada))}</div>`); }
+    partes.push(htmlMsg(m));
+  }
+  box.innerHTML = partes.join('');
+  for (const img of $$('img[data-foto]', box)) urlFoto(img.dataset.foto).then((u) => { img.src = u; });
+  if (rolarFim) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+}
+function htmlMsg(m) {
+  const fixada = m.tipo === 'foto' && (atual.fixadas || []).includes(m.fotoId);
+  const chip = m.data ? `<div class="chip-data">${ic('data')}${esc(dataEvento(m.data))}</div>` : '';
+  const pe = `<div class="msg__pe">${fixada ? `<span class="pino-msg">${ic('pino')}fixada</span>` : ''}${m.editada ? '<span>editada</span>' : ''}<span>${hora(m.criada)}</span></div>`;
+  if (m.tipo === 'foto') {
+    const prop = m.w && m.h ? `style="aspect-ratio:${m.w}/${m.h}"` : '';
+    return `<div class="msg msg--foto" data-id="${m.id}"><img data-foto="${m.fotoId}" alt="Foto" ${prop}>${chip}${m.texto ? `<div class="msg__txt">${esc(m.texto)}</div>` : ''}${pe}</div>`;
+  }
+  return `<div class="msg" data-id="${m.id}">${chip}<div class="msg__txt">${esc(m.texto)}</div>${pe}</div>`;
+}
+
+async function desenharFixadas() {
+  const c = atual;
+  const ids = (c.fixadas || []).filter(Boolean);
+  const caixa = $('#fixadas'), mini = $('#fixadasMini');
+  if (!ids.length) { caixa.hidden = true; mini.hidden = true; return; }
+  const recolhida = !!c.recolhida;
+  caixa.hidden = recolhida;
+  mini.hidden = !recolhida;
+  const legendaDe = (fid) => (msgsAtual.find((m) => m.fotoId === fid) || {}).texto || '';
+  $('#fixadasConta').textContent = ids.length > 1 ? `${ids.length} fixadas` : 'Fixada';
+  $('#fixadasPontos').innerHTML = ids.length > 1 ? ids.map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('') : '';
+  const trilho = $('#fixadasTrilho');
+  trilho.innerHTML = ids.map((fid) => `<div class="fixada" data-foto="${fid}"><div class="fixada__fundo"></div><img alt="Foto fixada">${legendaDe(fid) ? `<div class="fixada__leg">${esc(legendaDe(fid))}</div>` : ''}</div>`).join('');
+  for (const d of $$('.fixada', trilho)) urlFoto(d.dataset.foto, false).then((u) => { $('img', d).src = u; $('.fixada__fundo', d).style.backgroundImage = `url(${u})`; });
+  const u0 = await urlFoto(ids[0]);
+  mini.innerHTML = `<img src="${u0}" alt=""><span><b>${ids.length > 1 ? ids.length + ' fotos fixadas' : 'Foto fixada'}</b><br>toque para mostrar</span>${ic('expandir')}`;
+}
+$('#fixadasTrilho').addEventListener('scroll', (e) => {
+  const t = e.target, k = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+  $$('#fixadasPontos i').forEach((p, i) => p.classList.toggle('on', i === k));
+}, { passive: true });
+$('#fixadasTrilho').addEventListener('click', (e) => {
+  const d = e.target.closest('.fixada');
+  if (!d) return;
+  const m = msgsAtual.find((x) => x.fotoId === d.dataset.foto);
+  if (m) abrirVisor(m);
+});
+$('#btnRecolher').addEventListener('click', async () => { atual.recolhida = true; await gravar('conversas', limpa(atual)); desenharFixadas(); });
+$('#fixadasMini').addEventListener('click', async () => { atual.recolhida = false; await gravar('conversas', limpa(atual)); desenharFixadas(); });
+
+$('#btnVoltar').addEventListener('click', () => voltar());
+$('#cabConversa').addEventListener('click', () => editarInfo());
+$('#infoCard').addEventListener('click', () => editarInfo());
+
+function editarInfo() {
+  const c = atual;
+  const corpo = abrirFolha(`
+    <h3>Informações da conversa</h3>
+    <label class="campo"><span>Nome</span><input id="eiTitulo" maxlength="80" value="${esc(c.titulo)}"></label>
+    <label class="campo"><span>Informações (aparecem no topo da conversa)</span>
+      <textarea id="eiInfo" rows="5" placeholder="Endereço, telefone, valor, observações…">${esc(c.info || '')}</textarea></label>
+    <p class="sub">Criada em ${esc(nomeDia(c.criada))} às ${hora(c.criada)}.</p>
+    <div class="botoes"><button class="btn" data-cancelar>Cancelar</button><button class="btn btn--pri" data-salvar>Salvar</button></div>`);
+  $('[data-cancelar]', corpo).addEventListener('click', fecharFolha);
+  $('[data-salvar]', corpo).addEventListener('click', async () => {
+    c.titulo = $('#eiTitulo', corpo).value.trim() || c.titulo;
+    c.info = $('#eiInfo', corpo).value.trim();
+    c.atualizada = Date.now();
+    await gravar('conversas', limpa(c));
+    fecharFolha();
+    desenharConversa(false);
+  });
+}
+
+$('#btnMenuConversa').addEventListener('click', () => {
+  const c = atual;
+  menu(c.titulo, [
+    { ic: 'info', txt: 'Nome e informações', acao: editarInfo },
+    { ic: 'imagem', txt: 'Adicionar fotos da galeria', acao: () => anexar('galeria') },
+    { ic: 'enviar', txt: 'Enviar as anotações (texto)', acao: () => compartilharTexto(textoDaConversa(c)) },
+    { ic: 'lixo', txt: 'Apagar conversa', perigo: true, acao: apagarConversa },
+  ]);
+});
+function textoDaConversa(c) {
+  const linhas = [`📌 ${c.titulo}`];
+  if (c.info) linhas.push(c.info);
+  let dia = '';
+  for (const m of msgsAtual) {
+    const k = chaveDia(m.criada);
+    if (k !== dia) { dia = k; linhas.push('', `— ${nomeDia(m.criada)} —`); }
+    const pre = m.tipo === 'foto' ? '📷 ' : '';
+    linhas.push(`${hora(m.criada)} ${pre}${m.data ? '[📅 ' + dataEvento(m.data) + '] ' : ''}${m.texto || (m.tipo === 'foto' ? 'Foto' : '')}`);
+  }
+  return linhas.join('\n');
+}
+async function apagarConversa() {
+  const c = atual;
+  if (!(await confirmar('Apagar conversa?', `"${c.titulo}" e todas as fotos e anotações dela serão apagadas deste celular.`))) return;
+  for (const m of await mensagensDe(c.id)) {
+    if (m.fotoId) { await apagar('fotos', m.fotoId); soltarUrls(m.fotoId); }
+    await apagar('mensagens', m.id);
+  }
+  await apagar('conversas', c.id);
+  aviso('Conversa apagada');
+  voltar();
+}
+
+/* ---------- Escrever anotação ---------- */
+const texto = $('#texto');
+function ajustarAltura() { texto.style.height = 'auto'; texto.style.height = Math.min(texto.scrollHeight, 140) + 'px'; }
+texto.addEventListener('input', ajustarAltura);
+function limparCompor() {
+  texto.value = ''; ajustarAltura();
+  dataEscolhida = ''; editando = null;
+  $('#comporData').hidden = true;
+  $('#comporAviso').hidden = true;
+}
+function mostrarData() {
+  $('#comporData').hidden = !dataEscolhida;
+  if (dataEscolhida) $('#comporDataTxt').textContent = dataEvento(dataEscolhida);
+}
+$('#comporDataX').addEventListener('click', () => { dataEscolhida = ''; mostrarData(); });
+$('#comporAvisoX').addEventListener('click', limparCompor);
+
+function abrirCalendario(valor = '') {
+  const inp = $('#inData');
+  inp.value = valor || chaveDia(Date.now());
+  try { inp.showPicker(); } catch { inp.focus(); inp.click(); }
+}
+$('#btnData').addEventListener('click', () => { paraDataDe = null; abrirCalendario(dataEscolhida); });
+$('#inData').addEventListener('change', async (e) => {
+  const v = e.target.value;
+  if (paraDataDe) {
+    const m = paraDataDe; paraDataDe = null;
+    m.data = v || ''; m.editada = true;
+    await gravar('mensagens', m);
+    desenharConversa(false);
+    return;
+  }
+  dataEscolhida = v || '';
+  mostrarData();
+  texto.focus();
+});
+
+async function enviar() {
+  const t = texto.value.trim();
+  if (editando) {
+    const m = editando;
+    if (!t && m.tipo !== 'foto') { aviso('A anotação está vazia'); return; }
+    m.texto = t; m.data = dataEscolhida; m.editada = true;
+    await gravar('mensagens', m);
+    limparCompor();
+    await desenharConversa(false);
+    return;
+  }
+  if (!t) { if (dataEscolhida) aviso('Escreva o que acontece nessa data'); else texto.focus(); return; }
+  const m = { id: novoId(), conversaId: atual.id, tipo: 'texto', texto: t, data: dataEscolhida, criada: Date.now() };
+  await gravar('mensagens', m);
+  atual.atualizada = Date.now();
+  await gravar('conversas', limpa(atual));
+  limparCompor();
+  texto.focus();
+  vibrar();
+  await desenharConversa();
+}
+$('#btnEnviar').addEventListener('click', enviar);
+// Ao tocar em enviar, o teclado não deve fechar.
+$('#btnEnviar').addEventListener('mousedown', (e) => e.preventDefault());
+
+/* ---------- Anexar foto ---------- */
+$('#btnAnexar').addEventListener('click', () => {
+  menu('Adicionar foto', [
+    { ic: 'camera', txt: 'Tirar foto', acao: () => anexar('camera') },
+    { ic: 'imagem', txt: 'Galeria ou print', acao: () => anexar('galeria') },
+  ]);
+});
+async function anexar(deOnde, prontos = null) {
+  const arqs = prontos || await escolherFotos(deOnde);
+  if (!arqs.length || !atual) return;
+  const c = atual;
+  const nenhumaFixada = !(c.fixadas || []).length;
+  const corpo = abrirFolha(`
+    <h3>${arqs.length > 1 ? arqs.length + ' fotos' : 'Foto'}</h3>
+    <div class="previa">${arqs.map(() => '<div><img alt=""></div>').join('')}</div>
+    <label class="campo"><span>Legenda / anotação da foto</span>
+      <textarea id="afLeg" rows="2" placeholder="O que é esta foto?">${esc(texto.value.trim())}</textarea></label>
+    <label class="marcar">${ic('pino')}<span>Fixar no topo da conversa</span><input type="checkbox" id="afFixar" ${nenhumaFixada ? 'checked' : ''}></label>
+    ${dataEscolhida ? `<p class="sub"><span class="chip-data">${ic('data')}${esc(dataEvento(dataEscolhida))}</span></p>` : ''}
+    <div class="botoes"><button class="btn" data-cancelar>Cancelar</button><button class="btn btn--pri" data-ok>Guardar</button></div>`);
+  $$('.previa img', corpo).forEach((img, i) => { img.src = URL.createObjectURL(arqs[i]); });
+  $('[data-cancelar]', corpo).addEventListener('click', fecharFolha);
+  $('[data-ok]', corpo).addEventListener('click', async () => {
+    const leg = $('#afLeg', corpo).value.trim();
+    const fixar = $('#afFixar', corpo).checked;
+    corpo.innerHTML = '<div class="carregando">Guardando…</div>';
+    const n = await adicionarFotos(c, arqs, leg, fixar, dataEscolhida);
+    fecharFolha();
+    limparCompor();
+    if (atual === c) await desenharConversa();
+    if (n) aviso(n > 1 ? `${n} fotos guardadas` : fixar ? 'Foto guardada e fixada' : 'Foto guardada');
+  });
+}
+
+/* ---------- Tocar / segurar uma anotação ---------- */
+const box = $('#msgs');
+let segurar = null;
+box.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.msg');
+  if (!el) return;
+  const x = e.clientX, y = e.clientY;
+  segurar = { el, x, y, t: setTimeout(() => { segurar.feito = true; vibrar(); opcoesMsg(el.dataset.id); }, 480) };
+});
+const cancelarSegurar = (e) => {
+  if (!segurar) return;
+  if (e && e.type === 'pointermove' && Math.hypot(e.clientX - segurar.x, e.clientY - segurar.y) < 10) return;
+  clearTimeout(segurar.t);
+  if (e && e.type !== 'pointermove') setTimeout(() => { segurar = null; }, 0);
+  else segurar = null;
+};
+box.addEventListener('pointermove', cancelarSegurar);
+box.addEventListener('pointerup', cancelarSegurar);
+box.addEventListener('pointercancel', cancelarSegurar);
+box.addEventListener('contextmenu', (e) => e.preventDefault());
+box.addEventListener('click', (e) => {
+  const el = e.target.closest('.msg');
+  if (!el) return;
+  if (segurar && segurar.feito) return;
+  const m = msgsAtual.find((x) => x.id === el.dataset.id);
+  if (!m) return;
+  if (m.tipo === 'foto' && e.target.tagName === 'IMG') abrirVisor(m);
+  else opcoesMsg(m.id);
+});
+
+function opcoesMsg(id) {
+  const m = msgsAtual.find((x) => x.id === id);
+  if (!m) return;
+  const foto = m.tipo === 'foto';
+  const fixada = foto && (atual.fixadas || []).includes(m.fotoId);
+  const ops = [];
+  if (foto) ops.push({ ic: 'ver', txt: 'Ver foto', acao: () => abrirVisor(m) });
+  if (foto) ops.push({ ic: 'pino', txt: fixada ? 'Tirar do topo' : 'Fixar no topo', acao: () => alternarFixada(m) });
+  ops.push({ ic: 'editar', txt: foto ? 'Editar legenda' : 'Editar', acao: () => editarMsg(m) });
+  ops.push({ ic: 'data', txt: m.data ? 'Mudar a data' : 'Pôr uma data', acao: () => { paraDataDe = m; abrirCalendario(m.data); } });
+  if (m.data) ops.push({ ic: 'semdata', txt: 'Tirar a data', acao: async () => { m.data = ''; await gravar('mensagens', m); desenharConversa(false); } });
+  if (m.texto) ops.push({ ic: 'copiar', txt: 'Copiar texto', acao: () => copiar(m.texto) });
+  ops.push({ ic: 'enviar', txt: 'Enviar', acao: () => (foto ? compartilharFoto(m) : compartilharTexto(m.texto)) });
+  ops.push({ ic: 'lixo', txt: 'Apagar', perigo: true, acao: () => apagarMsg(m) });
+  menu(`${nomeDia(m.criada)}, ${hora(m.criada)}`, ops);
+}
+function editarMsg(m) {
+  editando = m;
+  texto.value = m.texto || '';
+  dataEscolhida = m.data || '';
+  mostrarData();
+  $('#comporAvisoTxt').textContent = m.tipo === 'foto' ? 'Editando a legenda da foto' : 'Editando a anotação';
+  $('#comporAviso').hidden = false;
+  ajustarAltura();
+  texto.focus();
+}
+async function alternarFixada(m) {
+  const c = atual;
+  const f = c.fixadas || [];
+  if (f.includes(m.fotoId)) { c.fixadas = f.filter((x) => x !== m.fotoId); aviso('Saiu do topo'); }
+  else { c.fixadas = [m.fotoId, ...f]; c.recolhida = false; aviso('Fixada no topo'); }
+  await gravar('conversas', limpa(c));
+  await desenharConversa(false);
+  $('#fixadasTrilho').scrollLeft = 0;
+}
+async function apagarMsg(m) {
+  if (!(await confirmar(m.tipo === 'foto' ? 'Apagar foto?' : 'Apagar anotação?', 'Isso não pode ser desfeito.'))) return;
+  await apagar('mensagens', m.id);
+  if (m.fotoId) {
+    await apagar('fotos', m.fotoId);
+    soltarUrls(m.fotoId);
+    atual.fixadas = (atual.fixadas || []).filter((x) => x !== m.fotoId);
+    if (atual.capa === m.fotoId) atual.capa = (msgsAtual.find((x) => x.fotoId && x.id !== m.id) || {}).fotoId || '';
+    await gravar('conversas', limpa(atual));
+  }
+  fecharVisor();
+  await desenharConversa(false);
+  aviso('Apagado');
+}
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); aviso('Texto copiado'); } catch { aviso('Não deu para copiar'); }
+}
+
+/* ---------- Enviar para outros apps ---------- */
+async function compartilharTexto(t) {
+  try {
+    if (SHARE) { await SHARE.share({ text: t, dialogTitle: 'Enviar' }); return; }
+    if (navigator.share) { await navigator.share({ text: t }); return; }
+  } catch { return; }
+  copiar(t);
+}
+async function compartilharFoto(m) {
+  const f = await pegar('fotos', m.fotoId);
+  if (!f) return;
+  const ext = f.tipo === 'image/png' ? 'png' : 'jpg';
+  const nome = `clipper-${chaveDia(m.criada)}-${m.id.slice(-4)}.${ext}`;
+  try {
+    if (SHARE && FS) {
+      const r = await FS.writeFile({ path: nome, data: await blobParaBase64(f.blob), directory: 'CACHE' });
+      await SHARE.share({ files: [r.uri], text: m.texto || undefined, dialogTitle: 'Enviar foto' });
+      return;
+    }
+    const arq = new File([f.blob], nome, { type: f.tipo });
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) { await navigator.share({ files: [arq], text: m.texto || undefined }); return; }
+    baixar(f.blob, nome);
+  } catch (e) {
+    if (!/cancel/i.test(String(e && e.message))) console.warn(e);
+  }
+}
+function baixar(blob, nome) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ================= VISOR (tela cheia com zoom) ================= */
+let visorMsg = null;
+const vz = { s: 1, x: 0, y: 0 };
+const pontos = new Map();
+let gesto = null, ultimoToque = 0, moveu = false;
+let ignorarPop = false; // o próximo "voltar" do histórico foi feito pelo próprio app
+async function abrirVisor(m) {
+  visorMsg = m;
+  const v = $('#visor');
+  const img = $('#visorImg');
+  img.src = await urlFoto(m.fotoId);           // miniatura na hora…
+  urlFoto(m.fotoId, false).then((u) => { if (visorMsg === m) img.src = u; }); // …e a foto inteira em seguida
+  v.hidden = false;
+  v.classList.remove('limpo');
+  zoomReset();
+  atualizarVisor();
+  history.pushState({ visor: 1 }, '');
+}
+function atualizarVisor() {
+  const m = visorMsg;
+  const fixada = (atual.fixadas || []).includes(m.fotoId);
+  $('#visorInfo').textContent = `${nomeDia(m.criada)}, ${hora(m.criada)}${m.data ? ' · ' + dataEvento(m.data) : ''}`;
+  $('#visorLegenda').hidden = !m.texto;
+  $('#visorLegenda').textContent = m.texto || '';
+  $('#visorFixar').innerHTML = `${ic('pino')}<span>${fixada ? 'Desafixar' : 'Fixar'}</span>`;
+  $('#visorFixar').classList.toggle('on', fixada);
+}
+function fecharVisor(semHistorico = false) {
+  if ($('#visor').hidden) return false;
+  $('#visor').hidden = true;
+  visorMsg = null;
+  if (!semHistorico && history.state && history.state.visor) { ignorarPop = true; history.back(); }
+  return true;
+}
+function zoomReset() { vz.s = 1; vz.x = 0; vz.y = 0; aplicarZoom(); }
+function aplicarZoom() { $('#visorImg').style.transform = `translate(${vz.x}px, ${vz.y}px) scale(${vz.s})`; }
+// O zoom acontece em volta do ponto (px, py), em coordenadas do palco.
+function zoomEm(px, py, novo) {
+  const img = $('#visorImg');
+  const r0 = img.getBoundingClientRect();
+  const palco = $('#visorPalco').getBoundingClientRect();
+  novo = Math.max(1, Math.min(8, novo));
+  // ponto relativo à imagem antes
+  const ix = (px + palco.left - r0.left) / vz.s, iy = (py + palco.top - r0.top) / vz.s;
+  const base = { l: r0.left - palco.left - vz.x, t: r0.top - palco.top - vz.y };
+  vz.s = novo;
+  vz.x = px - base.l - ix * novo;
+  vz.y = py - base.t - iy * novo;
+  if (novo === 1) { vz.x = 0; vz.y = 0; }
+  aplicarZoom();
+}
+const palcoEl = $('#visorPalco');
+palcoEl.addEventListener('pointerdown', (e) => {
+  palcoEl.setPointerCapture(e.pointerId);
+  pontos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  moveu = false;
+  if (pontos.size === 2) {
+    const [a, b] = [...pontos.values()];
+    const pr = palcoEl.getBoundingClientRect();
+    gesto = { d: Math.hypot(a.x - b.x, a.y - b.y), s: vz.s, cx: (a.x + b.x) / 2 - pr.left, cy: (a.y + b.y) / 2 - pr.top };
+  } else gesto = null;
+});
+palcoEl.addEventListener('pointermove', (e) => {
+  const p = pontos.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) moveu = true;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pontos.size === 2 && gesto) {
+    const [a, b] = [...pontos.values()];
+    zoomEm(gesto.cx, gesto.cy, gesto.s * Math.hypot(a.x - b.x, a.y - b.y) / gesto.d);
+  } else if (pontos.size === 1 && vz.s > 1) {
+    vz.x += dx; vz.y += dy; aplicarZoom();
+  }
+});
+function soltarPonto(e) {
+  if (!pontos.has(e.pointerId)) return;
+  pontos.delete(e.pointerId);
+  if (pontos.size < 2) gesto = null;
+  if (pontos.size === 0 && !moveu) {
+    const agora = Date.now();
+    if (agora - ultimoToque < 300) {      // dois toques: zoom 2,5× ou volta
+      const pr = palcoEl.getBoundingClientRect();
+      zoomEm(e.clientX - pr.left, e.clientY - pr.top, vz.s > 1 ? 1 : 2.5);
+      ultimoToque = 0;
+    } else {
+      ultimoToque = agora;
+      setTimeout(() => { if (ultimoToque === agora) $('#visor').classList.toggle('limpo'); }, 300);
+    }
+  }
+}
+palcoEl.addEventListener('pointerup', soltarPonto);
+palcoEl.addEventListener('pointercancel', soltarPonto);
+palcoEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const pr = palcoEl.getBoundingClientRect();
+  zoomEm(e.clientX - pr.left, e.clientY - pr.top, vz.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2));
+}, { passive: false });
+$('#visorFechar').addEventListener('click', () => fecharVisor());
+$('#visorFixar').addEventListener('click', async () => { await alternarFixada(visorMsg); atualizarVisor(); });
+$('#visorCompartilhar').addEventListener('click', () => compartilharFoto(visorMsg));
+$('#visorApagar').addEventListener('click', () => apagarMsg(visorMsg));
+$('#visorLegendaBtn').addEventListener('click', () => {
+  const m = visorMsg;
+  const corpo = abrirFolha(`<h3>Legenda da foto</h3>
+    <label class="campo"><textarea id="vlTxt" rows="3" placeholder="O que é esta foto?">${esc(m.texto || '')}</textarea></label>
+    <div class="botoes"><button class="btn" data-cancelar>Cancelar</button><button class="btn btn--pri" data-ok>Salvar</button></div>`);
+  setTimeout(() => $('#vlTxt', corpo)?.focus(), 200);
+  $('[data-cancelar]', corpo).addEventListener('click', fecharFolha);
+  $('[data-ok]', corpo).addEventListener('click', async () => {
+    m.texto = $('#vlTxt', corpo).value.trim(); m.editada = true;
+    await gravar('mensagens', m);
+    fecharFolha();
+    atualizarVisor();
+    desenharConversa(false);
+  });
+});
+
+/* ================= Voltar (botão do Android e do navegador) ================= */
+function voltar() {
+  if (fecharFolha()) return true;
+  if (!$('#visor').hidden) { fecharVisor(); return true; }
+  if (editando) { limparCompor(); return true; }
+  if (atual) {
+    if (history.state && history.state.conversa) history.back();
+    else fecharConversa();
+    return true;
+  }
+  return false;
+}
+window.addEventListener('popstate', () => {
+  if (ignorarPop) { ignorarPop = false; return; }
+  if (!$('#visor').hidden) { fecharVisor(true); return; }
+  if (fecharFolha()) { if (atual) history.pushState({ conversa: atual.id }, ''); return; }
+  if (atual) fecharConversa();
+});
+if (APP) {
+  APP.addListener('backButton', () => {
+    if (!voltar()) APP.exitApp();
+  });
+}
+
+/* ================= Menu da lista: cópia de segurança ================= */
+$('#btnMenuLista').addEventListener('click', () => {
+  menu('Clipper', [
+    { ic: 'salvar', txt: 'Salvar cópia de segurança', acao: salvarBackup },
+    { ic: 'restaurar', txt: 'Restaurar cópia de segurança', acao: () => { $('#arqBackup').value = ''; $('#arqBackup').click(); } },
+    { ic: 'ajuda', txt: 'Como usar', acao: comoUsar },
+  ]);
+});
+function comoUsar() {
+  const corpo = abrirFolha(`<h3>Como usar</h3>
+    <ul class="ajuda">
+      <li><span class="tile">${ic('novo')}</span><span><b>Nova</b> cria uma conversa (ex.: "Conta de luz", "Terreno do sítio").</span></li>
+      <li><span class="tile">${ic('pino')}</span><span>A primeira foto ou print fica <b>fixada no topo</b>. Toque numa foto para fixar outras.</span></li>
+      <li><span class="tile">${ic('data')}</span><span>Escreva anotações embaixo. O <b>calendário</b> põe uma data (vencimento, consulta, entrega…).</span></li>
+      <li><span class="tile">${ic('editar')}</span><span>Toque numa anotação para editar, pôr data, copiar, enviar ou apagar.</span></li>
+      <li><span class="tile">${ic('enviar')}</span><span>Em qualquer foto ou print, toque em <b>Compartilhar → Clipper</b> para guardar direto.</span></li>
+      <li><span class="tile">${ic('salvar')}</span><span>Tudo fica neste celular. Use <b>Salvar cópia de segurança</b> e guarde no Drive ou WhatsApp.</span></li>
+    </ul>
+    <div class="botoes"><button class="btn btn--pri" data-ok>Entendi</button></div>`);
+  $('[data-ok]', corpo).addEventListener('click', fecharFolha);
+}
+async function salvarBackup() {
+  aviso('Preparando a cópia…');
+  try {
+    const fotos = [];
+    for (const f of await todos('fotos')) fotos.push({ id: f.id, tipo: f.tipo, w: f.w, h: f.h, dados: await blobParaBase64(f.blob) });
+    const dados = { app: 'fotonota', versao: 1, salvoEm: new Date().toISOString(), conversas: (await todos('conversas')).map(limpa), mensagens: await todos('mensagens'), fotos };
+    const json = JSON.stringify(dados);
+    const nome = `clipper-backup-${chaveDia(Date.now())}.json`;
+    if (SHARE && FS) {
+      const r = await FS.writeFile({ path: nome, data: json, directory: 'CACHE', encoding: 'utf8' });
+      await SHARE.share({ files: [r.uri], dialogTitle: 'Guardar a cópia (Drive, WhatsApp…)' });
+    } else baixar(new Blob([json], { type: 'application/json' }), nome);
+  } catch (e) {
+    if (!/cancel/i.test(String(e && e.message))) { console.error(e); aviso('Não deu para salvar a cópia'); }
+  }
+}
+$('#arqBackup').addEventListener('change', async (e) => {
+  const arq = e.target.files[0];
+  if (!arq) return;
+  aviso('Restaurando…');
+  try {
+    const d = JSON.parse(await arq.text());
+    if (d.app !== 'fotonota') throw new Error('arquivo errado');
+    let novas = 0;
+    for (const f of d.fotos || []) {
+      if (await pegar('fotos', f.id)) continue;
+      const blob = dataUrlParaBlob(`data:${f.tipo};base64,${f.dados}`);
+      const mini = await reduzir(await carregarImagem(blob), 640, 'image/jpeg', 0.8);
+      await gravar('fotos', { id: f.id, blob, tipo: f.tipo, w: f.w, h: f.h, mini: mini.blob });
+    }
+    for (const m of d.mensagens || []) if (!(await pegar('mensagens', m.id))) await gravar('mensagens', m);
+    for (const c of d.conversas || []) if (!(await pegar('conversas', c.id))) { await gravar('conversas', c); novas++; }
+    await recarregarConversas();
+    desenharLista();
+    aviso(novas ? `${novas} conversa${novas > 1 ? 's' : ''} restaurada${novas > 1 ? 's' : ''}` : 'Tudo já estava no celular');
+  } catch (err) {
+    console.error(err);
+    aviso('Esse arquivo não é uma cópia do Clipper');
+  }
+});
+
+/* ================= Fotos que chegam pelo "Compartilhar" ================= */
+async function verRecebidos() {
+  if (!RECEBIDO) return;
+  let r;
+  try { r = await RECEBIDO.pegar(); } catch { return; }
+  const arqs = (r && r.imagens || []).map((d, i) => {
+    const b = dataUrlParaBlob(d);
+    return new File([b], `recebida-${i}.${b.type.split('/')[1] || 'jpg'}`, { type: b.type });
+  });
+  if (arqs.length) escolherDestino(arqs);
+}
+function escolherDestino(arqs) {
+  fecharFolha();
+  fecharVisor();
+  const ops = [{ ic: 'novo', txt: 'Nova conversa', acao: () => novaConversa(arqs) }];
+  if (atual) ops.push({ ic: 'conversa', foto: capa(atual), txt: `Nesta conversa: ${atual.titulo}`, acao: () => anexar(null, arqs) });
+  for (const c of conversas.slice(0, 12)) {
+    if (atual && c.id === atual.id) continue;
+    ops.push({ ic: 'pasta', foto: capa(c), txt: c.titulo, acao: async () => { await abrirConversa(c.id); anexar(null, arqs); } });
+  }
+  menu(`Guardar ${arqs.length > 1 ? arqs.length + ' imagens' : 'a imagem'} em…`, ops);
+}
+if (RECEBIDO) RECEBIDO.addListener('recebido', verRecebidos);
+
+/* ================= Início ================= */
+(async function iniciar() {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch { /* ok */ }
+  await recarregarConversas();
+  desenharLista();
+  verRecebidos();
+  if (!NATIVO && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+
+// Para os testes no navegador.
+window.fotoNota = { escolherDestino, abrirConversa };
