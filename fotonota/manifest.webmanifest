@@ -1,0 +1,14 @@
+{
+  "name": "Foto Nota",
+  "short_name": "Foto Nota",
+  "description": "Fotos e prints fixados em conversas, com anotações, datas e informações.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101318",
+  "theme_color": "#101318",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

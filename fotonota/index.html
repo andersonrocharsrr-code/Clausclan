@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Foto Nota</title>
+  <meta name="description" content="Fotos e prints fixados em conversas, com anotações, datas e informações.">
+  <meta name="theme-color" content="#101318">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <!-- ============ Lista de conversas ============ -->
+  <section id="telaLista" class="tela">
+    <header class="topo">
+      <div class="marca"><img src="icon.svg" alt=""><h1>Foto Nota</h1></div>
+      <button id="btnMenuLista" class="icone" aria-label="Mais opções">⋮</button>
+    </header>
+    <div class="busca">
+      <input id="busca" type="search" placeholder="🔎  Procurar nas conversas e anotações" autocomplete="off">
+    </div>
+    <ul id="lista" class="lista"></ul>
+    <div id="vazio" class="vazio" hidden>
+      <div class="vazio__ilustra">📌</div>
+      <h2>Guarde fotos com anotações</h2>
+      <p>Crie uma conversa, fixe uma foto ou print no topo e vá anotando embaixo, com data e informações.</p>
+      <p class="dica">Dica: no print ou na Galeria, toque em <b>Compartilhar</b> e escolha <b>Foto Nota</b>.</p>
+    </div>
+    <button id="btnNova" class="fab" aria-label="Nova conversa">＋</button>
+  </section>
+
+  <!-- ============ Conversa ============ -->
+  <section id="telaConversa" class="tela" hidden>
+    <header class="topo topo--conversa">
+      <button id="btnVoltar" class="icone" aria-label="Voltar">←</button>
+      <button id="cabConversa" class="cab">
+        <span id="cabFoto" class="avatar"></span>
+        <span class="cab__txt"><b id="cabTitulo"></b><small id="cabSub"></small></span>
+      </button>
+      <button id="btnMenuConversa" class="icone" aria-label="Mais opções">⋮</button>
+    </header>
+
+    <div id="fixadas" class="fixadas" hidden>
+      <div id="fixadasTrilho" class="fixadas__trilho"></div>
+      <div class="fixadas__barra">
+        <span class="fixadas__rot">📌 <span id="fixadasConta">Fixada</span></span>
+        <button id="btnRecolher" class="fixadas__recolher">Recolher ▲</button>
+      </div>
+    </div>
+    <button id="fixadasMini" class="fixadas-mini" hidden></button>
+
+    <div id="infoCard" class="info-card" hidden></div>
+
+    <div id="msgs" class="msgs"></div>
+
+    <footer class="compor">
+      <div id="comporAviso" class="compor__aviso" hidden>
+        <span id="comporAvisoTxt"></span>
+        <button id="comporAvisoX" class="icone pequeno" aria-label="Cancelar">✕</button>
+      </div>
+      <div id="comporData" class="compor__data" hidden>
+        <span>📅 <b id="comporDataTxt"></b></span>
+        <button id="comporDataX" class="icone pequeno" aria-label="Tirar a data">✕</button>
+      </div>
+      <div class="compor__linha">
+        <button id="btnAnexar" class="icone redondo" aria-label="Adicionar foto">📷</button>
+        <button id="btnData" class="icone redondo" aria-label="Pôr uma data">📅</button>
+        <textarea id="texto" rows="1" placeholder="Escreva uma anotação…"></textarea>
+        <button id="btnEnviar" class="enviar" aria-label="Guardar anotação">➤</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ============ Folha de baixo (menus e formulários) ============ -->
+  <div id="fundoFolha" class="fundo" hidden></div>
+  <div id="folha" class="folha" role="dialog" aria-modal="true" hidden>
+    <div class="folha__puxador"></div>
+    <div id="folhaCorpo"></div>
+  </div>
+
+  <!-- ============ Ver foto em tela cheia ============ -->
+  <div id="visor" class="visor" hidden>
+    <div id="visorPalco" class="visor__palco"><img id="visorImg" alt=""></div>
+    <header class="visor__topo">
+      <button id="visorFechar" class="icone" aria-label="Fechar">←</button>
+      <span id="visorInfo" class="visor__info"></span>
+    </header>
+    <div id="visorLegenda" class="visor__legenda" hidden></div>
+    <footer class="visor__acoes">
+      <button id="visorFixar">📌<span>Fixar</span></button>
+      <button id="visorLegendaBtn">✏️<span>Legenda</span></button>
+      <button id="visorCompartilhar">📤<span>Enviar</span></button>
+      <button id="visorApagar">🗑️<span>Apagar</span></button>
+    </footer>
+  </div>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <input id="arqCamera" type="file" accept="image/*" capture="environment" hidden>
+  <input id="arqGaleria" type="file" accept="image/*" multiple hidden>
+  <input id="arqBackup" type="file" accept="application/json,.json" hidden>
+  <input id="inData" type="date" class="data-oculta" tabindex="-1" aria-hidden="true">
+
+  <script src="app.js?v=1" type="module"></script>
+</body>
+</html>

@@ -546,3 +546,18 @@ Sem o segredo (ou fora do `main`) sai um APK de teste em "Artifacts" na execuç�
 - Fontes Nunito e Anton (`figurinha/fontes/`, licença OFL) e mediabunny (`figurinha/vendor/`) vão dentro do app.
 - APK pelo `.github/workflows/figurinha-apk.yml`:
   `https://github.com/andersonrocharsrr-code/Clausclan/releases/download/figurinha/figurinha.apk`.
+
+# Foto Nota — fotos e prints fixados em conversas, com anotações (`fotonota/` e `fotonota-android/`)
+
+- **Conversas**: cada assunto vira uma conversa (ex.: "Conta de luz", "Terreno do sítio"), com nome e
+  **informações** (endereço, telefone, valor…) que aparecem no topo.
+- **📌 Foto fixada**: a primeira foto ou print fica fixada no topo da conversa; dá para fixar várias (desliza
+  para o lado), recolher para ganhar espaço e tocar para ver em tela cheia com zoom (pinça ou dois toques).
+- **Anotações com data**: embaixo, como num chat, cada anotação guarda dia e hora; o **📅** põe uma data
+  (vencimento, consulta, entrega). Tocar/segurar numa anotação: editar, pôr data, copiar, enviar, apagar.
+- **Compartilhar → Foto Nota**: de um print ou da Galeria, o Android manda a imagem direto para o app
+  (`RecebidoPlugin.java`), que pergunta em qual conversa guardar.
+- **Procurar** nos nomes, informações e anotações. Tudo fica no celular (IndexedDB `fotonota`); no menu ⋮ há
+  **cópia de segurança** (arquivo `.json` com as fotos) para guardar no Drive/WhatsApp e restaurar.
+- APK: `https://github.com/andersonrocharsrr-code/Clausclan/releases/download/fotonota/fotonota.apk`
+  (`.github/workflows/fotonota-apk.yml`). Para testar: `cd fotonota && python3 -m http.server 8768`.
