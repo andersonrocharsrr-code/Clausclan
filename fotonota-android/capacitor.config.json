@@ -3,6 +3,6 @@
   "appName": "Clipper",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#101318"
+    "backgroundColor": "#0b0d12"
   }
 }

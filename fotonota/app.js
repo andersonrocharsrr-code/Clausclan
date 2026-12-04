@@ -3,6 +3,7 @@
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const ic = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
 
 /* ---------------- Capacitor (só no APK) ---------------- */
 const Cap = window.Capacitor;
@@ -164,12 +165,14 @@ async function recarregarConversas() {
   const msgs = await todos('mensagens');
   textosBusca = new Map();
   const ultima = new Map();
+  const nFotos = new Map();
   for (const m of msgs) {
+    if (m.tipo === 'foto') nFotos.set(m.conversaId, (nFotos.get(m.conversaId) || 0) + 1);
     if (m.texto) textosBusca.set(m.conversaId, (textosBusca.get(m.conversaId) || '') + '\n' + m.texto);
     const u = ultima.get(m.conversaId);
     if (!u || m.criada > u.criada) ultima.set(m.conversaId, m);
   }
-  for (const c of conversas) c._ultima = ultima.get(c.id) || null;
+  for (const c of conversas) { c._ultima = ultima.get(c.id) || null; c._fotos = nFotos.get(c.id) || 0; }
   conversas.sort((a, b) => (b.atualizada || 0) - (a.atualizada || 0));
 }
 
@@ -201,18 +204,27 @@ async function desenharLista() {
     ul.innerHTML = conversas.length ? '<li class="sem-resultado">Nada encontrado.</li>' : '';
     return;
   }
-  ul.innerHTML = itens.map(({ c, l2 }) => `
-    <li data-id="${c.id}">
-      <span class="avatar" data-foto="${esc(capa(c) || '')}">${esc(inicial(c.titulo))}${(c.fixadas || []).length ? '<span class="pino">📌</span>' : ''}</span>
-      <div class="item__meio">
-        <div class="item__l1"><b>${esc(c.titulo)}</b><time>${quandoCurto(c.atualizada || c.criada)}</time></div>
-        <div class="item__l2">${l2}</div>
+  const n = conversas.length;
+  $('#contaConversas').textContent = n ? `${n} conversa${n > 1 ? 's' : ''}` : 'Suas fotos com anotações';
+  ul.innerHTML = itens.map(({ c, l2 }, k) => {
+    const nf = (c.fixadas || []).length;
+    return `
+    <li class="cartao" data-id="${c.id}" style="animation-delay:${Math.min(k, 10) * 35}ms">
+      <div class="cartao__capa" data-foto="${esc(capa(c) || '')}">
+        ${capa(c) ? '' : `<span class="letra">${esc(inicial(c.titulo))}</span>`}
+        ${nf ? `<span class="selo vidro">${ic('pino')}${nf > 1 ? nf : ''}</span>` : ''}
+        ${c._fotos > 1 ? `<span class="selo selo--fotos vidro">${ic('imagem')}${c._fotos}</span>` : ''}
       </div>
-    </li>`).join('');
-  for (const av of $$('.avatar[data-foto]', ul)) {
-    const id = av.dataset.foto;
+      <div class="cartao__corpo">
+        <div class="cartao__titulo"><b>${esc(c.titulo)}</b><time>${quandoCurto(c.atualizada || c.criada)}</time></div>
+        <div class="cartao__resumo">${l2}</div>
+      </div>
+    </li>`;
+  }).join('');
+  for (const cp of $$('.cartao__capa[data-foto]', ul)) {
+    const id = cp.dataset.foto;
     if (!id) continue;
-    urlFoto(id).then((u) => { if (u) av.innerHTML = `<img src="${u}" alt="">` + (av.querySelector('.pino') ? '<span class="pino">📌</span>' : ''); });
+    urlFoto(id).then((u) => { if (u) cp.insertAdjacentHTML('afterbegin', `<img src="${u}" alt="">`); });
   }
 }
 const inicial = (t) => (String(t || '?').trim()[0] || '?').toUpperCase();
@@ -220,8 +232,8 @@ const capa = (c) => (c.fixadas && c.fixadas[0]) || c.capa || '';
 function resumoUltima(c) {
   const m = c._ultima;
   if (!m) return esc(c.info ? c.info.split('\n')[0] : 'Sem anotações ainda');
-  if (m.tipo === 'foto') return '📷 ' + esc(m.texto || 'Foto');
-  return (m.data ? '📅 ' : '') + esc(m.texto);
+  if (m.tipo === 'foto') return esc(m.texto || 'Foto');
+  return (m.data ? dataEvento(m.data).slice(0, 5) + ' · ' : '') + esc(m.texto);
 }
 $('#busca').addEventListener('input', desenharLista);
 $('#lista').addEventListener('click', (e) => {
@@ -251,7 +263,8 @@ $('#fundoFolha').addEventListener('click', fecharFolha);
 // Menu de opções: [{ ic, txt, acao, perigo }]
 function menu(titulo, opcoes) {
   const corpo = abrirFolha(`${titulo ? `<h3>${esc(titulo)}</h3>` : ''}<div class="opcoes">${opcoes.map((o, i) =>
-    `<button data-i="${i}" class="${o.perigo ? 'perigo' : ''}"><span class="ic">${o.ic}</span>${esc(o.txt)}</button>`).join('')}</div>`);
+    `<button data-i="${i}" class="${o.perigo ? 'perigo' : ''}"><span class="tile${o.foto ? ' foto' : ''}" ${o.foto ? `data-foto="${esc(o.foto)}"` : ''}>${ic(o.ic)}</span>${esc(o.txt)}</button>`).join('')}</div>`);
+  for (const t of $$('.tile[data-foto]', corpo)) urlFoto(t.dataset.foto).then((u) => { if (u) t.innerHTML = `<img src="${u}" alt="">`; });
   $$('[data-i]', corpo).forEach((b) => b.addEventListener('click', () => {
     const o = opcoes[+b.dataset.i];
     fecharFolha();
@@ -295,8 +308,8 @@ function novaConversa(arquivosIniciais = []) {
       <input id="ncTitulo" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
     <div id="ncPrevia" class="previa"></div>
     <div class="escolher-foto">
-      <button class="btn" data-de="camera"><b>📷</b>Tirar foto</button>
-      <button class="btn" data-de="galeria"><b>🖼️</b>Galeria / print</button>
+      <button class="btn" data-de="camera">${ic('camera')}Tirar foto</button>
+      <button class="btn" data-de="galeria">${ic('imagem')}Galeria ou print</button>
     </div>
     <label class="campo"><span>Informações (opcional)</span>
       <textarea id="ncInfo" rows="3" placeholder="Endereço, telefone, valor, observações…"></textarea></label>
@@ -307,7 +320,7 @@ function novaConversa(arquivosIniciais = []) {
     arquivos.forEach((a, i) => {
       const u = URL.createObjectURL(a);
       const d = document.createElement('div');
-      d.innerHTML = `<img src="${u}" alt=""><button aria-label="Tirar">✕</button>`;
+      d.innerHTML = `<img src="${u}" alt=""><button aria-label="Tirar">${ic('x')}</button>`;
       $('button', d).addEventListener('click', () => { arquivos.splice(i, 1); desenharPrevia(); });
       previa.appendChild(d);
     });
@@ -357,7 +370,7 @@ async function adicionarFotos(c, arquivos, legenda = '', fixarPrimeira = false, 
   await gravar('conversas', limpa(c));
   return ok;
 }
-const limpa = (c) => { const { _ultima, ...resto } = c; return resto; };
+const limpa = (c) => { const { _ultima, _fotos, ...resto } = c; return resto; };
 
 /* ================= CONVERSA ================= */
 async function abrirConversa(id, { semHistorico = false, realce = null } = {}) {
@@ -393,21 +406,21 @@ async function desenharConversa(rolarFim = true) {
   // Informações da conversa
   const info = $('#infoCard');
   info.hidden = !c.info;
-  if (c.info) info.innerHTML = `<b>ℹ️ Informações</b>${esc(c.info)}`;
+  if (c.info) info.innerHTML = `${ic('info')}<span>${esc(c.info)}</span>`;
 
   await desenharFixadas();
 
   // Anotações, separadas por dia
   const box = $('#msgs');
   if (!msgsAtual.length) {
-    box.innerHTML = '<div class="msgs__vazio">Escreva uma anotação embaixo ou toque em 📷 para guardar uma foto ou print.<br><br>Para fixar uma foto no topo, toque nela e escolha <b>📌 Fixar</b>.</div>';
+    box.innerHTML = `<div class="msgs__vazio">${ic('conversa')}<br>Escreva uma anotação embaixo ou toque na câmera para guardar uma foto ou print.<br><br>Para fixar uma foto no topo, toque nela e escolha <b>Fixar</b>.</div>`;
     return;
   }
   let dia = '';
   const partes = [];
   for (const m of msgsAtual) {
     const k = chaveDia(m.criada);
-    if (k !== dia) { dia = k; partes.push(`<div class="dia">${esc(nomeDia(m.criada))}</div>`); }
+    if (k !== dia) { dia = k; partes.push(`<div class="dia vidro">${esc(nomeDia(m.criada))}</div>`); }
     partes.push(htmlMsg(m));
   }
   box.innerHTML = partes.join('');
@@ -416,8 +429,8 @@ async function desenharConversa(rolarFim = true) {
 }
 function htmlMsg(m) {
   const fixada = m.tipo === 'foto' && (atual.fixadas || []).includes(m.fotoId);
-  const chip = m.data ? `<div class="chip-data">📅 ${esc(dataEvento(m.data))}</div>` : '';
-  const pe = `<div class="msg__pe">${fixada ? '<span class="pino-msg">📌 fixada</span>' : ''}${m.editada ? '<span>editada</span>' : ''}<span>${hora(m.criada)}</span></div>`;
+  const chip = m.data ? `<div class="chip-data">${ic('data')}${esc(dataEvento(m.data))}</div>` : '';
+  const pe = `<div class="msg__pe">${fixada ? `<span class="pino-msg">${ic('pino')}fixada</span>` : ''}${m.editada ? '<span>editada</span>' : ''}<span>${hora(m.criada)}</span></div>`;
   if (m.tipo === 'foto') {
     const prop = m.w && m.h ? `style="aspect-ratio:${m.w}/${m.h}"` : '';
     return `<div class="msg msg--foto" data-id="${m.id}"><img data-foto="${m.fotoId}" alt="Foto" ${prop}>${chip}${m.texto ? `<div class="msg__txt">${esc(m.texto)}</div>` : ''}${pe}</div>`;
@@ -434,13 +447,18 @@ async function desenharFixadas() {
   caixa.hidden = recolhida;
   mini.hidden = !recolhida;
   const legendaDe = (fid) => (msgsAtual.find((m) => m.fotoId === fid) || {}).texto || '';
-  $('#fixadasConta').textContent = ids.length > 1 ? `${ids.length} fixadas — deslize para o lado` : 'Fixada no topo';
+  $('#fixadasConta').textContent = ids.length > 1 ? `${ids.length} fixadas` : 'Fixada';
+  $('#fixadasPontos').innerHTML = ids.length > 1 ? ids.map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('') : '';
   const trilho = $('#fixadasTrilho');
-  trilho.innerHTML = ids.map((fid) => `<div class="fixada" data-foto="${fid}"><img alt="Foto fixada">${legendaDe(fid) ? `<div class="fixada__leg">${esc(legendaDe(fid))}</div>` : ''}</div>`).join('');
-  for (const d of $$('.fixada', trilho)) urlFoto(d.dataset.foto, false).then((u) => { $('img', d).src = u; });
+  trilho.innerHTML = ids.map((fid) => `<div class="fixada" data-foto="${fid}"><div class="fixada__fundo"></div><img alt="Foto fixada">${legendaDe(fid) ? `<div class="fixada__leg">${esc(legendaDe(fid))}</div>` : ''}</div>`).join('');
+  for (const d of $$('.fixada', trilho)) urlFoto(d.dataset.foto, false).then((u) => { $('img', d).src = u; $('.fixada__fundo', d).style.backgroundImage = `url(${u})`; });
   const u0 = await urlFoto(ids[0]);
-  mini.innerHTML = `<img src="${u0}" alt=""><span><b>📌 ${ids.length > 1 ? ids.length + ' fotos fixadas' : 'Foto fixada'}</b><br>toque para mostrar</span>`;
+  mini.innerHTML = `<img src="${u0}" alt=""><span><b>${ids.length > 1 ? ids.length + ' fotos fixadas' : 'Foto fixada'}</b><br>toque para mostrar</span>${ic('expandir')}`;
 }
+$('#fixadasTrilho').addEventListener('scroll', (e) => {
+  const t = e.target, k = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+  $$('#fixadasPontos i').forEach((p, i) => p.classList.toggle('on', i === k));
+}, { passive: true });
 $('#fixadasTrilho').addEventListener('click', (e) => {
   const d = e.target.closest('.fixada');
   if (!d) return;
@@ -477,10 +495,10 @@ function editarInfo() {
 $('#btnMenuConversa').addEventListener('click', () => {
   const c = atual;
   menu(c.titulo, [
-    { ic: 'ℹ️', txt: 'Nome e informações', acao: editarInfo },
-    { ic: '🖼️', txt: 'Adicionar fotos da galeria', acao: () => anexar('galeria') },
-    { ic: '📤', txt: 'Enviar as anotações (texto)', acao: () => compartilharTexto(textoDaConversa(c)) },
-    { ic: '🗑️', txt: 'Apagar conversa', perigo: true, acao: apagarConversa },
+    { ic: 'info', txt: 'Nome e informações', acao: editarInfo },
+    { ic: 'imagem', txt: 'Adicionar fotos da galeria', acao: () => anexar('galeria') },
+    { ic: 'enviar', txt: 'Enviar as anotações (texto)', acao: () => compartilharTexto(textoDaConversa(c)) },
+    { ic: 'lixo', txt: 'Apagar conversa', perigo: true, acao: apagarConversa },
   ]);
 });
 function textoDaConversa(c) {
@@ -572,8 +590,8 @@ $('#btnEnviar').addEventListener('mousedown', (e) => e.preventDefault());
 /* ---------- Anexar foto ---------- */
 $('#btnAnexar').addEventListener('click', () => {
   menu('Adicionar foto', [
-    { ic: '📷', txt: 'Tirar foto', acao: () => anexar('camera') },
-    { ic: '🖼️', txt: 'Galeria ou print', acao: () => anexar('galeria') },
+    { ic: 'camera', txt: 'Tirar foto', acao: () => anexar('camera') },
+    { ic: 'imagem', txt: 'Galeria ou print', acao: () => anexar('galeria') },
   ]);
 });
 async function anexar(deOnde, prontos = null) {
@@ -586,8 +604,8 @@ async function anexar(deOnde, prontos = null) {
     <div class="previa">${arqs.map(() => '<div><img alt=""></div>').join('')}</div>
     <label class="campo"><span>Legenda / anotação da foto</span>
       <textarea id="afLeg" rows="2" placeholder="O que é esta foto?">${esc(texto.value.trim())}</textarea></label>
-    <label class="marcar"><input type="checkbox" id="afFixar" ${nenhumaFixada ? 'checked' : ''}> 📌 Fixar no topo da conversa</label>
-    ${dataEscolhida ? `<p class="sub">📅 Com a data ${esc(dataEvento(dataEscolhida))}</p>` : ''}
+    <label class="marcar">${ic('pino')}<span>Fixar no topo da conversa</span><input type="checkbox" id="afFixar" ${nenhumaFixada ? 'checked' : ''}></label>
+    ${dataEscolhida ? `<p class="sub"><span class="chip-data">${ic('data')}${esc(dataEvento(dataEscolhida))}</span></p>` : ''}
     <div class="botoes"><button class="btn" data-cancelar>Cancelar</button><button class="btn btn--pri" data-ok>Guardar</button></div>`);
   $$('.previa img', corpo).forEach((img, i) => { img.src = URL.createObjectURL(arqs[i]); });
   $('[data-cancelar]', corpo).addEventListener('click', fecharFolha);
@@ -599,7 +617,7 @@ async function anexar(deOnde, prontos = null) {
     fecharFolha();
     limparCompor();
     if (atual === c) await desenharConversa();
-    if (n) aviso(n > 1 ? `${n} fotos guardadas` : fixar ? 'Foto guardada e fixada 📌' : 'Foto guardada');
+    if (n) aviso(n > 1 ? `${n} fotos guardadas` : fixar ? 'Foto guardada e fixada' : 'Foto guardada');
   });
 }
 
@@ -639,14 +657,14 @@ function opcoesMsg(id) {
   const foto = m.tipo === 'foto';
   const fixada = foto && (atual.fixadas || []).includes(m.fotoId);
   const ops = [];
-  if (foto) ops.push({ ic: '🔍', txt: 'Ver foto', acao: () => abrirVisor(m) });
-  if (foto) ops.push({ ic: '📌', txt: fixada ? 'Tirar do topo' : 'Fixar no topo', acao: () => alternarFixada(m) });
-  ops.push({ ic: '✏️', txt: foto ? 'Editar legenda' : 'Editar', acao: () => editarMsg(m) });
-  ops.push({ ic: '📅', txt: m.data ? 'Mudar a data' : 'Pôr uma data', acao: () => { paraDataDe = m; abrirCalendario(m.data); } });
-  if (m.data) ops.push({ ic: '🚫', txt: 'Tirar a data', acao: async () => { m.data = ''; await gravar('mensagens', m); desenharConversa(false); } });
-  if (m.texto) ops.push({ ic: '📋', txt: 'Copiar texto', acao: () => copiar(m.texto) });
-  ops.push({ ic: '📤', txt: 'Enviar', acao: () => (foto ? compartilharFoto(m) : compartilharTexto(m.texto)) });
-  ops.push({ ic: '🗑️', txt: 'Apagar', perigo: true, acao: () => apagarMsg(m) });
+  if (foto) ops.push({ ic: 'ver', txt: 'Ver foto', acao: () => abrirVisor(m) });
+  if (foto) ops.push({ ic: 'pino', txt: fixada ? 'Tirar do topo' : 'Fixar no topo', acao: () => alternarFixada(m) });
+  ops.push({ ic: 'editar', txt: foto ? 'Editar legenda' : 'Editar', acao: () => editarMsg(m) });
+  ops.push({ ic: 'data', txt: m.data ? 'Mudar a data' : 'Pôr uma data', acao: () => { paraDataDe = m; abrirCalendario(m.data); } });
+  if (m.data) ops.push({ ic: 'semdata', txt: 'Tirar a data', acao: async () => { m.data = ''; await gravar('mensagens', m); desenharConversa(false); } });
+  if (m.texto) ops.push({ ic: 'copiar', txt: 'Copiar texto', acao: () => copiar(m.texto) });
+  ops.push({ ic: 'enviar', txt: 'Enviar', acao: () => (foto ? compartilharFoto(m) : compartilharTexto(m.texto)) });
+  ops.push({ ic: 'lixo', txt: 'Apagar', perigo: true, acao: () => apagarMsg(m) });
   menu(`${nomeDia(m.criada)}, ${hora(m.criada)}`, ops);
 }
 function editarMsg(m) {
@@ -654,7 +672,7 @@ function editarMsg(m) {
   texto.value = m.texto || '';
   dataEscolhida = m.data || '';
   mostrarData();
-  $('#comporAvisoTxt').textContent = m.tipo === 'foto' ? '✏️ Editando a legenda da foto' : '✏️ Editando a anotação';
+  $('#comporAvisoTxt').textContent = m.tipo === 'foto' ? 'Editando a legenda da foto' : 'Editando a anotação';
   $('#comporAviso').hidden = false;
   ajustarAltura();
   texto.focus();
@@ -663,7 +681,7 @@ async function alternarFixada(m) {
   const c = atual;
   const f = c.fixadas || [];
   if (f.includes(m.fotoId)) { c.fixadas = f.filter((x) => x !== m.fotoId); aviso('Saiu do topo'); }
-  else { c.fixadas = [m.fotoId, ...f]; c.recolhida = false; aviso('Fixada no topo 📌'); }
+  else { c.fixadas = [m.fotoId, ...f]; c.recolhida = false; aviso('Fixada no topo'); }
   await gravar('conversas', limpa(c));
   await desenharConversa(false);
   $('#fixadasTrilho').scrollLeft = 0;
@@ -741,10 +759,11 @@ async function abrirVisor(m) {
 function atualizarVisor() {
   const m = visorMsg;
   const fixada = (atual.fixadas || []).includes(m.fotoId);
-  $('#visorInfo').textContent = `${nomeDia(m.criada)}, ${hora(m.criada)}${m.data ? ' · 📅 ' + dataEvento(m.data) : ''}`;
+  $('#visorInfo').textContent = `${nomeDia(m.criada)}, ${hora(m.criada)}${m.data ? ' · ' + dataEvento(m.data) : ''}`;
   $('#visorLegenda').hidden = !m.texto;
   $('#visorLegenda').textContent = m.texto || '';
-  $('#visorFixar').innerHTML = `📌<span>${fixada ? 'Desafixar' : 'Fixar'}</span>`;
+  $('#visorFixar').innerHTML = `${ic('pino')}<span>${fixada ? 'Desafixar' : 'Fixar'}</span>`;
+  $('#visorFixar').classList.toggle('on', fixada);
 }
 function fecharVisor(semHistorico = false) {
   if ($('#visor').hidden) return false;
@@ -864,20 +883,21 @@ if (APP) {
 /* ================= Menu da lista: cópia de segurança ================= */
 $('#btnMenuLista').addEventListener('click', () => {
   menu('Clipper', [
-    { ic: '💾', txt: 'Salvar cópia de segurança', acao: salvarBackup },
-    { ic: '♻️', txt: 'Restaurar cópia de segurança', acao: () => { $('#arqBackup').value = ''; $('#arqBackup').click(); } },
-    { ic: 'ℹ️', txt: 'Como usar', acao: comoUsar },
+    { ic: 'salvar', txt: 'Salvar cópia de segurança', acao: salvarBackup },
+    { ic: 'restaurar', txt: 'Restaurar cópia de segurança', acao: () => { $('#arqBackup').value = ''; $('#arqBackup').click(); } },
+    { ic: 'ajuda', txt: 'Como usar', acao: comoUsar },
   ]);
 });
 function comoUsar() {
   const corpo = abrirFolha(`<h3>Como usar</h3>
-    <div class="sub" style="margin:0 0 14px;line-height:1.55">
-    • <b>＋</b> cria uma conversa (ex.: "Conta de luz", "Terreno do sítio").<br>
-    • A primeira foto ou print fica <b>📌 fixada no topo</b>. Toque numa foto da conversa para fixar outras.<br>
-    • Embaixo, escreva anotações. Com <b>📅</b> a anotação ganha uma data (vencimento, consulta, entrega…).<br>
-    • Toque e segure numa anotação para editar, pôr data, copiar, enviar ou apagar.<br>
-    • Em qualquer foto ou print do celular, toque em <b>Compartilhar → Clipper</b> para guardar direto.<br>
-    • Tudo fica só neste celular. Use <b>Salvar cópia de segurança</b> e guarde o arquivo no Drive ou WhatsApp.</div>
+    <ul class="ajuda">
+      <li><span class="tile">${ic('novo')}</span><span><b>Nova</b> cria uma conversa (ex.: "Conta de luz", "Terreno do sítio").</span></li>
+      <li><span class="tile">${ic('pino')}</span><span>A primeira foto ou print fica <b>fixada no topo</b>. Toque numa foto para fixar outras.</span></li>
+      <li><span class="tile">${ic('data')}</span><span>Escreva anotações embaixo. O <b>calendário</b> põe uma data (vencimento, consulta, entrega…).</span></li>
+      <li><span class="tile">${ic('editar')}</span><span>Toque numa anotação para editar, pôr data, copiar, enviar ou apagar.</span></li>
+      <li><span class="tile">${ic('enviar')}</span><span>Em qualquer foto ou print, toque em <b>Compartilhar → Clipper</b> para guardar direto.</span></li>
+      <li><span class="tile">${ic('salvar')}</span><span>Tudo fica neste celular. Use <b>Salvar cópia de segurança</b> e guarde no Drive ou WhatsApp.</span></li>
+    </ul>
     <div class="botoes"><button class="btn btn--pri" data-ok>Entendi</button></div>`);
   $('[data-ok]', corpo).addEventListener('click', fecharFolha);
 }
@@ -936,11 +956,11 @@ async function verRecebidos() {
 function escolherDestino(arqs) {
   fecharFolha();
   fecharVisor();
-  const ops = [{ ic: '＋', txt: 'Nova conversa', acao: () => novaConversa(arqs) }];
-  if (atual) ops.push({ ic: '💬', txt: `Nesta conversa: ${atual.titulo}`, acao: () => anexar(null, arqs) });
+  const ops = [{ ic: 'novo', txt: 'Nova conversa', acao: () => novaConversa(arqs) }];
+  if (atual) ops.push({ ic: 'conversa', foto: capa(atual), txt: `Nesta conversa: ${atual.titulo}`, acao: () => anexar(null, arqs) });
   for (const c of conversas.slice(0, 12)) {
     if (atual && c.id === atual.id) continue;
-    ops.push({ ic: '📁', txt: c.titulo, acao: async () => { await abrirConversa(c.id); anexar(null, arqs); } });
+    ops.push({ ic: 'pasta', foto: capa(c), txt: c.titulo, acao: async () => { await abrirConversa(c.id); anexar(null, arqs); } });
   }
   menu(`Guardar ${arqs.length > 1 ? arqs.length + ' imagens' : 'a imagem'} em…`, ops);
 }
