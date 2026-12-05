@@ -557,6 +557,9 @@ Sem o segredo (ou fora do `main`) sai um APK de teste em "Artifacts" na execuç�
   (vencimento, consulta, entrega). Tocar/segurar numa anotação: editar, pôr data, copiar, enviar, apagar.
 - **Compartilhar → Clipper**: de um print ou da Galeria, o Android manda a imagem direto para o app
   (`RecebidoPlugin.java`), que pergunta em qual conversa guardar.
+- **Abas Pagas adiantadas, Pepinos pagos e Brindes**: cada registro tem nome, data, valor, observação e foto do
+  comprovante (opcional). O total da aba aparece no topo e a lista vem separada por mês, com o total de cada mês.
+  Uma imagem compartilhada para o Clipper também pode ir direto para uma dessas abas.
 - **Procurar** nos nomes, informações e anotações. Tudo fica no celular (IndexedDB `fotonota`); no menu ⋮ há
   **cópia de segurança** (arquivo `.json` com as fotos) para guardar no Drive/WhatsApp e restaurar.
 - APK: `https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/clipper.apk`

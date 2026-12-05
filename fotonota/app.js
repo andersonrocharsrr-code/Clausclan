@@ -19,13 +19,15 @@ let dbP = null;
 function abrirDB() {
   if (dbP) return dbP;
   dbP = new Promise((ok, erro) => {
-    const r = indexedDB.open('fotonota', 1);
+    const r = indexedDB.open('fotonota', 2);
     r.onupgradeneeded = () => {
       const db = r.result;
-      db.createObjectStore('conversas', { keyPath: 'id' });
-      const m = db.createObjectStore('mensagens', { keyPath: 'id' });
-      m.createIndex('conversa', 'conversaId');
-      db.createObjectStore('fotos', { keyPath: 'id' });
+      const tem = (n) => db.objectStoreNames.contains(n);
+      if (!tem('conversas')) db.createObjectStore('conversas', { keyPath: 'id' });
+      if (!tem('mensagens')) db.createObjectStore('mensagens', { keyPath: 'id' }).createIndex('conversa', 'conversaId');
+      if (!tem('fotos')) db.createObjectStore('fotos', { keyPath: 'id' });
+      // Versão 2: seções Pagas adiantadas, Pepinos pagos e Brindes (nome, data, valor).
+      if (!tem('registros')) db.createObjectStore('registros', { keyPath: 'id' });
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => erro(r.error);
@@ -199,7 +201,7 @@ async function desenharLista() {
     } else l2 = resumoUltima(c);
     itens.push({ c, l2 });
   }
-  $('#vazio').hidden = conversas.length > 0;
+  $('#vazio').hidden = conversas.length > 0 || aba !== 'conversas';
   if (!itens.length) {
     ul.innerHTML = conversas.length ? '<li class="sem-resultado">Nada encontrado.</li>' : '';
     return;
@@ -235,7 +237,7 @@ function resumoUltima(c) {
   if (m.tipo === 'foto') return esc(m.texto || 'Foto');
   return (m.data ? dataEvento(m.data).slice(0, 5) + ' · ' : '') + esc(m.texto);
 }
-$('#busca').addEventListener('input', desenharLista);
+$('#busca').addEventListener('input', () => desenharTela());
 $('#lista').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-id]');
   if (li) abrirConversa(li.dataset.id);
@@ -347,7 +349,7 @@ function novaConversa(arquivosIniciais = []) {
   });
   if (!arquivos.length) setTimeout(() => $('#ncTitulo', corpo)?.focus(), 250);
 }
-$('#btnNova').addEventListener('click', () => novaConversa());
+$('#btnNova').addEventListener('click', () => (aba === 'conversas' ? novaConversa() : editarRegistro(aba)));
 
 // Cria uma anotação-foto para cada arquivo; a primeira pode ir para o topo (fixada).
 async function adicionarFotos(c, arquivos, legenda = '', fixarPrimeira = false, data = '') {
@@ -896,6 +898,7 @@ function comoUsar() {
       <li><span class="tile">${ic('data')}</span><span>Escreva anotações embaixo. O <b>calendário</b> põe uma data (vencimento, consulta, entrega…).</span></li>
       <li><span class="tile">${ic('editar')}</span><span>Toque numa anotação para editar, pôr data, copiar, enviar ou apagar.</span></li>
       <li><span class="tile">${ic('enviar')}</span><span>Em qualquer foto ou print, toque em <b>Compartilhar → Clipper</b> para guardar direto.</span></li>
+      <li><span class="tile">${ic('relogio')}</span><span>Nas abas <b>Pagas adiantadas</b>, <b>Pepinos pagos</b> e <b>Brindes</b>, anote nome, data e valor. O total aparece no topo.</span></li>
       <li><span class="tile">${ic('salvar')}</span><span>Tudo fica neste celular. Use <b>Salvar cópia de segurança</b> e guarde no Drive ou WhatsApp.</span></li>
     </ul>
     <div class="botoes"><button class="btn btn--pri" data-ok>Entendi</button></div>`);
@@ -906,7 +909,7 @@ async function salvarBackup() {
   try {
     const fotos = [];
     for (const f of await todos('fotos')) fotos.push({ id: f.id, tipo: f.tipo, w: f.w, h: f.h, dados: await blobParaBase64(f.blob) });
-    const dados = { app: 'fotonota', versao: 1, salvoEm: new Date().toISOString(), conversas: (await todos('conversas')).map(limpa), mensagens: await todos('mensagens'), fotos };
+    const dados = { app: 'fotonota', versao: 1, salvoEm: new Date().toISOString(), conversas: (await todos('conversas')).map(limpa), mensagens: await todos('mensagens'), registros: await todos('registros'), fotos };
     const json = JSON.stringify(dados);
     const nome = `clipper-backup-${chaveDia(Date.now())}.json`;
     if (SHARE && FS) {
@@ -933,14 +936,182 @@ $('#arqBackup').addEventListener('change', async (e) => {
     }
     for (const m of d.mensagens || []) if (!(await pegar('mensagens', m.id))) await gravar('mensagens', m);
     for (const c of d.conversas || []) if (!(await pegar('conversas', c.id))) { await gravar('conversas', c); novas++; }
+    for (const r of d.registros || []) if (!(await pegar('registros', r.id))) { await gravar('registros', r); novas++; }
     await recarregarConversas();
-    desenharLista();
-    aviso(novas ? `${novas} conversa${novas > 1 ? 's' : ''} restaurada${novas > 1 ? 's' : ''}` : 'Tudo já estava no celular');
+    desenharTela();
+    aviso(novas ? `${novas} ite${novas > 1 ? 'ns restaurados' : 'm restaurado'}` : 'Tudo já estava no celular');
   } catch (err) {
     console.error(err);
     aviso('Esse arquivo não é uma cópia do Clipper');
   }
 });
+
+/* ================= SEÇÕES: Pagas adiantadas, Pepinos pagos, Brindes ================= */
+const SECOES = {
+  adiantadas: { nome: 'Pagas adiantadas', ic: 'relogio', vazio: 'Nenhuma nota paga adiantada ainda.' },
+  pepinos: { nome: 'Pepinos pagos', ic: 'pago', vazio: 'Nenhum pepino pago ainda.' },
+  brindes: { nome: 'Brindes', ic: 'brinde', vazio: 'Nenhum brinde ainda.' },
+};
+let aba = 'conversas';
+try { const a = localStorage.getItem('clipper.aba'); if (a === 'conversas' || SECOES[a]) aba = a; } catch { /* ok */ }
+const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const dinheiro = (v) => reais.format(v || 0);
+// "1.234,56", "150", "R$ 80,5" → número
+function lerValor(t) {
+  let v = String(t || '').replace(/[^\d,.-]/g, '');
+  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, '');
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+const valorCampo = (n) => (n ? n.toFixed(2).replace('.', ',') : '');
+
+function mostrarAba(nova) {
+  aba = nova;
+  try { localStorage.setItem('clipper.aba', nova); } catch { /* ok */ }
+  for (const b of $$('#abas button')) {
+    b.classList.toggle('on', b.dataset.aba === nova);
+    b.setAttribute('aria-selected', b.dataset.aba === nova);
+    if (b.dataset.aba === nova) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
+  const conv = nova === 'conversas';
+  $('#lista').hidden = !conv;
+  $('#painelRegistros').hidden = conv;
+  $('#busca').placeholder = conv ? 'Procurar em tudo' : 'Procurar por nome';
+  $('#btnNova span').textContent = conv ? 'Nova' : 'Adicionar';
+  $('#rolagemLista').scrollTop = 0;
+  desenharTela();
+}
+$('#abas').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-aba]');
+  if (b && b.dataset.aba !== aba) { vibrar(); mostrarAba(b.dataset.aba); }
+});
+function desenharTela() { return aba === 'conversas' ? desenharLista() : desenharRegistros(); }
+
+async function desenharRegistros() {
+  const sec = SECOES[aba];
+  if (!sec) return;
+  $('#vazio').hidden = true;
+  const termo = semAcento($('#busca').value.trim());
+  const todosReg = (await todos('registros')).filter((r) => r.secao === aba);
+  const lista = todosReg
+    .filter((r) => !termo || semAcento(r.nome + ' ' + (r.obs || '')).includes(termo))
+    .sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.criada - a.criada);
+  const soma = (l) => l.reduce((t, r) => t + (r.valor || 0), 0);
+  $('#totalRegistros').innerHTML = `
+    <span class="total__ic">${ic(sec.ic)}</span>
+    <span class="total__txt"><small>${termo ? 'Total encontrado' : 'Total em ' + esc(sec.nome.toLowerCase())}</small>
+      <b>${dinheiro(soma(lista))}</b><span>${lista.length} registro${lista.length === 1 ? '' : 's'}</span></span>`;
+  const box = $('#registros');
+  if (!lista.length) {
+    box.innerHTML = `<div class="vazio-sec">${ic(sec.ic)}${termo ? 'Nada encontrado.' : `${esc(sec.vazio)}<br>Toque em <b>Adicionar</b> para pôr nome, data e valor.`}</div>`;
+    return;
+  }
+  // Agrupa por mês, com o total de cada mês.
+  const meses = new Map();
+  for (const r of lista) {
+    const k = (r.data || '').slice(0, 7);
+    if (!meses.has(k)) meses.set(k, []);
+    meses.get(k).push(r);
+  }
+  let n = 0;
+  const partes = [];
+  for (const [k, regs] of meses) {
+    const [a, m] = k.split('-').map(Number);
+    partes.push(`<div class="mes"><span>${k ? `${MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)} de ${a}` : 'Sem data'}</span><b>${dinheiro(soma(regs))}</b></div>`);
+    for (const r of regs) {
+      const [, mm, dd] = (r.data || '--').split('-');
+      partes.push(`<button class="reg" data-id="${r.id}" style="animation-delay:${Math.min(n++, 12) * 30}ms">
+        <span class="reg__data${r.fotoId ? ' foto' : ''}" ${r.fotoId ? `data-foto="${r.fotoId}"` : ''}><b>${dd || '–'}</b><small>${mm ? MESES[+mm - 1].slice(0, 3) : ''}</small></span>
+        <span class="reg__meio"><b>${esc(r.nome)}</b><small>${r.data ? esc(dataEvento(r.data)) : 'Sem data'}${r.obs ? ' · ' + esc(r.obs) : ''}</small></span>
+        <span class="reg__valor">${dinheiro(r.valor)}</span>
+      </button>`);
+    }
+  }
+  box.innerHTML = partes.join('');
+  for (const el of $$('.reg__data[data-foto]', box)) urlFoto(el.dataset.foto).then((u) => { if (u) el.insertAdjacentHTML('afterbegin', `<img src="${u}" alt="">`); });
+}
+$('#registros').addEventListener('click', async (e) => {
+  const b = e.target.closest('.reg');
+  if (!b) return;
+  const r = await pegar('registros', b.dataset.id);
+  if (r) editarRegistro(r.secao, r);
+});
+
+// Formulário: nome, data, valor, observação e foto (comprovante) opcional.
+async function editarRegistro(secao, reg = null, arquivoInicial = null) {
+  const sec = SECOES[secao];
+  const novo = !reg;
+  const r = reg || { id: novoId(), secao, nome: '', data: chaveDia(Date.now()), valor: 0, obs: '', fotoId: '', criada: Date.now() };
+  let arquivo = arquivoInicial;   // foto nova escolhida agora
+  let tirarFoto = false;
+  const nomes = [...new Set((await todos('registros')).map((x) => x.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  $('#nomesUsados').innerHTML = nomes.map((nm) => `<option value="${esc(nm)}">`).join('');
+  const corpo = abrirFolha(`
+    <h3>${novo ? 'Adicionar em ' : ''}${esc(sec.nome)}</h3>
+    <label class="campo"><span>Nome</span><input id="rgNome" maxlength="80" autocomplete="off" list="nomesUsados" value="${esc(r.nome)}" placeholder="Nome da cliente"></label>
+    <div class="linha2">
+      <label class="campo"><span>Data</span><input id="rgData" type="date" value="${esc(r.data || '')}"></label>
+      <label class="campo campo--valor"><span>Valor</span><em>R$</em><input id="rgValor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(valorCampo(r.valor))}"></label>
+    </div>
+    <label class="campo"><span>Observação (opcional)</span><input id="rgObs" maxlength="140" autocomplete="off" value="${esc(r.obs || '')}" placeholder="Ex.: nota 1520, pago no Pix"></label>
+    <div id="rgPrevia" class="previa"></div>
+    <div class="escolher-foto">
+      <button class="btn" data-de="camera">${ic('camera')}Foto do comprovante</button>
+      <button class="btn" data-de="galeria">${ic('imagem')}Galeria ou print</button>
+    </div>
+    <div class="botoes">
+      ${novo ? '<button class="btn" data-cancelar>Cancelar</button>' : `<button class="btn" data-apagar style="flex:0 0 56px;color:var(--perigo)" aria-label="Apagar">${ic('lixo')}</button>`}
+      <button class="btn btn--pri" data-salvar>Salvar</button>
+    </div>`);
+  const previa = $('#rgPrevia', corpo);
+  const desenharPrevia = async () => {
+    let u = '';
+    if (arquivo) u = URL.createObjectURL(arquivo);
+    else if (r.fotoId && !tirarFoto) u = await urlFoto(r.fotoId, false);
+    previa.innerHTML = u ? `<div><img src="${u}" alt="Comprovante"><button aria-label="Tirar a foto">${ic('x')}</button></div>` : '';
+    const x = $('button', previa);
+    if (x) x.addEventListener('click', () => { arquivo = null; tirarFoto = true; desenharPrevia(); });
+  };
+  desenharPrevia();
+  $$('[data-de]', corpo).forEach((b) => b.addEventListener('click', async () => {
+    const [f] = await escolherFotos(b.dataset.de);
+    if (f) { arquivo = f; tirarFoto = false; desenharPrevia(); }
+  }));
+  const cancelar = $('[data-cancelar]', corpo);
+  if (cancelar) cancelar.addEventListener('click', fecharFolha);
+  const apagarBtn = $('[data-apagar]', corpo);
+  if (apagarBtn) apagarBtn.addEventListener('click', async () => {
+    fecharFolha();
+    if (!(await confirmar('Apagar registro?', `${r.nome} — ${dinheiro(r.valor)}`))) return;
+    await apagar('registros', r.id);
+    if (r.fotoId) { await apagar('fotos', r.fotoId); soltarUrls(r.fotoId); }
+    aviso('Apagado');
+    desenharRegistros();
+  });
+  $('[data-salvar]', corpo).addEventListener('click', async () => {
+    const nome = $('#rgNome', corpo).value.trim();
+    const valor = lerValor($('#rgValor', corpo).value);
+    if (!nome) { $('#rgNome', corpo).focus(); aviso('Escreva o nome'); return; }
+    if (!valor) { $('#rgValor', corpo).focus(); aviso('Escreva o valor'); return; }
+    r.nome = nome;
+    r.valor = valor;
+    r.data = $('#rgData', corpo).value || '';
+    r.obs = $('#rgObs', corpo).value.trim();
+    corpo.innerHTML = '<div class="carregando">Guardando…</div>';
+    if ((arquivo || tirarFoto) && r.fotoId) { await apagar('fotos', r.fotoId); soltarUrls(r.fotoId); r.fotoId = ''; }
+    if (arquivo) {
+      try { r.fotoId = (await guardarFoto(arquivo)).id; } catch { aviso('Não consegui abrir a foto'); }
+    }
+    r.atualizada = Date.now();
+    await gravar('registros', r);
+    fecharFolha();
+    vibrar();
+    aviso(novo ? `Guardado: ${dinheiro(valor)}` : 'Alterado');
+    if (aba !== secao) mostrarAba(secao); else desenharRegistros();
+  });
+  if (novo) setTimeout(() => $('#rgNome', corpo)?.focus(), 250);
+}
 
 /* ================= Fotos que chegam pelo "Compartilhar" ================= */
 async function verRecebidos() {
@@ -957,6 +1128,9 @@ function escolherDestino(arqs) {
   fecharFolha();
   fecharVisor();
   const ops = [{ ic: 'novo', txt: 'Nova conversa', acao: () => novaConversa(arqs) }];
+  if (arqs.length === 1) {
+    for (const [k, sec] of Object.entries(SECOES)) ops.push({ ic: sec.ic, txt: `${sec.nome} (com o comprovante)`, acao: () => { mostrarAba(k); editarRegistro(k, null, arqs[0]); } });
+  }
   if (atual) ops.push({ ic: 'conversa', foto: capa(atual), txt: `Nesta conversa: ${atual.titulo}`, acao: () => anexar(null, arqs) });
   for (const c of conversas.slice(0, 12)) {
     if (atual && c.id === atual.id) continue;
@@ -970,10 +1144,10 @@ if (RECEBIDO) RECEBIDO.addListener('recebido', verRecebidos);
 (async function iniciar() {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch { /* ok */ }
   await recarregarConversas();
-  desenharLista();
+  mostrarAba(aba);
   verRecebidos();
   if (!NATIVO && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 
 // Para os testes no navegador.
-window.fotoNota = { escolherDestino, abrirConversa };
+window.fotoNota = { escolherDestino, abrirConversa, lerValor };
