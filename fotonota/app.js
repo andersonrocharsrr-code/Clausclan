@@ -13,6 +13,7 @@ const APP = plugin('App');
 const SHARE = plugin('Share');
 const FS = plugin('Filesystem');
 const RECEBIDO = plugin('Recebido');
+const UPDATER = plugin('CapacitorUpdater');
 
 /* ---------------- Banco de dados (IndexedDB) ---------------- */
 let dbP = null;
@@ -746,12 +747,17 @@ const vz = { s: 1, x: 0, y: 0 };
 const pontos = new Map();
 let gesto = null, ultimoToque = 0, moveu = false;
 let ignorarPop = false; // o próximo "voltar" do histórico foi feito pelo próprio app
-async function abrirVisor(m) {
+async function abrirVisor(m, urlPronta = '') {
   visorMsg = m;
   const v = $('#visor');
   const img = $('#visorImg');
-  img.src = await urlFoto(m.fotoId);           // miniatura na hora…
-  urlFoto(m.fotoId, false).then((u) => { if (visorMsg === m) img.src = u; }); // …e a foto inteira em seguida
+  if (urlPronta) img.src = urlPronta;          // foto escolhida agora, ainda não guardada
+  else {
+    img.src = await urlFoto(m.fotoId);           // miniatura na hora…
+    urlFoto(m.fotoId, false).then((u) => { if (visorMsg === m) img.src = u; }); // …e a foto inteira em seguida
+  }
+  $('#visorCompartilhar').hidden = !m.fotoId;
+  $('.visor__acoes').hidden = !!m.soVer && !m.fotoId;
   v.hidden = false;
   v.classList.remove('limpo');
   zoomReset();
@@ -760,6 +766,14 @@ async function abrirVisor(m) {
 }
 function atualizarVisor() {
   const m = visorMsg;
+  // Comprovante das abas (Pagas adiantadas…): só ver e enviar.
+  for (const id of ['#visorFixar', '#visorLegendaBtn', '#visorApagar']) $(id).hidden = !!m.soVer;
+  if (m.soVer) {
+    $('#visorInfo').textContent = m.titulo;
+    $('#visorLegenda').hidden = !m.texto;
+    $('#visorLegenda').textContent = m.texto || '';
+    return;
+  }
   const fixada = (atual.fixadas || []).includes(m.fotoId);
   $('#visorInfo').textContent = `${nomeDia(m.criada)}, ${hora(m.criada)}${m.data ? ' · ' + dataEvento(m.data) : ''}`;
   $('#visorLegenda').hidden = !m.texto;
@@ -860,8 +874,8 @@ $('#visorLegendaBtn').addEventListener('click', () => {
 
 /* ================= Voltar (botão do Android e do navegador) ================= */
 function voltar() {
-  if (fecharFolha()) return true;
   if (!$('#visor').hidden) { fecharVisor(); return true; }
+  if (fecharFolha()) return true;
   if (editando) { limparCompor(); return true; }
   if (atual) {
     if (history.state && history.state.conversa) history.back();
@@ -888,6 +902,7 @@ $('#btnMenuLista').addEventListener('click', () => {
     { ic: 'salvar', txt: 'Salvar cópia de segurança', acao: salvarBackup },
     { ic: 'restaurar', txt: 'Restaurar cópia de segurança', acao: () => { $('#arqBackup').value = ''; $('#arqBackup').click(); } },
     { ic: 'ajuda', txt: 'Como usar', acao: comoUsar },
+    ...(NATIVO ? [{ ic: 'restaurar', txt: `Procurar atualização (versão ${versaoAtual() || '—'})`, acao: () => verificarAtualizacao(true) }] : []),
   ]);
 });
 function comoUsar() {
@@ -1035,9 +1050,18 @@ $('#registros').addEventListener('click', async (e) => {
   const b = e.target.closest('.reg');
   if (!b) return;
   const r = await pegar('registros', b.dataset.id);
-  if (r) editarRegistro(r.secao, r);
+  if (!r) return;
+  if (e.target.closest('.reg__data.foto')) verComprovante(r);   // tocar na foto abre o comprovante
+  else editarRegistro(r.secao, r);
 });
 
+// Comprovante em tela cheia (com zoom), por cima do formulário ou da lista.
+function verComprovante(r) {
+  if (!r.fotoId) return;
+  abrirVisor({ soVer: true, id: r.id, fotoId: r.fotoId, criada: r.criada || Date.now(),
+    titulo: `${r.nome || 'Comprovante'}${r.data ? ' · ' + dataEvento(r.data) : ''} · ${dinheiro(r.valor)}`,
+    texto: r.obs || '' });
+}
 // Formulário: nome, data, valor, observação e foto (comprovante) opcional.
 async function editarRegistro(secao, reg = null, arquivoInicial = null) {
   const sec = SECOES[secao];
@@ -1071,7 +1095,12 @@ async function editarRegistro(secao, reg = null, arquivoInicial = null) {
     else if (r.fotoId && !tirarFoto) u = await urlFoto(r.fotoId, false);
     previa.innerHTML = u ? `<div><img src="${u}" alt="Comprovante"><button aria-label="Tirar a foto">${ic('x')}</button></div>` : '';
     const x = $('button', previa);
-    if (x) x.addEventListener('click', () => { arquivo = null; tirarFoto = true; desenharPrevia(); });
+    if (x) x.addEventListener('click', (ev) => { ev.stopPropagation(); arquivo = null; tirarFoto = true; desenharPrevia(); });
+    const im = $('img', previa);
+    if (im) im.addEventListener('click', () => {
+      const salva = !arquivo && r.fotoId;   // já guardada: dá para enviar também
+      abrirVisor({ soVer: true, id: r.id, fotoId: salva ? r.fotoId : '', criada: r.criada || Date.now(), titulo: 'Comprovante', texto: '' }, u);
+    });
   };
   desenharPrevia();
   $$('[data-de]', corpo).forEach((b) => b.addEventListener('click', async () => {
@@ -1139,6 +1168,66 @@ function escolherDestino(arqs) {
   menu(`Guardar ${arqs.length > 1 ? arqs.length + ' imagens' : 'a imagem'} em…`, ops);
 }
 if (RECEBIDO) RECEBIDO.addListener('recebido', verRecebidos);
+
+/* ================= Atualização sem instalar o app de novo ================= */
+// A cada versão o GitHub publica na Release "clipper" o pacote das telas (clipper-web.zip) e o versao.json.
+// Ao abrir o app (no máximo uma vez por dia) ou pelo menu ⋮, se tiver versão nova pergunta "Atualizar":
+// se o app instalado serve (apkMin), baixa só o pacote e reabre já atualizado; senão baixa o APK novo.
+const URL_VERSAO = 'https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/versao.json';
+const KEY_ATU = 'clipper.atualizacao';
+const versaoAtual = () => Number(window.CLIPPER_VERSAO) || 0;
+const lerAtu = () => { try { return JSON.parse(localStorage.getItem(KEY_ATU) || '{}'); } catch { return {}; } };
+const gravarAtu = (o) => { try { localStorage.setItem(KEY_ATU, JSON.stringify(o)); } catch { /* ok */ } };
+async function buscarVersao() {
+  const http = plugin('CapacitorHttp');
+  if (!http) return null;
+  const r = await http.get({ url: `${URL_VERSAO}?t=${Date.now()}`, headers: { 'Cache-Control': 'no-cache' }, connectTimeout: 10000, readTimeout: 10000 });
+  if (r.status !== 200) return null;
+  return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+}
+async function verificarAtualizacao(manual = false) {
+  if (!NATIVO || !versaoAtual()) return;
+  if (!manual && (lerAtu().mostradoDia === chaveDia(Date.now()) || !$('#folha').hidden || !$('#visor').hidden)) return;
+  if (manual) aviso('Procurando…');
+  let v = null;
+  try { v = await buscarVersao(); } catch { /* sem internet */ }
+  if (!v) { if (manual) aviso('Sem internet agora. Tente de novo.'); return; }
+  if (!(Number(v.versao) > versaoAtual())) { if (manual) aviso(`Você já está na versão mais nova (${versaoAtual()})`); return; }
+  let apk = 0;
+  try { apk = Number((await APP.getInfo()).build) || 0; } catch { /* sem a informação */ }
+  const soTelas = !!UPDATER && apk >= Number(v.apkMin || Infinity);
+  gravarAtu({ ...lerAtu(), mostradoDia: chaveDia(Date.now()) });
+  const corpo = abrirFolha(`
+    <h3>Versão nova do Clipper</h3>
+    <p class="sub">Tem a versão <b>${esc(v.versao)}</b> (você está na ${versaoAtual()}). ${soTelas
+      ? 'Leva alguns segundos e o app abre de novo já atualizado, sem instalar nada.'
+      : 'Esta precisa instalar o app de novo: toque em Atualizar, abra o arquivo baixado e toque em Instalar.'} Suas fotos e anotações continuam.</p>
+    <div class="botoes"><button class="btn" data-depois>Depois</button><button class="btn btn--pri" data-atualizar>Atualizar</button></div>`);
+  $('[data-depois]', corpo).addEventListener('click', fecharFolha);
+  $('[data-atualizar]', corpo).addEventListener('click', async () => {
+    if (!soTelas) { window.open(v.apk, '_system'); fecharFolha(); return; }
+    corpo.innerHTML = '<div class="carregando">Baixando a versão nova…</div>';
+    try {
+      const pacote = await UPDATER.download({ url: v.zip, version: String(v.versao), checksum: v.checksum });
+      gravarAtu({ ...lerAtu(), atualizandoPara: v.versao });
+      await UPDATER.set(pacote); // reabre o app já na versão nova
+    } catch {
+      fecharFolha();
+      aviso('Não deu para baixar agora. Tente de novo com internet.');
+    }
+  });
+}
+if (NATIVO) {
+  // Confirma que esta versão abriu bem (se não confirmar, o plugin volta sozinho para a anterior).
+  if (UPDATER && UPDATER.notifyAppReady) UPDATER.notifyAppReady().catch(() => {});
+  const a = lerAtu();
+  if (a.atualizandoPara) {
+    gravarAtu({ mostradoDia: a.mostradoDia });
+    setTimeout(() => aviso(versaoAtual() >= a.atualizandoPara ? `App atualizado: versão ${versaoAtual()}` : 'A atualização não deu certo; continua na versão anterior.'), 800);
+  }
+  setTimeout(() => verificarAtualizacao(), 2000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) verificarAtualizacao(); });
+}
 
 /* ================= Início ================= */
 (async function iniciar() {
