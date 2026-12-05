@@ -106,6 +106,9 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Foto/GIF começam "Sem som"; no teste de voz toque em `#modosSom [data-modo="voz"]` antes de `#gravar`.
 - **Clipper** (`fotonota/` + `fotonota-android/`): conversas com foto/print fixado no topo e anotações com data embaixo.
   Tudo no IndexedDB `fotonota` v2 (conversas, mensagens, fotos, registros); cópia de segurança em `.json` pelo menu ⋮.
+  Nova conversa: nome, telefone, "Adicionar localização" (GPS, `@capacitor/geolocation`; conversa guarda `telefone` e `local`,
+  e cada ponto salvo vira mensagem `tipo: 'local'`), imagem e informações. Topo da conversa: ligar, WhatsApp, Ver no mapa.
+  No Playwright: `geolocation` + `permissions: ['geolocation']` no contexto.
   Abas na tela inicial: Conversas, Pagas adiantadas, Pepinos pagos, Brindes (`SECOES` em `app.js`; registro = nome, data, valor, obs, foto).
   "Compartilhar → Clipper" de outro app chega pelo `RecebidoPlugin.java` (`pegar()` + evento `recebido`).
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/clipper.apk

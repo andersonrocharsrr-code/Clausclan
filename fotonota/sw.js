@@ -1,6 +1,6 @@
 /* Service worker: abre o app sem internet. */
-const CACHE = 'fotonota-v6';
-const FILES = ['./', 'index.html', 'style.css?v=6', 'app.js?v=6', 'versao-app.js?v=1', 'icon.svg', 'manifest.webmanifest'];
+const CACHE = 'fotonota-v7';
+const FILES = ['./', 'index.html', 'style.css?v=7', 'app.js?v=7', 'versao-app.js?v=1', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
