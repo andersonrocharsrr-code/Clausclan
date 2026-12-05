@@ -109,6 +109,9 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Abas na tela inicial: Conversas, Pagas adiantadas, Pepinos pagos, Brindes (`SECOES` em `app.js`; registro = nome, data, valor, obs, foto).
   "Compartilhar → Clipper" de outro app chega pelo `RecebidoPlugin.java` (`pegar()` + evento `recebido`).
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/clipper.apk
+  Atualiza sem instalar de novo (igual ao Caixa): a Release `clipper` tem `clipper-web.zip` + `versao.json`; o app pergunta
+  ao abrir (no máximo 1×/dia) ou pelo menu ⋮ "Procurar atualização" (`@capgo/capacitor-updater`). Mudança só em `fotonota/` →
+  atualiza pelas telas; mudança nativa em `fotonota-android/` → `apkMin` sobe e precisa instalar o APK novo (avise o Anderson).
   Para testar: `cd fotonota && python3 -m http.server 8768`; ao mudar, suba o `?v=` e o `CACHE` do `sw.js`.
 A mesma regra vale: testar, PR, merge só quando o Anderson mandar.
 

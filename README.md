@@ -562,5 +562,7 @@ Sem o segredo (ou fora do `main`) sai um APK de teste em "Artifacts" na execuç�
   Uma imagem compartilhada para o Clipper também pode ir direto para uma dessas abas.
 - **Procurar** nos nomes, informações e anotações. Tudo fica no celular (IndexedDB `fotonota`); no menu ⋮ há
   **cópia de segurança** (arquivo `.json` com as fotos) para guardar no Drive/WhatsApp e restaurar.
+- **Atualização sem instalar de novo**: ao abrir (no máximo uma vez por dia) ou pelo menu ⋮ → Procurar atualização,
+  o app baixa só as telas novas e reabre atualizado. Só quando muda a parte nativa é preciso instalar o APK de novo.
 - APK: `https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/clipper.apk`
   (`.github/workflows/fotonota-apk.yml`). Para testar: `cd fotonota && python3 -m http.server 8768`.

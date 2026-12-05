@@ -13,6 +13,7 @@ const APP = plugin('App');
 const SHARE = plugin('Share');
 const FS = plugin('Filesystem');
 const RECEBIDO = plugin('Recebido');
+const UPDATER = plugin('CapacitorUpdater');
 
 /* ---------------- Banco de dados (IndexedDB) ---------------- */
 let dbP = null;
@@ -901,6 +902,7 @@ $('#btnMenuLista').addEventListener('click', () => {
     { ic: 'salvar', txt: 'Salvar cópia de segurança', acao: salvarBackup },
     { ic: 'restaurar', txt: 'Restaurar cópia de segurança', acao: () => { $('#arqBackup').value = ''; $('#arqBackup').click(); } },
     { ic: 'ajuda', txt: 'Como usar', acao: comoUsar },
+    ...(NATIVO ? [{ ic: 'restaurar', txt: `Procurar atualização (versão ${versaoAtual() || '—'})`, acao: () => verificarAtualizacao(true) }] : []),
   ]);
 });
 function comoUsar() {
@@ -1166,6 +1168,66 @@ function escolherDestino(arqs) {
   menu(`Guardar ${arqs.length > 1 ? arqs.length + ' imagens' : 'a imagem'} em…`, ops);
 }
 if (RECEBIDO) RECEBIDO.addListener('recebido', verRecebidos);
+
+/* ================= Atualização sem instalar o app de novo ================= */
+// A cada versão o GitHub publica na Release "clipper" o pacote das telas (clipper-web.zip) e o versao.json.
+// Ao abrir o app (no máximo uma vez por dia) ou pelo menu ⋮, se tiver versão nova pergunta "Atualizar":
+// se o app instalado serve (apkMin), baixa só o pacote e reabre já atualizado; senão baixa o APK novo.
+const URL_VERSAO = 'https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/versao.json';
+const KEY_ATU = 'clipper.atualizacao';
+const versaoAtual = () => Number(window.CLIPPER_VERSAO) || 0;
+const lerAtu = () => { try { return JSON.parse(localStorage.getItem(KEY_ATU) || '{}'); } catch { return {}; } };
+const gravarAtu = (o) => { try { localStorage.setItem(KEY_ATU, JSON.stringify(o)); } catch { /* ok */ } };
+async function buscarVersao() {
+  const http = plugin('CapacitorHttp');
+  if (!http) return null;
+  const r = await http.get({ url: `${URL_VERSAO}?t=${Date.now()}`, headers: { 'Cache-Control': 'no-cache' }, connectTimeout: 10000, readTimeout: 10000 });
+  if (r.status !== 200) return null;
+  return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+}
+async function verificarAtualizacao(manual = false) {
+  if (!NATIVO || !versaoAtual()) return;
+  if (!manual && (lerAtu().mostradoDia === chaveDia(Date.now()) || !$('#folha').hidden || !$('#visor').hidden)) return;
+  if (manual) aviso('Procurando…');
+  let v = null;
+  try { v = await buscarVersao(); } catch { /* sem internet */ }
+  if (!v) { if (manual) aviso('Sem internet agora. Tente de novo.'); return; }
+  if (!(Number(v.versao) > versaoAtual())) { if (manual) aviso(`Você já está na versão mais nova (${versaoAtual()})`); return; }
+  let apk = 0;
+  try { apk = Number((await APP.getInfo()).build) || 0; } catch { /* sem a informação */ }
+  const soTelas = !!UPDATER && apk >= Number(v.apkMin || Infinity);
+  gravarAtu({ ...lerAtu(), mostradoDia: chaveDia(Date.now()) });
+  const corpo = abrirFolha(`
+    <h3>Versão nova do Clipper</h3>
+    <p class="sub">Tem a versão <b>${esc(v.versao)}</b> (você está na ${versaoAtual()}). ${soTelas
+      ? 'Leva alguns segundos e o app abre de novo já atualizado, sem instalar nada.'
+      : 'Esta precisa instalar o app de novo: toque em Atualizar, abra o arquivo baixado e toque em Instalar.'} Suas fotos e anotações continuam.</p>
+    <div class="botoes"><button class="btn" data-depois>Depois</button><button class="btn btn--pri" data-atualizar>Atualizar</button></div>`);
+  $('[data-depois]', corpo).addEventListener('click', fecharFolha);
+  $('[data-atualizar]', corpo).addEventListener('click', async () => {
+    if (!soTelas) { window.open(v.apk, '_system'); fecharFolha(); return; }
+    corpo.innerHTML = '<div class="carregando">Baixando a versão nova…</div>';
+    try {
+      const pacote = await UPDATER.download({ url: v.zip, version: String(v.versao), checksum: v.checksum });
+      gravarAtu({ ...lerAtu(), atualizandoPara: v.versao });
+      await UPDATER.set(pacote); // reabre o app já na versão nova
+    } catch {
+      fecharFolha();
+      aviso('Não deu para baixar agora. Tente de novo com internet.');
+    }
+  });
+}
+if (NATIVO) {
+  // Confirma que esta versão abriu bem (se não confirmar, o plugin volta sozinho para a anterior).
+  if (UPDATER && UPDATER.notifyAppReady) UPDATER.notifyAppReady().catch(() => {});
+  const a = lerAtu();
+  if (a.atualizandoPara) {
+    gravarAtu({ mostradoDia: a.mostradoDia });
+    setTimeout(() => aviso(versaoAtual() >= a.atualizandoPara ? `App atualizado: versão ${versaoAtual()}` : 'A atualização não deu certo; continua na versão anterior.'), 800);
+  }
+  setTimeout(() => verificarAtualizacao(), 2000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) verificarAtualizacao(); });
+}
 
 /* ================= Início ================= */
 (async function iniciar() {
