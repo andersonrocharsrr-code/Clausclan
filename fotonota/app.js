@@ -14,6 +14,7 @@ const SHARE = plugin('Share');
 const FS = plugin('Filesystem');
 const RECEBIDO = plugin('Recebido');
 const UPDATER = plugin('CapacitorUpdater');
+const GEO = plugin('Geolocation');
 
 /* ---------------- Banco de dados (IndexedDB) ---------------- */
 let dbP = null;
@@ -195,7 +196,8 @@ async function desenharLista() {
   for (const c of conversas) {
     let l2;
     if (termo) {
-      const noTitulo = semAcento(c.titulo).includes(termo);
+      const soNum = termo.replace(/\D/g, '');
+      const noTitulo = semAcento(c.titulo).includes(termo) || (soNum.length >= 3 && String(c.telefone || '').replace(/\D/g, '').includes(soNum));
       const achado = trecho(c.info, termo) || (textosBusca.get(c.id) || '').split('\n').map((t) => trecho(t, termo)).find(Boolean);
       if (!noTitulo && !achado) continue;
       l2 = achado || resumoUltima(c);
@@ -236,6 +238,7 @@ function resumoUltima(c) {
   const m = c._ultima;
   if (!m) return esc(c.info ? c.info.split('\n')[0] : 'Sem anotações ainda');
   if (m.tipo === 'foto') return esc(m.texto || 'Foto');
+  if (m.tipo === 'local') return '📍 ' + esc(m.texto || 'Localização');
   return (m.data ? dataEvento(m.data).slice(0, 5) + ' · ' : '') + esc(m.texto);
 }
 $('#busca').addEventListener('input', () => desenharTela());
@@ -302,24 +305,118 @@ for (const id of ['#arqCamera', '#arqGaleria']) {
   });
 }
 
+/* ---------- Localização (GPS) ---------- */
+// Pega o ponto onde a pessoa está agora. No APK usa o plugin do Capacitor (pede a permissão);
+// no navegador usa navigator.geolocation.
+async function pegarLocal() {
+  const erroLegivel = (e) => {
+    const t = String((e && (e.message || e.code)) || e || '').toLowerCase();
+    if (e && e.code === 1 || /denied|permiss/.test(t)) return 'Permita a localização para o Clipper nas configurações do celular';
+    if (/disabled|location services|not enabled|desativad|provider/.test(t)) return 'Ligue a localização (GPS) do celular e tente de novo';
+    if (e && e.code === 3 || /timeout|tempo/.test(t)) return 'Não achei o sinal do GPS. Vá para um lugar aberto e tente de novo';
+    return 'Não consegui pegar a localização';
+  };
+  try {
+    let pos;
+    if (GEO) {
+      let p = await GEO.checkPermissions().catch(() => ({}));
+      if (p.location !== 'granted' && p.coarseLocation !== 'granted') p = await GEO.requestPermissions().catch(() => ({}));
+      if (p.location === 'denied' && p.coarseLocation !== 'granted') throw { code: 1 };
+      pos = await GEO.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    } else if (navigator.geolocation) {
+      pos = await new Promise((ok, erro) => navigator.geolocation.getCurrentPosition(ok, erro, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
+    } else throw new Error('sem gps');
+    const k = pos.coords;
+    return { lat: +k.latitude.toFixed(6), lng: +k.longitude.toFixed(6), prec: Math.round(k.accuracy || 0), quando: Date.now() };
+  } catch (e) {
+    console.error(e);
+    throw new Error(erroLegivel(e));
+  }
+}
+const textoLocal = (l) => `${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}`;
+const linkMapa = (l) => `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}`;
+function abrirMapa(l, nome = '') {
+  if (NATIVO) window.location.href = `geo:${l.lat},${l.lng}?q=${l.lat},${l.lng}(${encodeURIComponent(nome || 'Local')})`;
+  else window.open(linkMapa(l), '_blank');
+}
+const soDigitos = (t) => String(t || '').replace(/\D/g, '');
+function abrirLink(url) {
+  if (NATIVO) window.location.href = url; else window.open(url, '_blank');
+}
+function ligar(tel) { window.location.href = 'tel:' + soDigitos(tel); }
+function whats(tel) {
+  let n = soDigitos(tel).replace(/^0+/, '');
+  if (n.length <= 11) n = '55' + n; // número do Brasil sem o 55
+  abrirLink('https://wa.me/' + n);
+}
+// Botão "Adicionar localização" usado nos formulários. Devolve { pegar() } com o valor escolhido.
+function botaoLocal(el, inicial = null) {
+  let local = inicial;
+  const desenhar = (carregando = false) => {
+    el.classList.toggle('ok', !!local);
+    el.innerHTML = carregando
+      ? `${ic('local')}<span>Pegando a localização…<small>Aguarde o GPS</small></span>`
+      : local
+        ? `${ic('local')}<span>Localização salva<small>${esc(textoLocal(local))}${local.prec ? ' · precisão ' + local.prec + ' m' : ''}</small></span><i class="x" data-tirar aria-label="Tirar">${ic('x')}</i>`
+        : `${ic('local')}<span>Adicionar localização<small>Salva o ponto onde você está agora</small></span>`;
+  };
+  el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-tirar]')) { local = null; desenhar(); return; }
+    if (local) { abrirMapa(local); return; }
+    desenhar(true);
+    try { local = await pegarLocal(); vibrar(); } catch (err) { aviso(err.message); }
+    desenhar();
+  });
+  desenhar();
+  return { pegar: () => local };
+}
+async function adicionarLocalMsg(c, l, textoMsg = 'Localização') {
+  const m = { id: novoId(), conversaId: c.id, tipo: 'local', local: l, texto: textoMsg, criada: Date.now() };
+  await gravar('mensagens', m);
+  return m;
+}
+async function salvarLocalAtual() {
+  const c = atual;
+  if (!c) return;
+  aviso('Pegando a localização…');
+  let l;
+  try { l = await pegarLocal(); } catch (e) { aviso(e.message); return; }
+  c.local = l;
+  c.atualizada = Date.now();
+  await adicionarLocalMsg(c, l);
+  await gravar('conversas', limpa(c));
+  vibrar();
+  if (atual === c) await desenharConversa();
+  aviso('Localização salva na conversa');
+}
+
 /* ---------- Nova conversa ---------- */
 function novaConversa(arquivosIniciais = []) {
   let arquivos = [...arquivosIniciais];
   const corpo = abrirFolha(`
-    <h3>Nova conversa</h3>
-    <label class="campo"><span>Nome (ex.: Conta de luz, Terreno, Receita do médico)</span>
-      <input id="ncTitulo" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
-    <div id="ncPrevia" class="previa"></div>
-    <div class="escolher-foto">
-      <button class="btn" data-de="camera">${ic('camera')}Tirar foto</button>
-      <button class="btn" data-de="galeria">${ic('imagem')}Galeria ou print</button>
+    <h3>Iniciar nova conversa</h3>
+    <label class="campo"><span>Nome</span>
+      <input id="ncTitulo" maxlength="80" autocomplete="off" enterkeyhint="next" placeholder="Ex.: Maria do Carmo, Terreno, Conta de luz"></label>
+    <label class="campo"><span>Telefone</span>
+      <input id="ncTel" type="tel" inputmode="tel" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="(68) 99999-9999"></label>
+    <div class="bloco"><span>Localização</span><button type="button" class="btn-local" id="ncLocal"></button></div>
+    <div class="bloco"><span>Imagem</span>
+      <div class="zona-imagem">
+        <div id="ncPrevia" class="previa"></div>
+        <div class="escolher-foto">
+          <button class="btn" data-de="camera">${ic('camera')}Tirar foto</button>
+          <button class="btn" data-de="galeria">${ic('imagem')}Anexar imagem</button>
+        </div>
+      </div>
     </div>
     <label class="campo"><span>Informações (opcional)</span>
-      <textarea id="ncInfo" rows="3" placeholder="Endereço, telefone, valor, observações…"></textarea></label>
+      <textarea id="ncInfo" rows="2" placeholder="Endereço, valor, observações…"></textarea></label>
     <div class="botoes"><button class="btn" data-cancelar>Cancelar</button><button class="btn btn--pri" data-criar>Criar</button></div>`);
+  const loc = botaoLocal($('#ncLocal', corpo));
   const previa = $('#ncPrevia', corpo);
   const desenharPrevia = () => {
     previa.innerHTML = '';
+    previa.hidden = !arquivos.length;
     arquivos.forEach((a, i) => {
       const u = URL.createObjectURL(a);
       const d = document.createElement('div');
@@ -335,14 +432,18 @@ function novaConversa(arquivosIniciais = []) {
   }));
   $('[data-cancelar]', corpo).addEventListener('click', fecharFolha);
   $('[data-criar]', corpo).addEventListener('click', async () => {
-    const titulo = $('#ncTitulo', corpo).value.trim() || (arquivos.length ? 'Fotos de ' + nomeDia(Date.now()).toLowerCase() : '');
+    const telefone = $('#ncTel', corpo).value.trim();
+    const titulo = $('#ncTitulo', corpo).value.trim() || telefone || (arquivos.length ? 'Fotos de ' + nomeDia(Date.now()).toLowerCase() : '');
     if (!titulo) { $('#ncTitulo', corpo).focus(); aviso('Dê um nome para a conversa'); return; }
     const info = $('#ncInfo', corpo).value.trim();
+    const local = loc.pegar();
     corpo.innerHTML = '<div class="carregando">Guardando…</div>';
     const agora = Date.now();
-    const c = { id: novoId(), titulo, info, criada: agora, atualizada: agora, fixadas: [] };
+    const c = { id: novoId(), titulo, telefone, info, criada: agora, atualizada: agora, fixadas: [] };
+    if (local) c.local = local;
     await gravar('conversas', c);
     await adicionarFotos(c, arquivos, '', true);
+    if (local) { await adicionarLocalMsg(c, local); await gravar('conversas', limpa(c)); }
     fecharFolha();
     await recarregarConversas();
     desenharLista();
@@ -408,8 +509,15 @@ async function desenharConversa(rolarFim = true) {
 
   // Informações da conversa
   const info = $('#infoCard');
-  info.hidden = !c.info;
-  if (c.info) info.innerHTML = `${ic('info')}<span>${esc(c.info)}</span>`;
+  const chips = [];
+  if (c.telefone) {
+    chips.push(`<button data-acao="ligar">${ic('telefone')}<span>${esc(c.telefone)}</span></button>`);
+    chips.push(`<button data-acao="whats">${ic('whats')}<span>WhatsApp</span></button>`);
+  }
+  if (c.local) chips.push(`<button data-acao="mapa">${ic('local')}<span>Ver no mapa</span></button>`);
+  info.hidden = !c.info && !chips.length;
+  info.innerHTML = (c.info ? `<button class="info-card__txt" data-acao="info">${ic('info')}<span>${esc(c.info)}</span></button>` : '')
+    + (chips.length ? `<div class="contato">${chips.join('')}</div>` : '');
 
   await desenharFixadas();
 
@@ -437,6 +545,9 @@ function htmlMsg(m) {
   if (m.tipo === 'foto') {
     const prop = m.w && m.h ? `style="aspect-ratio:${m.w}/${m.h}"` : '';
     return `<div class="msg msg--foto" data-id="${m.id}"><img data-foto="${m.fotoId}" alt="Foto" ${prop}>${chip}${m.texto ? `<div class="msg__txt">${esc(m.texto)}</div>` : ''}${pe}</div>`;
+  }
+  if (m.tipo === 'local' && m.local) {
+    return `<div class="msg msg--local" data-id="${m.id}"><div class="mapa-mini"><span class="pin">${ic('local')}</span><span><b>${esc(m.texto || 'Localização')}</b><small>${esc(textoLocal(m.local))}${m.local.prec ? ' · ±' + m.local.prec + ' m' : ''}</small><small>Toque para abrir no mapa</small></span></div>${chip}${pe}</div>`;
   }
   return `<div class="msg" data-id="${m.id}">${chip}<div class="msg__txt">${esc(m.texto)}</div>${pe}</div>`;
 }
@@ -473,21 +584,36 @@ $('#fixadasMini').addEventListener('click', async () => { atual.recolhida = fals
 
 $('#btnVoltar').addEventListener('click', () => voltar());
 $('#cabConversa').addEventListener('click', () => editarInfo());
-$('#infoCard').addEventListener('click', () => editarInfo());
+$('#infoCard').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-acao]');
+  if (!b || !atual) return;
+  const a = b.dataset.acao;
+  if (a === 'ligar') ligar(atual.telefone);
+  else if (a === 'whats') whats(atual.telefone);
+  else if (a === 'mapa') abrirMapa(atual.local, atual.titulo);
+  else editarInfo();
+});
 
 function editarInfo() {
   const c = atual;
   const corpo = abrirFolha(`
     <h3>Informações da conversa</h3>
     <label class="campo"><span>Nome</span><input id="eiTitulo" maxlength="80" value="${esc(c.titulo)}"></label>
+    <label class="campo"><span>Telefone</span><input id="eiTel" type="tel" inputmode="tel" maxlength="20" value="${esc(c.telefone || '')}" placeholder="(68) 99999-9999"></label>
+    <div class="bloco"><span>Localização</span><button type="button" class="btn-local" id="eiLocal"></button></div>
     <label class="campo"><span>Informações (aparecem no topo da conversa)</span>
-      <textarea id="eiInfo" rows="5" placeholder="Endereço, telefone, valor, observações…">${esc(c.info || '')}</textarea></label>
+      <textarea id="eiInfo" rows="4" placeholder="Endereço, valor, observações…">${esc(c.info || '')}</textarea></label>
     <p class="sub">Criada em ${esc(nomeDia(c.criada))} às ${hora(c.criada)}.</p>
     <div class="botoes"><button class="btn" data-cancelar>Cancelar</button><button class="btn btn--pri" data-salvar>Salvar</button></div>`);
+  const loc = botaoLocal($('#eiLocal', corpo), c.local || null);
   $('[data-cancelar]', corpo).addEventListener('click', fecharFolha);
   $('[data-salvar]', corpo).addEventListener('click', async () => {
     c.titulo = $('#eiTitulo', corpo).value.trim() || c.titulo;
+    c.telefone = $('#eiTel', corpo).value.trim();
     c.info = $('#eiInfo', corpo).value.trim();
+    const l = loc.pegar();
+    if (l && (!c.local || l.quando !== c.local.quando)) await adicionarLocalMsg(c, l);
+    if (l) c.local = l; else delete c.local;
     c.atualizada = Date.now();
     await gravar('conversas', limpa(c));
     fecharFolha();
@@ -498,21 +624,25 @@ function editarInfo() {
 $('#btnMenuConversa').addEventListener('click', () => {
   const c = atual;
   menu(c.titulo, [
-    { ic: 'info', txt: 'Nome e informações', acao: editarInfo },
+    { ic: 'info', txt: 'Nome, telefone e informações', acao: editarInfo },
     { ic: 'imagem', txt: 'Adicionar fotos da galeria', acao: () => anexar('galeria') },
+    { ic: 'local', txt: 'Salvar minha localização atual', acao: salvarLocalAtual },
     { ic: 'enviar', txt: 'Enviar as anotações (texto)', acao: () => compartilharTexto(textoDaConversa(c)) },
     { ic: 'lixo', txt: 'Apagar conversa', perigo: true, acao: apagarConversa },
   ]);
 });
 function textoDaConversa(c) {
   const linhas = [`📌 ${c.titulo}`];
+  if (c.telefone) linhas.push(`📞 ${c.telefone}`);
+  if (c.local) linhas.push(`📍 ${linkMapa(c.local)}`);
   if (c.info) linhas.push(c.info);
   let dia = '';
   for (const m of msgsAtual) {
     const k = chaveDia(m.criada);
     if (k !== dia) { dia = k; linhas.push('', `— ${nomeDia(m.criada)} —`); }
-    const pre = m.tipo === 'foto' ? '📷 ' : '';
-    linhas.push(`${hora(m.criada)} ${pre}${m.data ? '[📅 ' + dataEvento(m.data) + '] ' : ''}${m.texto || (m.tipo === 'foto' ? 'Foto' : '')}`);
+    const pre = m.tipo === 'foto' ? '📷 ' : m.tipo === 'local' ? '📍 ' : '';
+    const extra = m.tipo === 'local' && m.local ? ' ' + linkMapa(m.local) : '';
+    linhas.push(`${hora(m.criada)} ${pre}${m.data ? '[📅 ' + dataEvento(m.data) + '] ' : ''}${m.texto || (m.tipo === 'foto' ? 'Foto' : '')}${extra}`);
   }
   return linhas.join('\n');
 }
@@ -569,8 +699,8 @@ async function enviar() {
   const t = texto.value.trim();
   if (editando) {
     const m = editando;
-    if (!t && m.tipo !== 'foto') { aviso('A anotação está vazia'); return; }
-    m.texto = t; m.data = dataEscolhida; m.editada = true;
+    if (!t && m.tipo === 'texto') { aviso('A anotação está vazia'); return; }
+    m.texto = t || (m.tipo === 'local' ? 'Localização' : ''); m.data = dataEscolhida; m.editada = true;
     await gravar('mensagens', m);
     limparCompor();
     await desenharConversa(false);
@@ -592,9 +722,10 @@ $('#btnEnviar').addEventListener('mousedown', (e) => e.preventDefault());
 
 /* ---------- Anexar foto ---------- */
 $('#btnAnexar').addEventListener('click', () => {
-  menu('Adicionar foto', [
+  menu('Adicionar', [
     { ic: 'camera', txt: 'Tirar foto', acao: () => anexar('camera') },
     { ic: 'imagem', txt: 'Galeria ou print', acao: () => anexar('galeria') },
+    { ic: 'local', txt: 'Localização atual', acao: salvarLocalAtual },
   ]);
 });
 async function anexar(deOnde, prontos = null) {
@@ -651,6 +782,7 @@ box.addEventListener('click', (e) => {
   const m = msgsAtual.find((x) => x.id === el.dataset.id);
   if (!m) return;
   if (m.tipo === 'foto' && e.target.tagName === 'IMG') abrirVisor(m);
+  else if (m.tipo === 'local' && e.target.closest('.mapa-mini')) abrirMapa(m.local, atual.titulo);
   else opcoesMsg(m.id);
 });
 
@@ -662,11 +794,17 @@ function opcoesMsg(id) {
   const ops = [];
   if (foto) ops.push({ ic: 'ver', txt: 'Ver foto', acao: () => abrirVisor(m) });
   if (foto) ops.push({ ic: 'pino', txt: fixada ? 'Tirar do topo' : 'Fixar no topo', acao: () => alternarFixada(m) });
-  ops.push({ ic: 'editar', txt: foto ? 'Editar legenda' : 'Editar', acao: () => editarMsg(m) });
+  const local = m.tipo === 'local' && m.local;
+  if (local) {
+    ops.push({ ic: 'local', txt: 'Abrir no mapa', acao: () => abrirMapa(m.local, atual.titulo) });
+    ops.push({ ic: 'enviar', txt: 'Enviar a localização', acao: () => compartilharTexto(`📍 ${atual.titulo}\n${linkMapa(m.local)}`) });
+    ops.push({ ic: 'copiar', txt: 'Copiar link do mapa', acao: () => copiar(linkMapa(m.local)) });
+  }
+  ops.push({ ic: 'editar', txt: foto ? 'Editar legenda' : local ? 'Editar o nome do local' : 'Editar', acao: () => editarMsg(m) });
   ops.push({ ic: 'data', txt: m.data ? 'Mudar a data' : 'Pôr uma data', acao: () => { paraDataDe = m; abrirCalendario(m.data); } });
   if (m.data) ops.push({ ic: 'semdata', txt: 'Tirar a data', acao: async () => { m.data = ''; await gravar('mensagens', m); desenharConversa(false); } });
-  if (m.texto) ops.push({ ic: 'copiar', txt: 'Copiar texto', acao: () => copiar(m.texto) });
-  ops.push({ ic: 'enviar', txt: 'Enviar', acao: () => (foto ? compartilharFoto(m) : compartilharTexto(m.texto)) });
+  if (m.texto && !local) ops.push({ ic: 'copiar', txt: 'Copiar texto', acao: () => copiar(m.texto) });
+  if (!local) ops.push({ ic: 'enviar', txt: 'Enviar', acao: () => (foto ? compartilharFoto(m) : compartilharTexto(m.texto)) });
   ops.push({ ic: 'lixo', txt: 'Apagar', perigo: true, acao: () => apagarMsg(m) });
   menu(`${nomeDia(m.criada)}, ${hora(m.criada)}`, ops);
 }
@@ -675,7 +813,7 @@ function editarMsg(m) {
   texto.value = m.texto || '';
   dataEscolhida = m.data || '';
   mostrarData();
-  $('#comporAvisoTxt').textContent = m.tipo === 'foto' ? 'Editando a legenda da foto' : 'Editando a anotação';
+  $('#comporAvisoTxt').textContent = m.tipo === 'foto' ? 'Editando a legenda da foto' : m.tipo === 'local' ? 'Editando o nome do local' : 'Editando a anotação';
   $('#comporAviso').hidden = false;
   ajustarAltura();
   texto.focus();

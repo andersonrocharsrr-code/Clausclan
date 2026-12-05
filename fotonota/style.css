@@ -182,7 +182,7 @@ input, textarea { font: inherit; color: var(--txt); }
   border-radius: 18px; background: var(--sup); border: 1px solid var(--borda); font-size: 14px; color: var(--txt);
 }
 .info-card .i { width: 19px; height: 19px; color: var(--acento); margin-top: 1px; }
-.info-card span { flex: 1; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.info-card__txt span { flex: 1; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---------- Anotações ---------- */
 .msgs { flex: 1; overflow-y: auto; padding: 6px 12px 14px; display: flex; flex-direction: column; gap: 6px; overscroll-behavior: contain; }
@@ -386,3 +386,41 @@ input, textarea { font: inherit; color: var(--txt); }
 .campo--valor em { position: absolute; left: 14px; bottom: 14px; font-style: normal; color: var(--txt2); font-weight: 700; }
 
 .previa img { cursor: zoom-in; }
+
+/* ---------- Contato: telefone, localização e informações ---------- */
+.info-card { flex-direction: column; align-items: stretch; gap: 8px; cursor: default; }
+.info-card__txt { display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%; }
+.contato { display: flex; flex-wrap: wrap; gap: 8px; }
+.contato button {
+  display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px 0 10px; border-radius: 999px;
+  background: var(--sup2); border: 1px solid var(--borda); font-size: 13.5px; font-weight: 600; max-width: 100%;
+}
+.contato button .i { width: 16px; height: 16px; color: var(--a1); }
+.contato button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.contato button:active { transform: scale(.96); }
+.bloco { margin-bottom: 14px; }
+.bloco > span { display: block; font-size: 12.5px; font-weight: 600; color: var(--txt2); margin: 0 4px 6px; }
+.btn-local {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; text-align: left;
+  background: var(--sup2); border: 1px solid var(--borda); font-weight: 600; font-size: 15px;
+}
+.btn-local .i { color: var(--a1); }
+.btn-local small { display: block; color: var(--txt2); font-weight: 500; font-size: 12.5px; }
+.btn-local span { flex: 1; }
+.btn-local.ok { border-color: rgba(255, 140, 71, .45); background: var(--acento-suave); }
+.btn-local .x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .25); }
+.btn-local .x .i { width: 15px; height: 15px; color: var(--txt); }
+.zona-imagem { border: 1.5px dashed var(--sup3); border-radius: 18px; padding: 12px; }
+.zona-imagem .escolher-foto { margin-bottom: 0; }
+.zona-imagem .previa { margin-bottom: 12px; }
+.msg--local { padding: 4px; background: var(--sup); min-width: 230px; }
+.mapa-mini {
+  display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px 16px 4px 16px; text-align: left; width: 100%;
+  background: radial-gradient(circle at 20% 30%, rgba(255, 176, 84, .22), transparent 60%), repeating-linear-gradient(45deg, var(--sup2) 0 10px, var(--sup3) 10px 11px);
+}
+.mapa-mini .pin { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--grad); color: #1d0f05; flex: none; box-shadow: 0 6px 16px rgba(255, 106, 61, .35); }
+.mapa-mini .pin .i { width: 22px; height: 22px; stroke-width: 2.2; }
+.mapa-mini b { display: block; font-size: 15px; }
+.mapa-mini small { display: block; color: var(--txt2); font-size: 12px; }
+.msg--local .msg__txt { padding: 6px 8px 0; }
+.msg--local .msg__pe { padding: 0 8px 3px; }

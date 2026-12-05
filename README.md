@@ -549,8 +549,10 @@ Sem o segredo (ou fora do `main`) sai um APK de teste em "Artifacts" na execuç�
 
 # Clipper — fotos e prints fixados em conversas, com anotações (`fotonota/` e `fotonota-android/`)
 
-- **Conversas**: cada assunto vira uma conversa (ex.: "Conta de luz", "Terreno do sítio"), com nome e
-  **informações** (endereço, telefone, valor…) que aparecem no topo.
+- **Conversas**: cada assunto vira uma conversa (ex.: "Conta de luz", "Terreno do sítio"). Ao iniciar uma conversa
+  há **nome, telefone, Adicionar localização** (o GPS salva o ponto onde a pessoa está, `@capacitor/geolocation`),
+  **imagem** (tirar foto ou anexar) e informações. No topo da conversa ficam os botões **ligar, WhatsApp e Ver no mapa**;
+  pelo 📷 ou pelo menu ⋮ dá para salvar a localização atual a qualquer hora (vira um cartão "📍 Localização" na conversa).
 - **📌 Foto fixada**: a primeira foto ou print fica fixada no topo da conversa; dá para fixar várias (desliza
   para o lado), recolher para ganhar espaço e tocar para ver em tela cheia com zoom (pinça ou dois toques).
 - **Anotações com data**: embaixo, como num chat, cada anotação guarda dia e hora; o **📅** põe uma data
