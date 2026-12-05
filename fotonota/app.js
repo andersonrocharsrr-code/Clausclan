@@ -746,12 +746,17 @@ const vz = { s: 1, x: 0, y: 0 };
 const pontos = new Map();
 let gesto = null, ultimoToque = 0, moveu = false;
 let ignorarPop = false; // o próximo "voltar" do histórico foi feito pelo próprio app
-async function abrirVisor(m) {
+async function abrirVisor(m, urlPronta = '') {
   visorMsg = m;
   const v = $('#visor');
   const img = $('#visorImg');
-  img.src = await urlFoto(m.fotoId);           // miniatura na hora…
-  urlFoto(m.fotoId, false).then((u) => { if (visorMsg === m) img.src = u; }); // …e a foto inteira em seguida
+  if (urlPronta) img.src = urlPronta;          // foto escolhida agora, ainda não guardada
+  else {
+    img.src = await urlFoto(m.fotoId);           // miniatura na hora…
+    urlFoto(m.fotoId, false).then((u) => { if (visorMsg === m) img.src = u; }); // …e a foto inteira em seguida
+  }
+  $('#visorCompartilhar').hidden = !m.fotoId;
+  $('.visor__acoes').hidden = !!m.soVer && !m.fotoId;
   v.hidden = false;
   v.classList.remove('limpo');
   zoomReset();
@@ -760,6 +765,14 @@ async function abrirVisor(m) {
 }
 function atualizarVisor() {
   const m = visorMsg;
+  // Comprovante das abas (Pagas adiantadas…): só ver e enviar.
+  for (const id of ['#visorFixar', '#visorLegendaBtn', '#visorApagar']) $(id).hidden = !!m.soVer;
+  if (m.soVer) {
+    $('#visorInfo').textContent = m.titulo;
+    $('#visorLegenda').hidden = !m.texto;
+    $('#visorLegenda').textContent = m.texto || '';
+    return;
+  }
   const fixada = (atual.fixadas || []).includes(m.fotoId);
   $('#visorInfo').textContent = `${nomeDia(m.criada)}, ${hora(m.criada)}${m.data ? ' · ' + dataEvento(m.data) : ''}`;
   $('#visorLegenda').hidden = !m.texto;
@@ -860,8 +873,8 @@ $('#visorLegendaBtn').addEventListener('click', () => {
 
 /* ================= Voltar (botão do Android e do navegador) ================= */
 function voltar() {
-  if (fecharFolha()) return true;
   if (!$('#visor').hidden) { fecharVisor(); return true; }
+  if (fecharFolha()) return true;
   if (editando) { limparCompor(); return true; }
   if (atual) {
     if (history.state && history.state.conversa) history.back();
@@ -1035,9 +1048,18 @@ $('#registros').addEventListener('click', async (e) => {
   const b = e.target.closest('.reg');
   if (!b) return;
   const r = await pegar('registros', b.dataset.id);
-  if (r) editarRegistro(r.secao, r);
+  if (!r) return;
+  if (e.target.closest('.reg__data.foto')) verComprovante(r);   // tocar na foto abre o comprovante
+  else editarRegistro(r.secao, r);
 });
 
+// Comprovante em tela cheia (com zoom), por cima do formulário ou da lista.
+function verComprovante(r) {
+  if (!r.fotoId) return;
+  abrirVisor({ soVer: true, id: r.id, fotoId: r.fotoId, criada: r.criada || Date.now(),
+    titulo: `${r.nome || 'Comprovante'}${r.data ? ' · ' + dataEvento(r.data) : ''} · ${dinheiro(r.valor)}`,
+    texto: r.obs || '' });
+}
 // Formulário: nome, data, valor, observação e foto (comprovante) opcional.
 async function editarRegistro(secao, reg = null, arquivoInicial = null) {
   const sec = SECOES[secao];
@@ -1071,7 +1093,12 @@ async function editarRegistro(secao, reg = null, arquivoInicial = null) {
     else if (r.fotoId && !tirarFoto) u = await urlFoto(r.fotoId, false);
     previa.innerHTML = u ? `<div><img src="${u}" alt="Comprovante"><button aria-label="Tirar a foto">${ic('x')}</button></div>` : '';
     const x = $('button', previa);
-    if (x) x.addEventListener('click', () => { arquivo = null; tirarFoto = true; desenharPrevia(); });
+    if (x) x.addEventListener('click', (ev) => { ev.stopPropagation(); arquivo = null; tirarFoto = true; desenharPrevia(); });
+    const im = $('img', previa);
+    if (im) im.addEventListener('click', () => {
+      const salva = !arquivo && r.fotoId;   // já guardada: dá para enviar também
+      abrirVisor({ soVer: true, id: r.id, fotoId: salva ? r.fotoId : '', criada: r.criada || Date.now(), titulo: 'Comprovante', texto: '' }, u);
+    });
   };
   desenharPrevia();
   $$('[data-de]', corpo).forEach((b) => b.addEventListener('click', async () => {

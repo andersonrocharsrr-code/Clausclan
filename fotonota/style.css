@@ -351,7 +351,6 @@ input, textarea { font: inherit; color: var(--txt); }
   position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 14px;
   border-radius: 22px; background: var(--sup); border: 1px solid var(--borda); animation: aparece .3s;
 }
-.total::before { content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%; background: var(--grad); opacity: .14; }
 .total__ic { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--grad); color: #1d0f05; flex: none; }
 .total__ic .i { width: 24px; height: 24px; stroke-width: 2.2; }
 .total__txt { flex: 1; min-width: 0; }
@@ -385,3 +384,5 @@ input, textarea { font: inherit; color: var(--txt); }
 .campo--valor { position: relative; }
 .campo--valor input { padding-left: 42px; font-weight: 700; font-size: 18px; }
 .campo--valor em { position: absolute; left: 14px; bottom: 14px; font-style: normal; color: var(--txt2); font-weight: 700; }
+
+.previa img { cursor: zoom-in; }
