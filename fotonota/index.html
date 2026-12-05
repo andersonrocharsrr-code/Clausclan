@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <!-- Ícones (traço fino, usados com <svg><use href="#i-nome"/></svg>) -->
@@ -38,6 +38,9 @@
       <symbol id="i-conversa" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
       <symbol id="i-recolher" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
       <symbol id="i-expandir" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+      <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+      <symbol id="i-pago" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></symbol>
+      <symbol id="i-brinde" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
       <symbol id="i-ajuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
     </defs>
   </svg>
@@ -51,12 +54,23 @@
       </div>
       <button id="btnMenuLista" class="icone" aria-label="Mais opções"><svg class="i"><use href="#i-mais"/></svg></button>
     </header>
+    <nav id="abas" class="abas" role="tablist">
+      <button data-aba="conversas" role="tab"><svg class="i"><use href="#i-conversa"/></svg>Conversas</button>
+      <button data-aba="adiantadas" role="tab"><svg class="i"><use href="#i-relogio"/></svg>Pagas adiantadas</button>
+      <button data-aba="pepinos" role="tab"><svg class="i"><use href="#i-pago"/></svg>Pepinos pagos</button>
+      <button data-aba="brindes" role="tab"><svg class="i"><use href="#i-brinde"/></svg>Brindes</button>
+    </nav>
     <div class="rolagem" id="rolagemLista">
       <label class="busca">
         <svg class="i"><use href="#i-busca"/></svg>
         <input id="busca" type="search" placeholder="Procurar em tudo" autocomplete="off">
+        <datalist id="nomesUsados"></datalist>
       </label>
       <ul id="lista" class="grade"></ul>
+      <div id="painelRegistros" hidden>
+        <div id="totalRegistros" class="total"></div>
+        <div id="registros" class="registros"></div>
+      </div>
       <div id="vazio" class="vazio" hidden>
         <div class="vazio__arte">
           <div class="vazio__foto f1"></div>
@@ -147,6 +161,6 @@
   <input id="arqBackup" type="file" accept="application/json,.json" hidden>
   <input id="inData" type="date" class="data-oculta" tabindex="-1" aria-hidden="true">
 
-  <script src="app.js?v=3" type="module"></script>
+  <script src="app.js?v=4" type="module"></script>
 </body>
 </html>

@@ -334,3 +334,54 @@ input, textarea { font: inherit; color: var(--txt); }
   max-width: 90vw; text-align: center; white-space: nowrap; animation: avisoEntra .35s var(--mola);
 }
 @keyframes avisoEntra { from { opacity: 0; transform: translate(-50%, 12px) scale(.95); } }
+
+/* ---------- Abas e seções (Pagas adiantadas, Pepinos pagos, Brindes) ---------- */
+.abas {
+  flex: none; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 14px 10px;
+}
+.abas::-webkit-scrollbar { display: none; }
+.abas button {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px 0 11px;
+  border-radius: 999px; background: var(--sup); border: 1px solid var(--borda); color: var(--txt2);
+  font-size: 14px; font-weight: 600; transition: background .2s, color .2s, border-color .2s;
+}
+.abas button .i { width: 17px; height: 17px; }
+.abas button.on { background: var(--grad); color: #1d0f05; border-color: transparent; box-shadow: 0 6px 18px rgba(255, 106, 61, .3); }
+.total {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 14px;
+  border-radius: 22px; background: var(--sup); border: 1px solid var(--borda); animation: aparece .3s;
+}
+.total::before { content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%; background: var(--grad); opacity: .14; }
+.total__ic { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--grad); color: #1d0f05; flex: none; }
+.total__ic .i { width: 24px; height: 24px; stroke-width: 2.2; }
+.total__txt { flex: 1; min-width: 0; }
+.total__txt small { display: block; color: var(--txt2); font-size: 13px; font-weight: 600; }
+.total__txt b { display: block; font-size: 28px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
+.total__txt span { color: var(--txt2); font-size: 13px; }
+.registros { display: flex; flex-direction: column; gap: 8px; }
+.mes { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 4px 2px; color: var(--txt2); font-size: 13px; font-weight: 700; }
+.mes b { color: var(--txt); font-weight: 700; }
+.reg {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 18px; text-align: left; width: 100%;
+  background: var(--sup); border: 1px solid var(--borda); animation: cartaoEntra .35s var(--mola) both; transition: transform .15s;
+}
+.reg:active { transform: scale(.98); }
+.reg__data { width: 48px; height: 48px; border-radius: 14px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--sup2); line-height: 1.05; }
+.reg__data b { font-size: 19px; font-weight: 800; }
+.reg__data small { font-size: 11px; color: var(--txt2); text-transform: uppercase; font-weight: 700; }
+.reg__data.foto { padding: 0; overflow: hidden; position: relative; }
+.reg__data.foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.reg__data.foto b, .reg__data.foto small { position: relative; color: #fff; text-shadow: 0 1px 4px #000; }
+.reg__data.foto::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .35); }
+.reg__data.foto b, .reg__data.foto small { z-index: 1; }
+.reg__meio { flex: 1; min-width: 0; }
+.reg__meio b { display: block; font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reg__meio small { display: block; color: var(--txt2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reg__valor { font-weight: 800; font-size: 16px; color: var(--a1); white-space: nowrap; }
+.registros .vazio-sec { text-align: center; color: var(--txt2); padding: 30px 20px; font-size: 14.5px; }
+.registros .vazio-sec .i { width: 38px; height: 38px; color: var(--txt3); stroke-width: 1.5; display: block; margin: 0 auto 10px; }
+.linha2 { display: flex; gap: 10px; }
+.linha2 .campo { flex: 1; min-width: 0; }
+.campo--valor { position: relative; }
+.campo--valor input { padding-left: 42px; font-weight: 700; font-size: 18px; }
+.campo--valor em { position: absolute; left: 14px; bottom: 14px; font-style: normal; color: var(--txt2); font-weight: 700; }
