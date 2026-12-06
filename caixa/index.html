@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Caixa">
-  <link rel="stylesheet" href="style.css?v=99">
+  <link rel="stylesheet" href="style.css?v=100">
 </head>
 <body>
   <!-- Introdução ao abrir: a maquininha imprime a nota do fechamento, o carimbo "FECHADO" bate e aparece o nome. Um toque pula. -->
@@ -191,7 +191,7 @@
             <input data-f="vale2" enterkeyhint="done" data-money inputmode="decimal" placeholder="2º vale" aria-label="Vale adiantado (2º)">
           </div>
         </div>
-        <label>Salário <small>(só entra se preencher)</small><input data-f="salario" enterkeyhint="done" data-money inputmode="decimal" placeholder="Em branco = não entra"></label>
+        <label>Salário <small>(só entra se preencher)</small><input data-f="salario" enterkeyhint="done" data-money inputmode="decimal" placeholder="Em branco = não entra"><small class="salario-bonus" id="salarioBonus" hidden></small></label>
         <label>Mecânica<input data-f="mecanica" enterkeyhint="done" data-money inputmode="decimal"></label>
         <label>Despesas supervisor<input data-f="despSupervisor" enterkeyhint="done" data-money inputmode="decimal"></label>
         <label>Excedido da despesa<input data-f="excedido" enterkeyhint="done" data-money inputmode="decimal"></label>
@@ -890,6 +890,24 @@
       <span class="guia-cartao-seta">›</span>
     </button>
     <p class="muted small guia-obs">📶 O vídeo precisa de internet para assistir.</p>
+    <button type="button" class="guia-cartao" id="btnAtivarBonus">
+      <span class="guia-cartao-ico">🎁</span>
+      <span><b>Ativar bônus</b><small>R$ 200,00 somado ao salário da semana que você escolher</small></span>
+      <span class="guia-cartao-seta">›</span>
+    </button>
+    <button type="button" class="guia-cartao" id="btnRemoverBonus" hidden>
+      <span class="guia-cartao-ico">🗑</span>
+      <span><b>Remover bônus</b><small id="bonusAtivos"></small></span>
+      <span class="guia-cartao-seta">›</span>
+    </button>
+    <form method="dialog" class="row-actions"><button class="btn" value="ok">Fechar</button></form>
+  </dialog>
+
+  <!-- ⚙ → Ativar bônus: escolhe a semana; ⚙ → Remover bônus: tira o de uma semana -->
+  <dialog id="dlgBonus" class="dlg-remover">
+    <h2 id="bonusTitulo">🎁 Bônus de R$ 200,00</h2>
+    <p class="muted" id="bonusTxt"></p>
+    <div id="bonusSemanas"></div>
     <form method="dialog" class="row-actions"><button class="btn" value="ok">Fechar</button></form>
   </dialog>
 
@@ -1101,6 +1119,6 @@
   <script src="vendor/nacl-fast.min.js?v=1"></script>
   <script src="licenca-config.js?v=2"></script>
   <script src="versao-app.js?v=1"></script>
-  <script type="module" src="app.js?v=126"></script>
+  <script type="module" src="app.js?v=127"></script>
 </body>
 </html>
