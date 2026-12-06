@@ -7,6 +7,7 @@ const KEY_ATUAL = 'caixa.atual';
 const KEY_SALVOS = 'caixa.salvos';
 const KEY_API = 'caixa.apiKey';
 const KEY_MODO = 'caixa.modoLeitura';
+const KEY_BONUS = 'caixa.bonus'; // semanas com bônus de R$ 200,00 no salário: ['2026-12-07', …] (a segunda-feira)
 const KEY_REL = 'caixa.relatorio'; // placa, modelo, locadora, km e supervisor: valem para todas as semanas
 // Como ler as fotos: 'gratis' (no celular, sem custo, só texto impresso) ou IA Claude (paga, lê letra de mão).
 const MODOS = {
@@ -207,6 +208,16 @@ function semanaPagamento(s) {
 const tipoDeposito = (s) => (semanaPagamento(s) ? 'empresa' : 'banco');
 
 
+/* ---------- bônus de R$ 200,00 no salário ---------- */
+const BONUS = 200;
+const semanasBonus = () => ls.get(KEY_BONUS, []);
+const bonusDe = (s) => (s?.data && semanasBonus().includes(semanaDe(s.data).ini) ? BONUS : 0);
+// Salário escrito na folha e no resumo: o bônus fica marcado e somado com o salário.
+function textoSalario(s, c) {
+  if (!c.bonus) return `${R$(c.salario)}`;
+  return Number(s.salario) ? `${R$(c.salario)} (salário ${R$(s.salario)} + bônus ${R$(c.bonus)})` : `${R$(c.bonus)} (bônus)`;
+}
+
 function calcular(s = st) {
   const c = {};
   c.vPep5 = arred(s.foiCobrar * 0.05);
@@ -218,7 +229,10 @@ function calcular(s = st) {
   c.valorPepinos = numero(s.valorPepinos);
   c.valorDeixado = soma(s.feitas || []);
   c.recebimento = arred(c.notas25 + c.notas4050 + c.antecipados + c.extras + c.pepinoParcial);
-  c.despVendedor = arred(DESPESAS.reduce((t, k) => t + (Number(s[k]) || 0), 0));
+  // Bônus (⚙ → Ativar bônus): R$ 200,00 que entram junto com o salário na semana escolhida.
+  c.bonus = bonusDe(s);
+  c.salario = arred((Number(s.salario) || 0) + c.bonus);
+  c.despVendedor = arred(DESPESAS.reduce((t, k) => t + (Number(s[k]) || 0), 0) + c.bonus);
   c.pila = soma(s.pila);
   c.outros = soma(s.outros);
   c.obs = soma(s.obs);
@@ -252,6 +266,9 @@ function pintarTotais() {
       el.classList.toggle('pos', v === 0 && c.aDepositar > 0);
     }
   });
+  // Semana com bônus: aparece embaixo do salário, já somado.
+  $('#salarioBonus').hidden = !c.bonus;
+  if (c.bonus) $('#salarioBonus').textContent = `🎁 + bônus ${R$(c.bonus)} = ${R$(c.salario)}`;
   // Quanto foi em cada tipo de depósito (é o que vai em cada campo da folha).
   const tipos = [['empresa', c.depEspecie], ['banco', c.depBanco], ['pix', c.depPix]].filter(([, v]) => v > 0);
   $('#depPorTipo').hidden = !tipos.length;
@@ -2131,7 +2148,10 @@ function resumo() {
   L.push('*Despesas*');
   const vales = [st.vale, st.vale2].filter((v) => Number(v));
   if (vales.length) L.push(`Vale adiantado: ${vales.map(R$).join(' / ')}`);
-  DESPESAS.filter((k) => k !== 'vale' && k !== 'vale2').forEach((k) => { if (st[k]) L.push(`${NOMES[k]}: ${R$(st[k])}`); });
+  DESPESAS.filter((k) => k !== 'vale' && k !== 'vale2').forEach((k) => {
+    if (k === 'salario') { if (c.salario) L.push(`Salário: ${textoSalario(st, c)}`); return; }
+    if (st[k]) L.push(`${NOMES[k]}: ${R$(st[k])}`);
+  });
   st.pila.forEach((o) => L.push(`Pila — ${o.tipo || 'despesa'}: ${R$(o.valor)}`));
   st.outros.forEach((o) => L.push(`Outros: ${o.desc || ''} ${R$(o.valor)}`));
   st.obs.forEach((o) => L.push(`OBS: ${o.desc || ''} ${R$(o.valor)}`));
@@ -2168,7 +2188,7 @@ function dadosCaixa() {
   const semanal = st.pila.filter(ehSemanal);
   const pilaResto = st.pila.filter((o) => !ehSemanal(o));
   const outros = [
-    ...(st.salario ? [comValor('Salário', st.salario)] : []),
+    ...(c.salario ? [comValor(c.bonus ? (Number(st.salario) ? 'Salário + bônus 200,00' : 'Bônus') : 'Salário', c.salario)] : []),
     // Pila (almoço, hotel…) vai somada numa linha só; o semanal fica separado. Escritos como no OBS: "410,00 (Despesa pila)".
     // Cada semanal na sua linha, com o nome que foi escrito: "350,00 (Semanal Francisco)".
     ...semanal.filter((o) => Number(o.valor)).map((o) => `${brl(o.valor)} (${(o.tipo || 'Semanal').trim()})`),
@@ -2992,6 +3012,56 @@ function abrirGuia() {
 // ⚙ abre o menu; o guia só abre quando toca em "Guia para fechamento de caixa".
 $('#btnConfig').addEventListener('click', () => $('#dlgMenuConfig').showModal());
 $('#btnAbrirGuia').addEventListener('click', () => { $('#dlgMenuConfig').close(); abrirGuia(); });
+// ⚙ → Ativar bônus: um cartão para cada semana (a do fechamento aberto, a anterior e a próxima).
+// ⚙ → Remover bônus: só aparece quando tem bônus ativo; tira o bônus da semana tocada.
+const dataCurta = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
+const nomeSemana = (ini) => `${dataCurta(ini)} a ${dataCurta(semanaDe(ini).fim)}`;
+// Cidade da semana: a do fechamento aberto ou a de um fechamento salvo daquela semana.
+function cidadeDaSemana(ini) {
+  const f = [st, ...ls.get(KEY_SALVOS, [])].find((x) => x?.data && semanaDe(x.data).ini === ini && String(x.cidade || '').trim());
+  return f ? f.cidade.trim() : '';
+}
+const semanaComCidade = (ini) => { const c = cidadeDaSemana(ini); return `${nomeSemana(ini)}${c ? ` · ${c}` : ''}`; };
+const maisDias = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return semanaDe(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`).ini; };
+function pintarMenuBonus() {
+  const lista = semanasBonus().slice().sort();
+  $('#btnRemoverBonus').hidden = !lista.length;
+  $('#bonusAtivos').textContent = lista.length ? `Ativo na semana ${lista.map(semanaComCidade).join(', ')}` : '';
+}
+function abrirBonus(remover) {
+  const atual = semanaDe(st.data).ini;
+  const ativos = semanasBonus();
+  const semanas = remover ? ativos.slice().sort() : [maisDias(atual, -7), atual, maisDias(atual, 7)];
+  $('#bonusTitulo').textContent = remover ? '🗑 Remover bônus' : '🎁 Bônus de R$ 200,00';
+  $('#bonusTxt').textContent = remover ? 'Toque na semana para tirar o bônus do salário.'
+    : 'Para qual semana vai o bônus? Ele é somado ao salário dessa semana.';
+  $('#bonusSemanas').innerHTML = semanas.map((ini) => {
+    const tem = ativos.includes(ini);
+    const cidade = cidadeDaSemana(ini);
+    const quando = (ini === atual ? 'Semana do fechamento aberto' : ini < atual ? 'Semana anterior' : 'Próxima semana') + (cidade ? ` · 📍 ${cidade}` : '');
+    return `<button type="button" class="guia-cartao" data-bonus="${ini}"${!remover && tem ? ' disabled' : ''}>
+      <span class="guia-cartao-ico">${remover ? '🗑' : tem ? '✅' : '📅'}</span>
+      <span><b>${nomeSemana(ini)}</b><small>${remover ? `Remover o bônus de R$ 200,00${cidade ? ` · 📍 ${cidade}` : ''}` : tem ? `Já tem bônus${cidade ? ` · 📍 ${cidade}` : ''}` : quando}</small></span>
+    </button>`;
+  }).join('');
+  $('#dlgBonus').dataset.remover = remover ? '1' : '';
+  $('#dlgMenuConfig').close();
+  $('#dlgBonus').showModal();
+}
+$('#bonusSemanas').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-bonus]');
+  if (!b || b.disabled) return;
+  const ini = b.dataset.bonus;
+  const remover = !!$('#dlgBonus').dataset.remover;
+  const lista = semanasBonus().filter((x) => x !== ini);
+  ls.set(KEY_BONUS, remover ? lista : [...lista, ini]);
+  $('#dlgBonus').close();
+  pintarTotais();
+  toast(remover ? `Bônus removido da semana ${semanaComCidade(ini)}.` : `Bônus de R$ 200,00 ativado na semana ${semanaComCidade(ini)}.`);
+});
+$('#btnAtivarBonus').addEventListener('click', () => abrirBonus(false));
+$('#btnRemoverBonus').addEventListener('click', () => abrirBonus(true));
+$('#btnConfig').addEventListener('click', pintarMenuBonus);
 // Vídeo explicativo: só carrega quando abre (vem da internet) e para quando fecha.
 const videoGuia = $('#videoGuia');
 $('#btnAbrirVideo').addEventListener('click', () => {
