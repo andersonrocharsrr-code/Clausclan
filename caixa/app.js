@@ -3016,11 +3016,17 @@ $('#btnAbrirGuia').addEventListener('click', () => { $('#dlgMenuConfig').close()
 // ⚙ → Remover bônus: só aparece quando tem bônus ativo; tira o bônus da semana tocada.
 const dataCurta = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
 const nomeSemana = (ini) => `${dataCurta(ini)} a ${dataCurta(semanaDe(ini).fim)}`;
+// Cidade da semana: a do fechamento aberto ou a de um fechamento salvo daquela semana.
+function cidadeDaSemana(ini) {
+  const f = [st, ...ls.get(KEY_SALVOS, [])].find((x) => x?.data && semanaDe(x.data).ini === ini && String(x.cidade || '').trim());
+  return f ? f.cidade.trim() : '';
+}
+const semanaComCidade = (ini) => { const c = cidadeDaSemana(ini); return `${nomeSemana(ini)}${c ? ` · ${c}` : ''}`; };
 const maisDias = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return semanaDe(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`).ini; };
 function pintarMenuBonus() {
   const lista = semanasBonus().slice().sort();
   $('#btnRemoverBonus').hidden = !lista.length;
-  $('#bonusAtivos').textContent = lista.length ? `Ativo na semana ${lista.map(nomeSemana).join(', ')}` : '';
+  $('#bonusAtivos').textContent = lista.length ? `Ativo na semana ${lista.map(semanaComCidade).join(', ')}` : '';
 }
 function abrirBonus(remover) {
   const atual = semanaDe(st.data).ini;
@@ -3031,10 +3037,11 @@ function abrirBonus(remover) {
     : 'Para qual semana vai o bônus? Ele é somado ao salário dessa semana.';
   $('#bonusSemanas').innerHTML = semanas.map((ini) => {
     const tem = ativos.includes(ini);
-    const quando = ini === atual ? 'Semana do fechamento aberto' : ini < atual ? 'Semana anterior' : 'Próxima semana';
+    const cidade = cidadeDaSemana(ini);
+    const quando = (ini === atual ? 'Semana do fechamento aberto' : ini < atual ? 'Semana anterior' : 'Próxima semana') + (cidade ? ` · 📍 ${cidade}` : '');
     return `<button type="button" class="guia-cartao" data-bonus="${ini}"${!remover && tem ? ' disabled' : ''}>
       <span class="guia-cartao-ico">${remover ? '🗑' : tem ? '✅' : '📅'}</span>
-      <span><b>${nomeSemana(ini)}</b><small>${remover ? 'Remover o bônus de R$ 200,00' : tem ? 'Já tem bônus' : quando}</small></span>
+      <span><b>${nomeSemana(ini)}</b><small>${remover ? `Remover o bônus de R$ 200,00${cidade ? ` · 📍 ${cidade}` : ''}` : tem ? `Já tem bônus${cidade ? ` · 📍 ${cidade}` : ''}` : quando}</small></span>
     </button>`;
   }).join('');
   $('#dlgBonus').dataset.remover = remover ? '1' : '';
@@ -3050,7 +3057,7 @@ $('#bonusSemanas').addEventListener('click', (e) => {
   ls.set(KEY_BONUS, remover ? lista : [...lista, ini]);
   $('#dlgBonus').close();
   pintarTotais();
-  toast(remover ? `Bônus removido da semana ${nomeSemana(ini)}.` : `Bônus de R$ 200,00 ativado na semana ${nomeSemana(ini)}.`);
+  toast(remover ? `Bônus removido da semana ${semanaComCidade(ini)}.` : `Bônus de R$ 200,00 ativado na semana ${semanaComCidade(ini)}.`);
 });
 $('#btnAtivarBonus').addEventListener('click', () => abrirBonus(false));
 $('#btnRemoverBonus').addEventListener('click', () => abrirBonus(true));
