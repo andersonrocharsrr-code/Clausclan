@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Caixa">
-  <link rel="stylesheet" href="style.css?v=99">
+  <link rel="stylesheet" href="style.css?v=100">
 </head>
 <body>
   <!-- Introdução ao abrir: a maquininha imprime a nota do fechamento, o carimbo "FECHADO" bate e aparece o nome. Um toque pula. -->
@@ -279,6 +279,41 @@
       </div>
       <div class="lista" data-lista="depositos"></div>
     </section>
+
+    <!-- Média do salário: comissão (15% rota fechada / 13%) sobre o recebido, menos os vales -->
+    <details class="card card--recolhe" id="cardSalario">
+      <summary class="card__head">
+        <h2><span class="seta">▸</span> 💰 Média do salário</h2>
+        <strong class="total" id="salTotal"></strong>
+      </summary>
+      <div class="sal-topo">
+        <span class="sal-taxa" id="salTaxa"></span>
+        <span class="sal-motivo" id="salMotivo"></span>
+      </div>
+      <div class="sal-rota">
+        <span class="muted small">Rota</span>
+        <div class="sal-rota__ops" role="radiogroup" aria-label="Rota aberta ou fechada">
+          <button type="button" data-rota="fechada">Fechada</button>
+          <button type="button" data-rota="aberta">Aberta</button>
+        </div>
+        <small class="muted" id="salRotaDica"></small>
+      </div>
+      <div class="sal-inad">
+        <div><span>Inadimplência (pinos)</span><b id="salInad"></b></div>
+        <div class="sal-barra"><i id="salBarra"></i><em></em></div>
+        <small class="muted" id="salInadDica"></small>
+      </div>
+      <div class="conf">
+        <div><span>Valor recebido</span><b id="salReceb"></b></div>
+        <div><span id="salComRot">Comissão</span><b id="salCom"></b></div>
+        <div><span>− Vale 1</span><b id="salVale1"></b></div>
+        <div><span>− Vale 2</span><b id="salVale2"></b></div>
+        <div class="conf__diff"><span>= Média do salário</span><b id="salFinal"></b></div>
+      </div>
+      <p class="muted small">Só os vales saem da comissão; os outros gastos não entram. Rota fechada: Rio Branco 25 notas e R$ 22.000,00;
+        município 30 notas e R$ 32.000,00. Se a comissão caiu para 13% por inadimplência e a cliente pagar numa semana seguinte,
+        antes do pagamento, volte essa semana para 15% em ☰ Fechamentos salvos.</p>
+    </details>
 
     <section class="card">
       <h2>Fechamento</h2>
@@ -1101,6 +1136,6 @@
   <script src="vendor/nacl-fast.min.js?v=1"></script>
   <script src="licenca-config.js?v=2"></script>
   <script src="versao-app.js?v=1"></script>
-  <script type="module" src="app.js?v=126"></script>
+  <script type="module" src="app.js?v=127"></script>
 </body>
 </html>

@@ -628,3 +628,27 @@ summary:focus,summary:focus-visible,summary:active{outline:none;box-shadow:none}
 .km-texto{margin:2px 0 12px}
 .km-editar{margin-left:auto;padding:8px 12px;font-size:14px}
 .km-campos{margin-top:12px}
+/* Média do salário */
+.sal-topo{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
+.sal-taxa{font-size:26px;font-weight:800;padding:4px 14px;border-radius:999px}
+.sal-taxa--15{background:rgba(22,163,74,.14);color:var(--pos)}
+.sal-taxa--13{background:var(--warn-soft);color:var(--warn)}
+.sal-motivo{font-size:14px;color:var(--muted);line-height:1.3}
+.sal-rota{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.sal-rota__ops{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.sal-rota__ops button{font:inherit;font-size:13px;font-weight:600;padding:6px 14px;border:0;background:transparent;color:var(--muted);
+  -webkit-tap-highlight-color:transparent}
+.sal-rota__ops button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.sal-rota small{flex-basis:100%;font-size:12px}
+.sal-inad div:first-child{display:flex;justify-content:space-between}
+.sal-inad b.neg{color:var(--neg)}
+.sal-barra{position:relative;height:8px;border-radius:99px;background:var(--item-bg);margin:6px 0 4px;overflow:hidden}
+.sal-barra i{position:absolute;left:0;top:0;bottom:0;background:var(--pos);border-radius:99px}
+.sal-barra i.neg{background:var(--neg)}
+.sal-barra em{position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.5}
+.sal-chip{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+.sal-chip--15{background:rgba(22,163,74,.14);color:var(--pos)}
+.sal-chip--13{background:var(--warn-soft);color:var(--warn)}
+.sal-chip--voltou{background:var(--accent-soft);color:var(--accent)}
+.sal-voltar{display:block;width:100%;margin-top:6px;font:inherit;font-size:13px;font-weight:700;color:var(--accent);background:transparent;
+  border:1px dashed var(--accent);border-radius:12px;padding:8px 10px;-webkit-tap-highlight-color:transparent}
