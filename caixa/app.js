@@ -239,11 +239,75 @@ function salvarAtual() { sincronizar(); ls.set(KEY_ATUAL, st); }
 /* ---------- tela ---------- */
 // A bolinha das notificações (☰) acompanha os lançamentos; só depois que a parte de notificações carregou.
 var avisosProntos = false; // eslint-disable-line no-var
+/* ---------- média do salário ----------
+   Rota fechada (Rio Branco: 25 notas e R$ 22.000,00) → 15% do valor recebido; rota aberta → 13%.
+   Inadimplência = valor dos pepinos ÷ foi cobrar. Passou de 5% → os 15% caem para 13%; se ela pagar antes do
+   pagamento e voltar a ficar em até 5%, volta para 15% ("Comissão voltou para 15%"). Só os vales saem. */
+const ROTA_FECHADA = { capital: { notas: 25, valor: 22000, nome: 'Rio Branco' }, municipio: { notas: 30, valor: 32000, nome: 'Município' } };
+const ehCapital = (cidade) => /rio\s*branco/i.test(String(cidade || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+function calcularSalario() {
+  const c = calcular();
+  const pep = pepinosDaSemana();
+  const cobrar = Number(st.foiCobrar) || 0;
+  const inad = cobrar ? (pep.valor / cobrar) * 100 : 0;
+  const regra = ROTA_FECHADA[ehCapital(st.cidade) ? 'capital' : 'municipio'];
+  const rotaAuto = (Number(soDigitos(st.qtNotas)) >= regra.notas && cobrar >= regra.valor) ? 'fechada' : 'aberta';
+  const rota = st.rota || rotaAuto;
+  const passou = inad > 5;
+  const taxa = rota === 'fechada' && !passou ? 15 : 13;
+  if (rota === 'fechada' && passou && !st.caiuInad) { st.caiuInad = true; ls.set(KEY_ATUAL, st); } // guarda na hora
+  const voltou = taxa === 15 && !!st.caiuInad;
+  const comissao = arred(c.recebimento * taxa / 100);
+  const vale1 = numero(st.vale), vale2 = numero(st.vale2);
+  return { recebido: c.recebimento, rota, rotaAuto, regra, inad, limite: arred(cobrar * 0.05), pepinos: pep.valor, passou, taxa, voltou,
+    comissao, vale1, vale2, salario: arred(comissao - vale1 - vale2) };
+}
+const pct = (v) => `${v.toFixed(1).replace('.', ',')}%`;
+// Semana salva com 13% por inadimplência pode voltar para 15% até sair a semana de pagamento seguinte (Semana 1).
+function podeVoltar15(s, salvos) {
+  const c = s.comissao;
+  if (!c || c.taxa !== 13 || c.voltou || !c.porInad || !(numero(c.recebido) > 0)) return false;
+  const depois = [...salvos, st].filter((x) => x.id !== s.id && x.data && s.data && x.data > s.data);
+  return !depois.some((x) => soDigitos(x.semana) === '1');
+}
+function pintarSalario() {
+  if (!$('#cardSalario')) return;
+  const s = calcularSalario();
+  // Fica guardado no fechamento, para a lista de salvos mostrar a comissão de cada semana.
+  st.comissao = { taxa: s.taxa, voltou: s.voltou, rota: s.rota, inad: arred(s.inad), salario: s.salario,
+    porInad: s.rota === 'fechada' && s.passou, recebido: s.recebido, vales: arred(s.vale1 + s.vale2) };
+  const ok = licencaOk();
+  $('#salTotal').textContent = ok ? R$(s.salario) : '—';
+  $('#salTaxa').textContent = `${s.taxa}%`;
+  $('#salTaxa').className = 'sal-taxa ' + (s.taxa === 15 ? 'sal-taxa--15' : 'sal-taxa--13');
+  $('#salMotivo').textContent = s.rota === 'aberta' ? 'Rota aberta: comissão de 13%.'
+    : s.passou ? `Inadimplência passou de 5%: a comissão caiu para 13%.`
+      : s.voltou ? 'A inadimplência voltou para até 5%: a comissão voltou para 15%.' : 'Rota fechada: comissão de 15%.';
+  $$('[data-rota]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rota === s.rota)));
+  $('#salRotaDica').textContent = st.rota && st.rota !== s.rotaAuto ? `Marcado à mão (pelos números seria ${s.rotaAuto}).`
+    : `Pelos números: ${soDigitos(st.qtNotas) || 0} notas e ${R$(st.foiCobrar)} · fechada em ${s.regra.nome}: ${s.regra.notas} notas e ${R$(s.regra.valor)}.`;
+  $('#salInad').textContent = pct(s.inad);
+  $('#salInad').className = s.passou ? 'neg' : '';
+  $('#salBarra').style.width = `${Math.min(100, s.inad * 10)}%`; // a barra cheia = 10%; a marca do meio = 5%
+  $('#salBarra').className = s.passou ? 'neg' : '';
+  $('#salInadDica').textContent = `Pinos ${R$(s.pepinos)} · limite de 5%: ${R$(s.limite)}`;
+  $('#salReceb').textContent = ok ? R$(s.recebido) : '—';
+  $('#salComRot').textContent = `Comissão (${s.taxa}%)`;
+  $('#salCom').textContent = ok ? R$(s.comissao) : '—';
+  $('#salVale1').textContent = R$(s.vale1);
+  $('#salVale2').textContent = R$(s.vale2);
+  $('#salFinal').textContent = ok ? R$(s.salario) : '—';
+}
+$$('[data-rota]').forEach((b) => b.addEventListener('click', () => {
+  st.rota = b.dataset.rota;
+  salvarAtual(); pintarTotais();
+}));
 function pintarTotais() {
   sincronizar();
   if (avisosProntos) { pintarSino(); agendarDepois(); }
   const c = calcular();
   const liberado = licencaOk();
+  pintarSalario();
   $$('[data-c]').forEach((el) => {
     const v = c[el.dataset.c];
     el.textContent = liberado ? R$(v) : '—';
@@ -1454,8 +1518,23 @@ $('#btnLista').addEventListener('click', () => {
     row.innerHTML = `<button type="button" class="salvo__abrir">
         <b>${esc(d)} · Semana ${esc(s.semana || '-')}</b>
         <span>${esc(s.nome)} · ${esc(s.cidade)} — Recebimento ${R$(c.recebimento)}</span>
+        ${s.comissao ? `<em class="sal-chip sal-chip--${s.comissao.voltou ? 'voltou' : s.comissao.taxa}">${
+          s.comissao.voltou ? 'Comissão voltou para 15%' : `Comissão ${s.comissao.taxa}%`} · salário ${R$(s.comissao.salario)}</em>` : ''}
       </button>
+      ${podeVoltar15(s, salvos) ? '<button type="button" class="sal-voltar">↩ A cliente pagou: voltar esta semana para 15%</button>' : ''}
+
       <button type="button" class="item__del" aria-label="Apagar">✕</button>`;
+    row.querySelector('.sal-voltar')?.addEventListener('click', () => {
+      if (!confirm(`Voltar a Semana ${s.semana || '-'} para 15%?\n\nUse quando a cliente que deixou a inadimplência passar de 5% pagou antes do pagamento.`)) return;
+      const lista = ls.get(KEY_SALVOS, []);
+      const x = lista.find((y) => y.id === s.id);
+      if (!x?.comissao) return;
+      const com = arred(numero(x.comissao.recebido) * 0.15);
+      x.comissao = { ...x.comissao, taxa: 15, voltou: true, salario: arred(com - numero(x.comissao.vales)) };
+      ls.set(KEY_SALVOS, lista);
+      toast(`Semana ${s.semana || '-'}: comissão voltou para 15% ✓`);
+      $('#btnLista').click(); // redesenha a lista
+    });
     // Um toque sem querer não troca o fechamento: pergunta antes de carregar.
     row.querySelector('.salvo__abrir').addEventListener('click', () => {
       const dlg = $('#dlgCarregar');
