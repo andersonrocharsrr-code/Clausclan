@@ -369,6 +369,16 @@ function aplicarEdicao(nome, item, novo) {
     const valor = arred(numero(novo.valor) - numero(item.valor));
     if (valor) (item.acrescimos ||= []).push({ data: diaLanc(), valor });
   }
+  // Pepino parcial que recebeu mais uma parte: devia 300, hoje deu mais 100 → edita e põe o total recebido;
+  // só os 100 entram no recebido de hoje (o que ela deu antes fica no dia em que foi lançado).
+  if (nome === 'parciais' && item.dia && novo.dia === item.dia && item.dia !== diaLanc()) {
+    const valor = arred(numero(novo.valor) - numero(item.valor));
+    if (valor > 0) {
+      if (!item.pagamentos?.length) item.pagamentos = [{ data: item.dia, valor: arred(numero(item.valor)) }];
+      item.pagamentos.push({ data: diaLanc(), valor });
+      (item.acrescimos ||= []).push({ data: diaLanc(), valor }); // só para mostrar na linha
+    }
+  }
   // Pepino extra pago em partes: ontem 200, hoje edita e põe o total 482 → os 282 entram só no relatório de hoje.
   if (nome === 'extras' && item.dia && novo.dia === item.dia && item.dia !== diaLanc()) {
     const valor = arred(numero(novo.valor) - numero(item.valor));
@@ -415,6 +425,8 @@ function linhaLista(nome, item, modo) { // modo: 'travada' | 'editando' | 'rascu
     (acr.length ? `<p class="item__acr">Lançado em ${fmtDia(item.data || item.dia)} · ${acr.join(' · ')}</p>` : '') +
     (edita && (nome === 'feitas' || nome === 'antecipadas') && modo === 'editando' && (item.data || item.dia) && (item.data || item.dia) !== diaLanc()
       ? `<p class="item__dica">O valor que você acrescentar entra no relatório do dia ${fmtDia(diaLanc())}.</p>` : '') +
+    (edita && nome === 'parciais' && modo === 'editando' && item.dia && item.dia !== diaLanc()
+      ? `<p class="item__dica">Ela deu mais uma parte? Em Recebido coloque o <b>total</b> que ela já pagou: só a diferença entra no recebido do dia ${fmtDia(diaLanc())}.</p>` : '') +
     (edita && nome === 'extras' && modo === 'editando' && item.dia && item.dia !== diaLanc()
       ? `<p class="item__dica">Pagou mais uma parte? Coloque o <b>total</b> que ela já pagou: só a diferença entra no relatório do dia ${fmtDia(diaLanc())}.</p>` : '') +
     (item.nota ? `<p class="item__nota">⚠ ${esc(item.nota)}</p>` : '');
@@ -572,6 +584,7 @@ function moverParcial(item, para) {
   if (pos < 0) return;
   const nota = { id: uid(), dia: diaLanc(), cliente: item.cliente || '', valor: arred(numero(item.devendo)),
     devolucao: numero(item.devolucao), parcialPago: arred(numero(item.valor)), parcialDia: item.dia,
+    parcialPartes: partesParcial(item).map((p) => ({ ...p })),
     total: arred(numero(item.valorNota) - numero(item.devolucao)), deParcial: { ...item } };
   if (para === 'notas4050') nota.faixa = '40';
   st.parciais.splice(pos, 1);
@@ -1790,6 +1803,8 @@ const devendoCalculado = (x) => Math.max(0, arred((numero(x.valorNota) - numero(
 const valorDaParcial = (x) => numero(x.valorNota)
   || arred(numero(x.devolucao) + (numero(x.valor) + numero(x.devendo)) / 0.75);
 const qtdParcial = (x) => numero(x.qtd) || 1;
+// Pagamentos do parcial, cada um no seu dia (o primeiro no dia do lançamento; os outros quando ela deu mais).
+const partesParcial = (x) => (x.pagamentos?.length ? x.pagamentos : [{ data: x.dia, valor: numero(x.valor) }]);
 
 // Valor da nota que sai das notas em branco. Nota de 25%: o recebido com a comissão da cliente de volta
 // (recebe 75%: 426 recebidos = 568), mais o que foi devolvido ("TOTAL DE DEVOLUCOES"): 568 + 284 = 852.
@@ -1883,14 +1898,17 @@ function relatorio(dia) {
   // Pepino parcial: no relatório vai o que as clientes ficaram devendo; o recebido entra no "Recebido".
   const parcDia = st.parciais.filter((x) => x.dia === dia);
   const parcAte = st.parciais.filter((x) => ate(x.dia));
-  const parcPagoTotal = soma(parcAte);
+  const partesParc = st.parciais.flatMap(partesParcial);
+  const parcPagoDia = arred(partesParc.filter((p) => p.data === dia).reduce((t, p) => t + numero(p.valor), 0));
+  const parcPagoTotal = arred(partesParc.filter((p) => ate(p.data)).reduce((t, p) => t + numero(p.valor), 0));
   const parcQtd = (l) => l.reduce((t, x) => t + qtdParcial(x), 0);
   // Notas que vieram de um parcial: o que foi pago no parcial conta no dia do parcial.
   const doParcial = [...st.notas25, ...st.notas4050].filter((n) => numero(n.parcialPago) > 0);
-  const doParcialDia = doParcial.filter((n) => n.parcialDia === dia).reduce((t, n) => t + numero(n.parcialPago), 0);
-  const doParcialAte = doParcial.filter((n) => ate(n.parcialDia)).reduce((t, n) => t + numero(n.parcialPago), 0);
+  const partesDoParcial = doParcial.flatMap((n) => n.parcialPartes?.length ? n.parcialPartes : [{ data: n.parcialDia, valor: numero(n.parcialPago) }]);
+  const doParcialDia = partesDoParcial.filter((p) => p.data === dia).reduce((t, p) => t + numero(p.valor), 0);
+  const doParcialAte = partesDoParcial.filter((p) => ate(p.data)).reduce((t, p) => t + numero(p.valor), 0);
   const recebidoDia = arred(soma(n25) + soma(n4050) + pepDia.reduce((t, v) => t + v, 0)
-    + soma(antecDia) + soma(parcDia) + doParcialDia);
+    + soma(antecDia) + parcPagoDia + doParcialDia);
   const recebidoTotal = arred(soma(pagas) + pepTotal.reduce((t, v) => t + v, 0) + antecTotalValor + parcPagoTotal + doParcialAte);
   const { qt: emBrancoQt, valor: emBrancoValor } = notasEmBranco(ate);
   const depDia = st.depositos.filter((d) => d.data === dia);
