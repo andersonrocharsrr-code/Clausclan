@@ -142,10 +142,7 @@ function novo() {
 
 const soma = (lista) => arred(lista.reduce((t, i) => t + (Number(i.valor) || 0), 0));
 // Nota que veio de um pepino parcial: o que a cliente já tinha pago no parcial (recebido no dia do parcial).
-// Notas 25% e 40/50%: só o que a cliente pagou na nota. O que ela já tinha pago no pepino parcial (nota movida
-// pelo "↕ Mover") continua contando no Pepino parcial, senão a nota soma duas vezes nas notas pagas.
-const somaNotas = (lista) => soma(lista);
-const pagoNoParcial = (s) => arred([...(s.notas25 || []), ...(s.notas4050 || [])].reduce((t, n) => t + numero(n.parcialPago), 0));
+const somaNotas = (lista) => arred(soma(lista) + lista.reduce((t, n) => t + numero(n.parcialPago), 0));
 
 // Fechamentos salvos antes de existirem campos novos ganham os valores padrão.
 function normalizar(s) {
@@ -190,7 +187,7 @@ const qtdFeita = (x) => (numero(x.ab) + numero(x.rp)) || numero(x.qtd);
 // Antecipados, pepino parcial, valor deixado e notas deixadas saem das listas (a folha e o resumo continuam usando os totais).
 function sincronizar(f = st) {
   f.antecipados = soma(f.antecipadas || []);
-  f.pepinoParcial = arred(soma(f.parciais || []) + pagoNoParcial(f));
+  f.pepinoParcial = soma(f.parciais || []);
   f.valorDeixado = soma(f.feitas || []);
   const qt = (f.feitas || []).reduce((t, x) => t + qtdFeita(x), 0);
   f.qtNotasDeixadas = qt ? String(qt) : '';
@@ -217,7 +214,7 @@ function calcular(s = st) {
   c.notas4050 = somaNotas(s.notas4050);
   c.extras = soma(s.extras);
   c.antecipados = soma(s.antecipadas || []);
-  c.pepinoParcial = arred(soma(s.parciais || []) + pagoNoParcial(s));
+  c.pepinoParcial = soma(s.parciais || []);
   c.valorPepinos = numero(s.valorPepinos);
   c.valorDeixado = soma(s.feitas || []);
   c.recebimento = arred(c.notas25 + c.notas4050 + c.antecipados + c.extras + c.pepinoParcial);
