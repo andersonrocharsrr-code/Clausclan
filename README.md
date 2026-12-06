@@ -546,3 +546,25 @@ Sem o segredo (ou fora do `main`) sai um APK de teste em "Artifacts" na execuç�
 - Fontes Nunito e Anton (`figurinha/fontes/`, licença OFL) e mediabunny (`figurinha/vendor/`) vão dentro do app.
 - APK pelo `.github/workflows/figurinha-apk.yml`:
   `https://github.com/andersonrocharsrr-code/Clausclan/releases/download/figurinha/figurinha.apk`.
+
+# Clipper — fotos e prints fixados em conversas, com anotações (`fotonota/` e `fotonota-android/`)
+
+- **Conversas**: cada assunto vira uma conversa (ex.: "Conta de luz", "Terreno do sítio"). Ao iniciar uma conversa
+  há **nome, telefone, Adicionar localização** (o GPS salva o ponto onde a pessoa está, `@capacitor/geolocation`),
+  **imagem** (tirar foto ou anexar) e informações. No topo da conversa ficam os botões **ligar, WhatsApp e Ver no mapa**;
+  pelo 📷 ou pelo menu ⋮ dá para salvar a localização atual a qualquer hora (vira um cartão "📍 Localização" na conversa).
+- **📌 Foto fixada**: a primeira foto ou print fica fixada no topo da conversa; dá para fixar várias (desliza
+  para o lado), recolher para ganhar espaço e tocar para ver em tela cheia com zoom (pinça ou dois toques).
+- **Anotações com data**: embaixo, como num chat, cada anotação guarda dia e hora; o **📅** põe uma data
+  (vencimento, consulta, entrega). Tocar/segurar numa anotação: editar, pôr data, copiar, enviar, apagar.
+- **Compartilhar → Clipper**: de um print ou da Galeria, o Android manda a imagem direto para o app
+  (`RecebidoPlugin.java`), que pergunta em qual conversa guardar.
+- **Abas Pagas adiantadas, Pepinos pagos e Brindes**: cada registro tem nome, data, valor, observação e foto do
+  comprovante (opcional). O total da aba aparece no topo e a lista vem separada por mês, com o total de cada mês.
+  Uma imagem compartilhada para o Clipper também pode ir direto para uma dessas abas.
+- **Procurar** nos nomes, informações e anotações. Tudo fica no celular (IndexedDB `fotonota`); no menu ⋮ há
+  **cópia de segurança** (arquivo `.json` com as fotos) para guardar no Drive/WhatsApp e restaurar.
+- **Atualização sem instalar de novo**: ao abrir (no máximo uma vez por dia) ou pelo menu ⋮ → Procurar atualização,
+  o app baixa só as telas novas e reabre atualizado. Só quando muda a parte nativa é preciso instalar o APK de novo.
+- APK: `https://github.com/andersonrocharsrr-code/Clausclan/releases/download/clipper/clipper.apk`
+  (`.github/workflows/fotonota-apk.yml`). Para testar: `cd fotonota && python3 -m http.server 8768`.

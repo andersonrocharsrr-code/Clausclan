@@ -1,0 +1,106 @@
+# Publica o site da Companhia do Frio (pasta frio/) no Cloudflare Pages, projeto "companhiadofrio".
+# - push no main: versão oficial em https://companhiadofrio.pages.dev
+# - push num branch ccr-**: versão de prévia (endereço próprio, mostrado no resumo do job)
+# Segredos (Settings → Secrets → Actions): CLOUDFLARE_API_TOKEN (com permissão "Cloudflare Pages: Edit")
+# e CLOUDFLARE_ACCOUNT_ID. Os mesmos do servidor de licenças do Caixa e do contador.
+name: Publicar site Companhia do Frio (Cloudflare)
+
+on:
+  push:
+    branches: [main, 'ccr-**']
+    paths: ['frio/**', 'cloudflare/frio-site/**', '.github/workflows/frio-site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frio-site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      API: https://api.cloudflare.com/client/v4
+      PROJETO: companhiadofrio
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir segredos
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Faltam CLOUDFLARE_API_TOKEN ou CLOUDFLARE_ACCOUNT_ID."; exit 1; }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/frio-site/package-lock.json
+
+      - run: npm ci
+        working-directory: cloudflare/frio-site
+
+      - name: Projeto no Cloudflare Pages (cria se ainda não existir)
+        id: proj
+        run: |
+          r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJETO")
+          if ! echo "$r" | jq -e '.success' >/dev/null; then
+            r=$(curl -s -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+              --data "{\"name\":\"$PROJETO\",\"production_branch\":\"main\"}" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects")
+            if ! echo "$r" | jq -e '.success' >/dev/null; then
+              echo "::error::Não deu para criar o projeto no Cloudflare Pages: $(echo "$r" | jq -c '.errors')"
+              echo "::error::Se o erro for de permissão, o CLOUDFLARE_API_TOKEN precisa de 'Cloudflare Pages: Edit'."
+              exit 1
+            fi
+          fi
+          echo "sub=$(echo "$r" | jq -r '.result.subdomain')" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar a pasta frio/
+        id: pub
+        run: |
+          ramo="${GITHUB_REF_NAME}"
+          npx --prefix cloudflare/frio-site wrangler pages deploy frio --project-name "$PROJETO" --branch "$ramo" --commit-dirty=true | tee "$RUNNER_TEMP/deploy.log"
+          url=$(grep -oE 'https://[a-z0-9.-]+\.pages\.dev' "$RUNNER_TEMP/deploy.log" | tail -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Conferir no ar
+        env:
+          SUB: ${{ steps.proj.outputs.sub }}
+          URL: ${{ steps.pub.outputs.url }}
+        run: |
+          alvo="$URL"; [ "$GITHUB_REF_NAME" = "main" ] && alvo="https://$SUB"
+          # projeto novo: o endereço pode levar alguns minutos para responder
+          for i in $(seq 1 30); do curl -sfL "$alvo/" | grep -q "Companhia do Frio" && ok=1 && break; sleep 10; done
+          [ -n "$ok" ] || { echo "::error::O site não respondeu em $alvo"; exit 1; }
+          echo "Site no ar: $alvo"
+          { echo "### Site da Companhia do Frio publicado"; echo "- Endereço: $alvo"; echo "- Endereço oficial (main): https://$SUB"; } >> "$GITHUB_STEP_SUMMARY"
+
+      # Liga o domínio próprio ao site (só no main). Se o token não tiver permissão de DNS,
+      # o passo só avisa: dá para ligar à mão em Workers e Pages → companhiadofrio → Domínios personalizados.
+      - name: Domínio companhiadofrio.com.br
+        if: github.ref_name == 'main'
+        continue-on-error: true
+        env:
+          DOMINIO: companhiadofrio.com.br
+          SUB: ${{ steps.proj.outputs.sub }}
+        run: |
+          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          zona=$(curl -s "${auth[@]}" "$API/zones?name=$DOMINIO" | jq -r '.result[0].id // empty')
+          [ -n "$zona" ] || echo "::warning::Sem acesso à zona $DOMINIO pelo token (falta 'Zone: Read' / 'DNS: Edit'); crio só o domínio no Pages."
+          for nome in "$DOMINIO" "www.$DOMINIO"; do
+            r=$(curl -s "${auth[@]}" -X POST --data "{\"name\":\"$nome\"}" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJETO/domains")
+            echo "Pages $nome: $(echo "$r" | jq -c '{success, erro: .errors[0].message, status: .result.status}')"
+            if [ -n "$zona" ]; then
+              existe=$(curl -s "${auth[@]}" "$API/zones/$zona/dns_records?name=$nome" | jq -r '.result | length')
+              if [ "$existe" = "0" ]; then
+                r=$(curl -s "${auth[@]}" -X POST --data "{\"type\":\"CNAME\",\"name\":\"$nome\",\"content\":\"$SUB\",\"proxied\":true}" "$API/zones/$zona/dns_records")
+                echo "DNS $nome: $(echo "$r" | jq -c '{success, erro: .errors[0].message}')"
+              else
+                echo "DNS $nome: já existe registro, não mexo."
+              fi
+            fi
+          done
+          sleep 20
+          curl -s "${auth[@]}" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJETO/domains" | jq -r '.result[] | "\(.name): \(.status)"' | tee -a "$GITHUB_STEP_SUMMARY"

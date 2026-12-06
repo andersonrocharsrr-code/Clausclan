@@ -1,0 +1,18 @@
+{
+  "appId": "io.github.andersonrocharsrr_code.fotonota",
+  "appName": "Clipper",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b0d12"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "resetWhenUpdate": true,
+      "statsUrl": "",
+      "updateUrl": "",
+      "channelUrl": "",
+      "appReadyTimeout": 15000
+    }
+  }
+}

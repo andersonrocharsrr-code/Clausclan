@@ -7,7 +7,7 @@ const WHATSAPP = '556295244268';
 // não manda nome, telefone nem nada da pessoa. Em teste no computador (localhost) não conta.
 const CONTADOR = 'https://frio-contador.andersonrocharsrr.workers.dev/t';
 const contar = (dados) => {
-  if (!/github\.io$/.test(location.hostname) || !navigator.sendBeacon) return;
+  if (!/(github\.io|companhiadofrio\.pages\.dev|companhiadofrio\.com\.br)$/.test(location.hostname) || !navigator.sendBeacon) return;
   try { navigator.sendBeacon(CONTADOR, new Blob([JSON.stringify(dados)], { type: 'text/plain' })); } catch {}
 };
 
@@ -78,78 +78,82 @@ if (faixa && !semMovimento) {
 // botão já leva ao WhatsApp com tudo escrito para o técnico.
 // Sem JavaScript, o cartão continua abrindo o WhatsApp direto (link normal).
 let servicoAberto;
+// Cada opção: [ícone, texto do botão, tipo, texto na mensagem (opcional)].
+// tipo 'p' = problema do aparelho (vai em "Problema:"); 'q' = serviço que a pessoa quer (vai em "Quero:");
+// 'o' = outro (linha "Outro:" para a pessoa escrever).
 const SERVICOS = {
   geladeira: {
     titulo: 'Conserto de Geladeira e Freezer', icone: 'thermometer-cold',
     opcoes: [
-      ['thermometer-hot', 'Não gela ou gela pouco'], ['power', 'Não liga'],
-      ['speaker-high', 'Faz barulho'], ['snowflake', 'Junta muito gelo'],
-      ['drop', 'Vazando água'], ['lightning', 'Desliga sozinha'],
-      ['door-open', 'Porta não veda'], ['question', 'Outro problema'],
+      ['thermometer-hot', 'Não gela ou gela pouco', 'p'], ['power', 'Não liga', 'p'],
+      ['speaker-high', 'Faz barulho', 'p'], ['snowflake', 'Junta muito gelo', 'p'],
+      ['drop', 'Vazando água', 'p'], ['lightning', 'Desliga sozinha', 'p'],
+      ['door-open', 'Porta não veda', 'p'], ['question', 'Outro problema', 'o'],
     ],
   },
   horizontal: {
     titulo: 'Freezer Horizontal', icone: 'package',
     opcoes: [
-      ['thermometer-hot', 'Não congela'], ['power', 'Não liga'],
-      ['speaker-high', 'Faz barulho'], ['snowflake', 'Junta muito gelo'],
-      ['door-open', 'Tampa não veda'], ['drop', 'Vazando água'],
-      ['lightning', 'Desarma o disjuntor'], ['question', 'Outro problema'],
+      ['thermometer-hot', 'Não congela', 'p'], ['power', 'Não liga', 'p'],
+      ['speaker-high', 'Faz barulho', 'p'], ['snowflake', 'Junta muito gelo', 'p'],
+      ['door-open', 'Tampa não veda', 'p'], ['drop', 'Vazando água', 'p'],
+      ['lightning', 'Desarma o disjuntor', 'p'], ['question', 'Outro problema', 'o'],
     ],
   },
   cervejeira: {
     titulo: 'Freezer Cervejeira', icone: 'beer-bottle',
     opcoes: [
-      ['thermometer-hot', 'Cerveja não gela'], ['snowflake', 'Congela demais'],
-      ['warning', 'Erro no visor'], ['power', 'Não liga'],
-      ['speaker-high', 'Faz barulho'], ['door-open', 'Porta não veda'],
-      ['question', 'Outro problema'],
+      ['thermometer-hot', 'Cerveja não gela', 'p'], ['snowflake', 'Congela demais', 'p', 'congela a cerveja'],
+      ['warning', 'Erro no visor', 'p'], ['power', 'Não liga', 'p'],
+      ['speaker-high', 'Faz barulho', 'p'], ['door-open', 'Porta não veda', 'p'],
+      ['question', 'Outro problema', 'o'],
     ],
   },
   chopeira: {
-    titulo: 'Sanitização de Chopeira', icone: 'beer-stein',
+    titulo: 'Chopeira', icone: 'beer-stein',
     pergunta: 'Do que você precisa?',
     opcoes: [
-      ['spray-bottle', 'Sanitização de rotina'], ['thermometer-hot', 'Chope saindo quente'],
-      ['wind', 'Muita espuma'], ['smiley-sad', 'Gosto estranho'],
-      ['drop', 'Vazamento'], ['power', 'Não liga'],
-      ['question', 'Outro problema'],
+      ['spray-bottle', 'Sanitização de rotina', 'q', 'sanitização de rotina'],
+      ['thermometer-hot', 'Chope saindo quente', 'p'], ['wind', 'Muita espuma', 'p'],
+      ['smiley-sad', 'Gosto estranho', 'p'], ['drop', 'Vazamento', 'p'],
+      ['power', 'Não liga', 'p'], ['question', 'Outro problema', 'o'],
     ],
   },
   instalacao: {
     titulo: 'Instalação de Ar-Condicionado', icone: 'snowflake',
     pergunta: 'Do que você precisa?',
     opcoes: [
-      ['plus-circle', 'Instalar aparelho novo'], ['arrows-out-cardinal', 'Mudar de lugar'],
-      ['fan', 'Mais de um aparelho'], ['toolbox', 'Suporte e tubulação'],
-      ['wrench', 'Desinstalar'], ['question', 'Ajuda para escolher os BTUs'],
+      ['plus-circle', 'Instalar aparelho novo', 'q'], ['arrows-out-cardinal', 'Mudar de lugar', 'q', 'mudar o aparelho de lugar'],
+      ['fan', 'Mais de um aparelho', 'q'], ['toolbox', 'Suporte e tubulação', 'q'],
+      ['wrench', 'Desinstalar', 'q', 'desinstalar aparelho'], ['question', 'Ajuda para escolher os BTUs', 'q'],
     ],
   },
   limpeza: {
-    titulo: 'Limpeza e Higienização', icone: 'wind',
+    titulo: 'Limpeza e Higienização de Ar-Condicionado', icone: 'wind',
     pergunta: 'Do que você precisa?',
     opcoes: [
-      ['calendar-check', 'Limpeza de rotina'], ['smiley-sad', 'Cheiro ruim'],
-      ['drop', 'Pingando água'], ['thermometer-hot', 'Gelando pouco'],
-      ['fan', 'Mais de um aparelho'], ['question', 'Outro'],
+      ['calendar-check', 'Limpeza de rotina', 'q'], ['smiley-sad', 'Cheiro ruim', 'p', 'cheiro ruim'],
+      ['drop', 'Pingando água', 'p'], ['thermometer-hot', 'Gelando pouco', 'p'],
+      ['fan', 'Mais de um aparelho', 'q'], ['question', 'Outro', 'o'],
     ],
   },
   'conserto-ar': {
     titulo: 'Conserto de Ar-Condicionado', icone: 'wrench',
     opcoes: [
-      ['thermometer-hot', 'Não gela'], ['drop', 'Pingando água'],
-      ['power', 'Não liga'], ['speaker-high', 'Faz barulho'],
-      ['smiley-sad', 'Cheiro ruim'], ['warning', 'Luz piscando ou erro'],
-      ['lightning', 'Desliga sozinho'], ['question', 'Outro problema'],
+      ['thermometer-hot', 'Não gela', 'p'], ['drop', 'Pingando água', 'p'],
+      ['power', 'Não liga', 'p'], ['speaker-high', 'Faz barulho', 'p'],
+      ['smiley-sad', 'Cheiro ruim', 'p'], ['warning', 'Luz piscando ou erro', 'p', 'luz piscando ou erro no visor'],
+      ['lightning', 'Desliga sozinho', 'p'], ['question', 'Outro problema', 'o'],
     ],
   },
   camara: {
     titulo: 'Câmara Fria e Balcão do Comércio', icone: 'warehouse', local: 'Comércio',
+    pergunta: 'Do que você precisa?',
     opcoes: [
-      ['thermometer-hot', 'Não está gelando'], ['bell-ringing', 'Temperatura subindo'],
-      ['snowflake', 'Formando muito gelo'], ['door-open', 'Porta não veda'],
-      ['speaker-high', 'Barulho no motor'], ['plus-circle', 'Montagem nova'],
-      ['calendar-check', 'Manutenção preventiva'], ['question', 'Outro problema'],
+      ['thermometer-hot', 'Não está gelando', 'p'], ['bell-ringing', 'Temperatura subindo', 'p'],
+      ['snowflake', 'Formando muito gelo', 'p'], ['door-open', 'Porta não veda', 'p'],
+      ['speaker-high', 'Barulho no motor', 'p'], ['plus-circle', 'Montagem nova', 'q', 'montagem de câmara fria ou balcão novo'],
+      ['calendar-check', 'Manutenção preventiva', 'q'], ['question', 'Outro problema', 'o'],
     ],
   },
 };
@@ -164,9 +168,10 @@ if (dlg && typeof dlg.showModal === 'function') {
   const bairro = $('pedido-bairro'), caixa = dlg.querySelector('.pedido-in');
   let atual = null, cartaoAberto = null;
 
-  const botaoOpcao = (icone, texto, classe) => {
+  const botaoOpcao = (icone, texto, classe, tipo, naMsg) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = classe; b.setAttribute('aria-pressed', 'false'); b.dataset.valor = texto;
+    if (tipo) { b.dataset.tipo = tipo; b.dataset.msg = naMsg || texto; }
     b.innerHTML = (icone ? `<i class="ph ph-${icone}" aria-hidden="true"></i>` : '') +
       `<span>${texto}</span><i class="ph ph-check marca-ok" aria-hidden="true"></i>`;
     return b;
@@ -175,17 +180,24 @@ if (dlg && typeof dlg.showModal === 'function') {
   const link = (txt) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(txt)}`;
 
   const atualizar = () => {
-    const defeitos = marcados(elDef), marca = marcados(elMarca)[0], local = marcados(elLocal)[0];
+    const escolhidos = [...elDef.querySelectorAll('[aria-pressed="true"]')];
+    const doTipo = (t) => escolhidos.filter((x) => x.dataset.tipo === t).map((x) => x.dataset.msg);
+    const minusc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+    const junta = (l) => l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0];
+    const quero = doTipo('q'), problemas = doTipo('p').map(minusc);
+    const defeitos = escolhidos, marca = marcados(elMarca)[0], local = marcados(elLocal)[0];
     const b = bairro.value.trim();
     const linhas = ['Olá, Companhia do Frio! Vim pelo site.', '', `*Serviço:* ${atual.titulo}`];
-    if (defeitos.length) linhas.push(`*${atual.pergunta ? 'Preciso de' : 'Problema'}:* ${defeitos.join(', ')}`);
+    if (quero.length) linhas.push(`*Quero:* ${junta(quero.map(minusc)).replace(/^./, (c) => c.toUpperCase())}`);
+    if (problemas.length) linhas.push(`*Problema:* ${junta(problemas).replace(/^./, (c) => c.toUpperCase())}`);
+    if (doTipo('o').length) linhas.push('*Outro:* ');
     if (marca) linhas.push(`*Marca:* ${marca}`);
     if (local || b) linhas.push(`*Local:* ${[local, b && `bairro ${b}`].filter(Boolean).join(', ')}`);
-    linhas.push('', 'Pode me passar um orçamento?');
+    linhas.push('', 'Quando o técnico pode vir?');
     enviar.href = link(linhas.join('\n'));
     const ok = defeitos.length > 0;
     enviar.setAttribute('aria-disabled', String(!ok));
-    enviarTxt.textContent = ok ? `Enviar no WhatsApp (${defeitos.length})` : 'Escolha o problema';
+    enviarTxt.textContent = ok ? `Enviar no WhatsApp (${defeitos.length})` : (atual.pergunta ? 'Escolha uma opção' : 'Escolha o problema');
   };
 
   const montar = (chave) => {
@@ -193,8 +205,8 @@ if (dlg && typeof dlg.showModal === 'function') {
     $('pedido-titulo').textContent = atual.titulo;
     $('pedido-icone').className = `ph ph-${atual.icone}`;
     $('pedido-pergunta').textContent = atual.pergunta || 'O que está acontecendo?';
-    elDef.replaceChildren(...atual.opcoes.map(([ic, t], i) => {
-      const b = botaoOpcao(ic, t, 'opcao'); b.style.setProperty('--i', i); return b;
+    elDef.replaceChildren(...atual.opcoes.map(([ic, t, tipo, naMsg], i) => {
+      const b = botaoOpcao(ic, t, 'opcao', tipo, naMsg); b.style.setProperty('--i', i); return b;
     }));
     elMarca.replaceChildren(...MARCAS.map((m) => botaoOpcao('', m, 'pilula')));
     $('grupo-marca').hidden = chave === 'chopeira';

@@ -23,7 +23,7 @@ Foco do site: **conserto de geladeira e freezer** (ar-condicionado continua nos 
    - Categoria principal: "Serviço de reparo de geladeiras" (ou a mais próxima que o Google oferecer); extras: "Serviço de reparo de ar-condicionado", "Serviço de conserto de eletrodomésticos", "Empresa de refrigeração".
    - **Não informar endereço público.** Marcar que atende na casa do cliente e escolher a **área de atendimento** (Anápolis e cidades vizinhas). O Google pede um endereço só para verificar, e ele fica escondido.
    - Descrição começando por: "Conserto de geladeira e freezer em Anápolis, na sua casa ou comércio…".
-   - Horário de atendimento real, fotos reais de serviços, link do site e do WhatsApp.
+   - Horário de atendimento real, fotos reais de serviços, link do site (https://companhiadofrio.com.br) e do WhatsApp.
    - Pedir avaliação no Google a cada cliente satisfeito (e responder todas).
 2. Depois, na ordem: Apple Maps (Business Connect), Bing Places, página no Facebook e Instagram com o mesmo nome e telefone.
 3. Quando tiver domínio próprio (.com.br): trocar o `canonical`, o `og:url` e as URLs do JSON-LD em `index.html`.
