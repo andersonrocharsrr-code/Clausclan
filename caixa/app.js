@@ -242,7 +242,10 @@ var avisosProntos = false; // eslint-disable-line no-var
 /* ---------- média do salário ----------
    Rota fechada (Rio Branco: 25 notas e R$ 22.000,00) → 15% do valor recebido; rota aberta → 13%.
    Inadimplência = valor dos pepinos ÷ foi cobrar. Passou de 5% → os 15% caem para 13%; se ela pagar antes do
-   pagamento e voltar a ficar em até 5%, volta para 15% ("Comissão voltou para 15%"). Só os vales saem. */
+   pagamento e voltar a ficar em até 5%, volta para 15% ("Comissão voltou para 15%"). Só os vales saem.
+   Bônus de R$ 200,00: quando o vendido chega a 60% do "Foi cobrar". Vendido = Notas 25% com os 25% da cliente
+   de volta (750 recebidos = 1.000) + Notas 40% e 50% pelo recebido (já vem bruto). A comissão não muda. */
+const BONUS = { valor: 200, pct: 60 };
 const ROTA_FECHADA = { capital: { notas: 25, valor: 22000, nome: 'Rio Branco' }, municipio: { notas: 30, valor: 32000, nome: 'Município' } };
 const ehCapital = (cidade) => /rio\s*branco/i.test(String(cidade || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
 function calcularSalario(semGravar = false) {
@@ -260,19 +263,22 @@ function calcularSalario(semGravar = false) {
   const voltou = taxa === 15 && (!!st.caiuInad || taxaAuto === 13);
   const comissao = arred(c.recebimento * taxa / 100);
   const vale1 = numero(st.vale), vale2 = numero(st.vale2);
-  return { recebido: c.recebimento, rota, rotaAuto, regra, taxaAuto, manual: taxa !== taxaAuto, inad, limite: arred(cobrar * 0.05), pepinos: pep.valor, passou, taxa, voltou,
-    comissao, vale1, vale2, salario: arred(comissao - vale1 - vale2) };
+  const vendido = arred(c.notas25 / 0.75 + c.notas4050);
+  const metaBonus = arred(cobrar * BONUS.pct / 100);
+  const bonus = cobrar > 0 && vendido >= metaBonus ? BONUS.valor : 0;
+  return { recebido: c.recebimento, vendido, metaBonus, bonus, rota, rotaAuto, regra, taxaAuto, manual: taxa !== taxaAuto, inad, limite: arred(cobrar * 0.05), pepinos: pep.valor, passou, taxa, voltou,
+    comissao, vale1, vale2, salario: arred(comissao + bonus - vale1 - vale2) };
 }
 const pct = (v) => `${v.toFixed(1).replace('.', ',')}%`;
 // Fechamento salvo antes de existir a Média do salário: calcula a comissão (15% ou 13%) e o salário pelos números dele.
 function comissaoDe(s) {
-  if (s.comissao) return s.comissao;
+  if (s.comissao?.bonus != null) return s.comissao; // salvo antes do bônus: refaz a conta
   const atual = st;
   try {
     st = normalizar(structuredClone(s));
     const r = calcularSalario(true);
     return { taxa: r.taxa, voltou: r.voltou, rota: r.rota, inad: arred(r.inad), salario: r.salario,
-      porInad: r.rota === 'fechada' && r.passou, recebido: r.recebido, vales: arred(r.vale1 + r.vale2) };
+      porInad: r.rota === 'fechada' && r.passou, recebido: r.recebido, bonus: r.bonus, vales: arred(r.vale1 + r.vale2) };
   } catch { return null; } finally { st = atual; }
 }
 function pintarSalario() {
@@ -280,7 +286,7 @@ function pintarSalario() {
   const s = calcularSalario();
   // Fica guardado no fechamento, para a lista de salvos mostrar a comissão de cada semana.
   st.comissao = { taxa: s.taxa, voltou: s.voltou, rota: s.rota, inad: arred(s.inad), salario: s.salario,
-    porInad: s.rota === 'fechada' && s.passou, recebido: s.recebido, vales: arred(s.vale1 + s.vale2) };
+    porInad: s.rota === 'fechada' && s.passou, recebido: s.recebido, bonus: s.bonus, vales: arred(s.vale1 + s.vale2) };
   const ok = licencaOk();
   $('#salTotal').textContent = ok ? R$(s.salario) : '—';
   $('#salTaxa').textContent = `${s.taxa}%`;
@@ -300,6 +306,10 @@ function pintarSalario() {
   $('#salReceb').textContent = ok ? R$(s.recebido) : '—';
   $('#salComRot').textContent = `Comissão (${s.taxa}%)`;
   $('#salCom').textContent = ok ? R$(s.comissao) : '—';
+  $('#salBonus').textContent = ok ? R$(s.bonus) : '—';
+  $('#salBonus').className = s.bonus ? 'pos' : '';
+  $('#salBonusDica').textContent = ok ? `Vendido ${R$(s.vendido)} · 60% do foi cobrar: ${R$(s.metaBonus)}${
+    s.bonus ? ' · bônus garantido ✓' : s.metaBonus ? ` · faltam ${R$(arred(s.metaBonus - s.vendido))}` : ''}` : '';
   $('#salVale1').textContent = R$(s.vale1);
   $('#salVale2').textContent = R$(s.vale2);
   $('#salFinal').textContent = ok ? R$(s.salario) : '—';
@@ -1518,7 +1528,7 @@ $('#btnLista').addEventListener('click', () => {
   box.innerHTML = salvos.length ? '' : '<p class="vazio">Nenhum fechamento salvo.</p>';
   // Semanas salvas sem a comissão (de antes da Média do salário): calcula e guarda.
   let completou = false;
-  salvos.forEach((s) => { if (!s.comissao) { const com = comissaoDe(s); if (com) { s.comissao = com; completou = true; } } });
+  salvos.forEach((s) => { if (s.comissao?.bonus == null) { const com = comissaoDe(s); if (com) { s.comissao = com; completou = true; } } });
   if (completou) ls.set(KEY_SALVOS, salvos);
   salvos.forEach((s) => {
     const c = calcular(s);
@@ -1541,11 +1551,12 @@ $('#btnLista').addEventListener('click', () => {
       const para = x.comissao.taxa === 13 ? 15 : 13;
       const r = numero(x.comissao.recebido) || calcular(normalizar(structuredClone(x))).recebimento;
       const vales = x.comissao.vales ?? arred(numero(x.vale) + numero(x.vale2));
-      const novo = arred(arred(r * para / 100) - vales);
+      const bonus = numero(x.comissao.bonus);
+      const novo = arred(arred(r * para / 100) + bonus - vales);
       if (!confirm(`Semana ${x.semana || '-'}: mudar a comissão de ${x.comissao.taxa}% para ${para}%?\n\n`
         + `Salário: ${R$(x.comissao.salario)} → ${R$(novo)}`)) return;
       x.taxaManual = para;
-      x.comissao = { ...x.comissao, taxa: para, voltou: para === 15, salario: novo, recebido: r, vales };
+      x.comissao = { ...x.comissao, taxa: para, voltou: para === 15, salario: novo, recebido: r, bonus, vales };
       ls.set(KEY_SALVOS, lista);
       if (st.id === x.id) { st.taxaManual = para; salvarAtual(); pintarTotais(); } // é a semana aberta: o quadro acompanha
       toast(`Semana ${x.semana || '-'}: comissão ${para}% ✓`);
