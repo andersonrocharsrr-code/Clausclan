@@ -650,5 +650,12 @@ summary:focus,summary:focus-visible,summary:active{outline:none;box-shadow:none}
 .sal-chip--15{background:rgba(22,163,74,.14);color:var(--pos)}
 .sal-chip--13{background:var(--warn-soft);color:var(--warn)}
 .sal-chip--voltou{background:var(--accent-soft);color:var(--accent)}
-.sal-voltar{display:block;width:100%;margin-top:6px;font:inherit;font-size:13px;font-weight:700;color:var(--accent);background:transparent;
-  border:1px dashed var(--accent);border-radius:12px;padding:8px 10px;-webkit-tap-highlight-color:transparent}
+/* Janelas não passam por cima da barra de notificações nem da barra de navegação do celular */
+dialog{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);
+  max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 32px)}
+/* Etiqueta da comissão nos salvos: é um botão (tocar muda 13% ↔ 15%) */
+button.sal-chip{display:block;margin:0;border:0;font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+button.sal-chip span{opacity:.7;margin-left:4px}
+.salvo--chip .salvo__abrir{padding-bottom:50px}
+.salvo--chip button.sal-chip{position:absolute;left:14px;bottom:12px;max-width:calc(100% - 28px)}
