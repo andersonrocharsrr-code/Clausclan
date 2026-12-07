@@ -254,12 +254,13 @@ function calcularSalario(semGravar = false) {
   const rotaAuto = (Number(soDigitos(st.qtNotas)) >= regra.notas && cobrar >= regra.valor) ? 'fechada' : 'aberta';
   const rota = st.rota || rotaAuto;
   const passou = inad > 5;
-  const taxa = rota === 'fechada' && !passou ? 15 : 13;
+  const taxaAuto = rota === 'fechada' && !passou ? 15 : 13;
+  const taxa = st.taxaManual === 15 || st.taxaManual === 13 ? st.taxaManual : taxaAuto; // marcada no salvamento (☰)
   if (!semGravar && rota === 'fechada' && passou && !st.caiuInad) { st.caiuInad = true; ls.set(KEY_ATUAL, st); } // guarda na hora
-  const voltou = taxa === 15 && !!st.caiuInad;
+  const voltou = taxa === 15 && (!!st.caiuInad || taxaAuto === 13);
   const comissao = arred(c.recebimento * taxa / 100);
   const vale1 = numero(st.vale), vale2 = numero(st.vale2);
-  return { recebido: c.recebimento, rota, rotaAuto, regra, inad, limite: arred(cobrar * 0.05), pepinos: pep.valor, passou, taxa, voltou,
+  return { recebido: c.recebimento, rota, rotaAuto, regra, taxaAuto, manual: taxa !== taxaAuto, inad, limite: arred(cobrar * 0.05), pepinos: pep.valor, passou, taxa, voltou,
     comissao, vale1, vale2, salario: arred(comissao - vale1 - vale2) };
 }
 const pct = (v) => `${v.toFixed(1).replace('.', ',')}%`;
@@ -274,13 +275,6 @@ function comissaoDe(s) {
       porInad: r.rota === 'fechada' && r.passou, recebido: r.recebido, vales: arred(r.vale1 + r.vale2) };
   } catch { return null; } finally { st = atual; }
 }
-// Semana salva com 13% por inadimplência pode voltar para 15% até sair a semana de pagamento seguinte (Semana 1).
-function podeVoltar15(s, salvos) {
-  const c = s.comissao;
-  if (!c || c.taxa !== 13 || c.voltou || !c.porInad || !(numero(c.recebido) > 0)) return false;
-  const depois = [...salvos, st].filter((x) => x.id !== s.id && x.data && s.data && x.data > s.data);
-  return !depois.some((x) => soDigitos(x.semana) === '1');
-}
 function pintarSalario() {
   if (!$('#cardSalario')) return;
   const s = calcularSalario();
@@ -291,7 +285,8 @@ function pintarSalario() {
   $('#salTotal').textContent = ok ? R$(s.salario) : '—';
   $('#salTaxa').textContent = `${s.taxa}%`;
   $('#salTaxa').className = 'sal-taxa ' + (s.taxa === 15 ? 'sal-taxa--15' : 'sal-taxa--13');
-  $('#salMotivo').textContent = s.rota === 'aberta' ? 'Rota aberta: comissão de 13%.'
+  $('#salMotivo').textContent = s.manual ? `Comissão de ${s.taxa}% marcada no salvamento (☰).`
+    : s.rota === 'aberta' ? 'Rota aberta: comissão de 13%.'
     : s.passou ? `Inadimplência passou de 5%: a comissão caiu para 13%.`
       : s.voltou ? 'A inadimplência voltou para até 5%: a comissão voltou para 15%.' : 'Rota fechada: comissão de 15%.';
   $$('[data-rota]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rota === s.rota)));
@@ -1529,25 +1524,31 @@ $('#btnLista').addEventListener('click', () => {
     const c = calcular(s);
     const d = s.data ? new Date(s.data + 'T12:00').toLocaleDateString('pt-BR') : '';
     const row = document.createElement('div');
-    row.className = 'salvo';
+    row.className = 'salvo' + (s.comissao ? ' salvo--chip' : '');
     row.innerHTML = `<button type="button" class="salvo__abrir">
         <b>${esc(d)} · Semana ${esc(s.semana || '-')}</b>
         <span>${esc(s.nome)} · ${esc(s.cidade)} — Recebimento ${R$(c.recebimento)}</span>
-        ${s.comissao ? `<em class="sal-chip sal-chip--${s.comissao.voltou ? 'voltou' : s.comissao.taxa}">${
-          s.comissao.voltou ? 'Comissão voltou para 15%' : `Comissão ${s.comissao.taxa}%`} · salário ${R$(s.comissao.salario)}</em>` : ''}
       </button>
-      ${podeVoltar15(s, salvos) ? '<button type="button" class="sal-voltar">↩ A cliente pagou: voltar esta semana para 15%</button>' : ''}
+      ${s.comissao ? `<button type="button" class="sal-chip sal-chip--${s.comissao.voltou ? 'voltou' : s.comissao.taxa}">${
+        s.comissao.voltou ? 'Voltou para 15%' : `Comissão ${s.comissao.taxa}%`} · salário ${R$(s.comissao.salario)} <span aria-hidden="true">✎</span></button>` : ''}
 
       <button type="button" class="item__del" aria-label="Apagar">✕</button>`;
-    row.querySelector('.sal-voltar')?.addEventListener('click', () => {
-      if (!confirm(`Voltar a Semana ${s.semana || '-'} para 15%?\n\nUse quando a cliente que deixou a inadimplência passar de 5% pagou antes do pagamento.`)) return;
+    // Tocar na etiqueta da comissão: muda 13% ↔ 15% só nesta semana, sem carregar o salvamento.
+    row.querySelector('.sal-chip')?.addEventListener('click', () => {
       const lista = ls.get(KEY_SALVOS, []);
       const x = lista.find((y) => y.id === s.id);
       if (!x?.comissao) return;
-      const com = arred(numero(x.comissao.recebido) * 0.15);
-      x.comissao = { ...x.comissao, taxa: 15, voltou: true, salario: arred(com - numero(x.comissao.vales)) };
+      const para = x.comissao.taxa === 13 ? 15 : 13;
+      const r = numero(x.comissao.recebido) || calcular(normalizar(structuredClone(x))).recebimento;
+      const vales = x.comissao.vales ?? arred(numero(x.vale) + numero(x.vale2));
+      const novo = arred(arred(r * para / 100) - vales);
+      if (!confirm(`Semana ${x.semana || '-'}: mudar a comissão de ${x.comissao.taxa}% para ${para}%?\n\n`
+        + `Salário: ${R$(x.comissao.salario)} → ${R$(novo)}`)) return;
+      x.taxaManual = para;
+      x.comissao = { ...x.comissao, taxa: para, voltou: para === 15, salario: novo, recebido: r, vales };
       ls.set(KEY_SALVOS, lista);
-      toast(`Semana ${s.semana || '-'}: comissão voltou para 15% ✓`);
+      if (st.id === x.id) { st.taxaManual = para; salvarAtual(); pintarTotais(); } // é a semana aberta: o quadro acompanha
+      toast(`Semana ${x.semana || '-'}: comissão ${para}% ✓`);
       $('#btnLista').click(); // redesenha a lista
     });
     // Um toque sem querer não troca o fechamento: pergunta antes de carregar.
