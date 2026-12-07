@@ -1554,14 +1554,22 @@ $('#btnLista').addEventListener('click', () => {
     row.querySelector('.salvo__abrir').addEventListener('click', () => {
       const dlg = $('#dlgCarregar');
       $('#carregarTxt').textContent = `${d} · Semana ${s.semana || '-'} — Recebimento ${R$(c.recebimento)}. `
-        + 'O que está na tela agora será trocado por este salvamento.';
+        + 'A semana que está na tela agora fica guardada aqui nos Fechamentos salvos, para você voltar a ela quando quiser.';
       dlg.returnValue = '';
       dlg.onclose = () => {
         if (dlg.returnValue !== 'sim') return;
+        // Antes de trocar, guarda a semana que estava aberta (senão ela some se nunca foi salva).
+        sincronizar();
+        const anterior = structuredClone(st);
+        const guardou = anterior.id !== s.id && (temLancamentos(anterior) || Number(anterior.foiCobrar) > 0);
+        if (guardou) guardar(anterior);
         st = normalizar(structuredClone(s));
         salvarAtual(); pintarTudo(); pintarAutoSalvo();
         $('#dlgLista').close();
-        toast('Salvamento carregado.');
+        oferecerDesfazer(guardou ? 'Salvamento carregado ✓ A semana que estava aberta ficou nos Fechamentos salvos.' : 'Salvamento carregado ✓', () => {
+          st = normalizar(anterior);
+          salvarAtual(); pintarTudo(); pintarAutoSalvo();
+        });
       };
       dlg.showModal();
     });
