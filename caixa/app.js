@@ -245,7 +245,7 @@ var avisosProntos = false; // eslint-disable-line no-var
    pagamento e voltar a ficar em até 5%, volta para 15% ("Comissão voltou para 15%"). Só os vales saem. */
 const ROTA_FECHADA = { capital: { notas: 25, valor: 22000, nome: 'Rio Branco' }, municipio: { notas: 30, valor: 32000, nome: 'Município' } };
 const ehCapital = (cidade) => /rio\s*branco/i.test(String(cidade || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-function calcularSalario() {
+function calcularSalario(semGravar = false) {
   const c = calcular();
   const pep = pepinosDaSemana();
   const cobrar = Number(st.foiCobrar) || 0;
@@ -255,7 +255,7 @@ function calcularSalario() {
   const rota = st.rota || rotaAuto;
   const passou = inad > 5;
   const taxa = rota === 'fechada' && !passou ? 15 : 13;
-  if (rota === 'fechada' && passou && !st.caiuInad) { st.caiuInad = true; ls.set(KEY_ATUAL, st); } // guarda na hora
+  if (!semGravar && rota === 'fechada' && passou && !st.caiuInad) { st.caiuInad = true; ls.set(KEY_ATUAL, st); } // guarda na hora
   const voltou = taxa === 15 && !!st.caiuInad;
   const comissao = arred(c.recebimento * taxa / 100);
   const vale1 = numero(st.vale), vale2 = numero(st.vale2);
@@ -263,6 +263,17 @@ function calcularSalario() {
     comissao, vale1, vale2, salario: arred(comissao - vale1 - vale2) };
 }
 const pct = (v) => `${v.toFixed(1).replace('.', ',')}%`;
+// Fechamento salvo antes de existir a Média do salário: calcula a comissão (15% ou 13%) e o salário pelos números dele.
+function comissaoDe(s) {
+  if (s.comissao) return s.comissao;
+  const atual = st;
+  try {
+    st = normalizar(structuredClone(s));
+    const r = calcularSalario(true);
+    return { taxa: r.taxa, voltou: r.voltou, rota: r.rota, inad: arred(r.inad), salario: r.salario,
+      porInad: r.rota === 'fechada' && r.passou, recebido: r.recebido, vales: arred(r.vale1 + r.vale2) };
+  } catch { return null; } finally { st = atual; }
+}
 // Semana salva com 13% por inadimplência pode voltar para 15% até sair a semana de pagamento seguinte (Semana 1).
 function podeVoltar15(s, salvos) {
   const c = s.comissao;
@@ -1510,6 +1521,10 @@ $('#btnLista').addEventListener('click', () => {
   const salvos = ls.get(KEY_SALVOS, []);
   const box = $('#listaSalvos');
   box.innerHTML = salvos.length ? '' : '<p class="vazio">Nenhum fechamento salvo.</p>';
+  // Semanas salvas sem a comissão (de antes da Média do salário): calcula e guarda.
+  let completou = false;
+  salvos.forEach((s) => { if (!s.comissao) { const com = comissaoDe(s); if (com) { s.comissao = com; completou = true; } } });
+  if (completou) ls.set(KEY_SALVOS, salvos);
   salvos.forEach((s) => {
     const c = calcular(s);
     const d = s.data ? new Date(s.data + 'T12:00').toLocaleDateString('pt-BR') : '';
