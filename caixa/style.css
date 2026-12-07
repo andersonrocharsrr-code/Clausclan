@@ -659,3 +659,8 @@ button.sal-chip{display:block;margin:0;border:0;font:inherit;font-size:12px;font
 button.sal-chip span{opacity:.7;margin-left:4px}
 .salvo--chip .salvo__abrir{padding-bottom:50px}
 .salvo--chip button.sal-chip{position:absolute;left:14px;bottom:12px;max-width:calc(100% - 28px)}
+/* ☰: só a lista de fechamentos salvos rola; botões de cima, título e "Fechar" ficam parados */
+#dlgLista[open]{display:flex;flex-direction:column;overflow:hidden}
+#dlgLista form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#dlgLista form > *{flex-shrink:0}
+#dlgLista .salvos{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
