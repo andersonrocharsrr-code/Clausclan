@@ -64,6 +64,9 @@
       if (u) autor = u[1].trim();
     }
     if (!video && !capa) return null;
+    // Post de foto: a foto em alta (maior tamanho do srcset da imagem do post).
+    const srcset = (s.match(/class="EmbeddedMediaImage"[^>]*srcset="([^"]+)"/) || s.match(/srcset="([^"]+)"[^>]*class="EmbeddedMediaImage"/) || [])[1];
+    const fotoGrande = video ? '' : (maiorDoSrcset(srcset) || capa);
     const altura = +((s.match(/\\*"dimensions\\*"\s*:\s*\{[^}]*?\\*"height\\*"\s*:\s*(\d+)/) || [])[1] || 0);
     const largura = +((s.match(/\\*"dimensions\\*"\s*:\s*\{[^}]*?\\*"width\\*"\s*:\s*(\d+)/) || [])[1] || 0);
     let desc = '';
@@ -82,6 +85,7 @@
       capa,
       duracao: Math.round(dur),
       foto: !video,
+      fotos: fotoGrande ? [{ urls: [fotoGrande], largura: 0, altura: 0 }] : [],
       versoes: video ? [{ urls: [video], altura, largura, bitrate: 0, codec: '', tamanho: 0, nome: 'instagram' }] : [],
       musica: null
     };
@@ -96,21 +100,47 @@
     ];
   }
 
-  // Página do próprio post aberta no navegador escondido: usa os dados da página, se houver; senão, o vídeo
-  // que a própria página carregou (só o arquivo inteiro, com áudio — pedaços com "bytestart" não servem).
-  function deCaptura(html, midias, cod) {
+  // Maior imagem de um srcset ("url 640w, url 1080w").
+  function maiorDoSrcset(srcset) {
+    let melhor = '', w = 0;
+    String(srcset || '').split(',').forEach((p) => {
+      const [u, tam] = p.trim().split(/\s+/);
+      const n = parseInt(tam, 10) || 0;
+      if (u && n >= w) { w = n; melhor = u; }
+    });
+    return melhor ? limpar(melhor) : '';
+  }
+
+  // Endereço de um pedaço (…?bytestart=0&byteend=999) → o arquivo inteiro.
+  function tirarPedaco(u) {
+    try { const x = new URL(u); x.searchParams.delete('bytestart'); x.searchParams.delete('byteend'); return x.toString(); } catch (e) { return u; }
+  }
+
+  // Página do próprio post aberta no navegador escondido (capturarVideo). "anterior" é o que a página de
+  // incorporar já mostrou (ex.: post de fotos). Usa, nesta ordem: os dados do vídeo na página; o vídeo
+  // inteiro que a página carregou; e, se for post de fotos, as fotos grandes da página e o som que ela tocou
+  // (vira a música do post, para o MP3 e para o vídeo "fotos + música").
+  function deCaptura(html, midias, cod, imagens, anterior) {
     const s = String(html || '');
     const i = lerPagina(s, cod);
     if (i && !i.foto) return i;
-    const inteiro = (midias || []).map(limpar).find((u) => /^https:\/\//.test(u) && !/bytestart|byteend/.test(u));
-    if (!inteiro) return i;
+    const lista = (midias || []).map(limpar).filter((u) => /^https:\/\//.test(u));
+    const inteiro = lista.find((u) => !/bytestart|byteend/.test(u));
     const og = (p) => { const m = s.match(new RegExp('<meta[^>]+property="og:' + p + '"[^>]+content="([^"]*)"', 'i')); return m ? limpar(m[1]) : ''; };
     const titulo = og('title');
-    const base = i || { fonte: 'instagram', rede: 'instagram', id: cod || '', nome: '', avatar: '', duracao: 0, musica: null };
-    return Object.assign({}, base, {
-      autor: base.autor || ((titulo.match(/\(@([\w.]+)\)/) || [])[1]) || campo(s, 'username') || '',
-      desc: base.desc || og('description').replace(/^[^:]*:\s*/, '').slice(0, 300),
-      capa: base.capa || og('image'),
+    const base = Object.assign({ fonte: 'instagram', rede: 'instagram', id: cod || '', nome: '', avatar: '', duracao: 0, musica: null, fotos: [] }, anterior || {});
+    base.autor = base.autor || (i && i.autor) || ((titulo.match(/\(@([\w.]+)\)/) || [])[1]) || campo(s, 'username') || '';
+    base.desc = base.desc || (i && i.desc) || og('description').replace(/^[^:]*:\s*/, '').slice(0, 300);
+    base.capa = base.capa || (i && i.capa) || og('image');
+    const fotos = (base.fotos || []).slice();
+    for (const u of (imagens || []).map(limpar)) if (u && !fotos.some((f) => f.urls[0] === u)) fotos.push({ urls: [u], largura: 0, altura: 0 });
+    const postDeFoto = (anterior && anterior.foto) || (!inteiro && fotos.length > 0);
+    if (postDeFoto) {
+      const som = inteiro || (lista[0] ? tirarPedaco(lista[0]) : '');
+      return Object.assign(base, { foto: true, fotos, versoes: [], musica: som ? { url: som, titulo: '', autor: '', converter: true } : null });
+    }
+    if (!inteiro) return i || anterior || null;
+    return Object.assign(base, {
       foto: false,
       versoes: [{ urls: [inteiro], altura: 0, largura: 0, bitrate: 0, codec: '', tamanho: 0, nome: 'instagram-captura' }]
     });
