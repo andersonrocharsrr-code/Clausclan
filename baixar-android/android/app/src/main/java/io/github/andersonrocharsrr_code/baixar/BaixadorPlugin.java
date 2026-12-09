@@ -4,6 +4,10 @@ import android.Manifest;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -35,6 +39,7 @@ import org.json.JSONArray;
 import org.json.JSONTokener;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -262,6 +267,128 @@ public class BaixadorPlugin extends Plugin {
     private static String nomeSeguro(String n) {
         String s = n.replaceAll("[^\\w.\\-]+", "_");
         return s.isEmpty() ? "arquivo" : s;
+    }
+
+    // ---------- Vídeo em duas partes (Instagram): imagem e som separados ----------
+
+    /** Baixa um endereço inteiro para o arquivo, avisando o progresso (somado a "jaFeito"). */
+    private long baixarPara(String url, File dest, String id, long jaFeito, long totalAprox) throws IOException {
+        HttpURLConnection c = abrirConexao(url);
+        try {
+            int st = c.getResponseCode();
+            if (st != 200) throw new IOException("Erro " + st + " ao baixar");
+            final long[] ultimo = { 0 };
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(dest)) {
+                copiar(in, out, n -> {
+                    if (cancelados.contains(id)) throw new CanceladoException();
+                    if (n - ultimo[0] >= 256 * 1024) {
+                        ultimo[0] = n;
+                        JSObject p = new JSObject();
+                        p.put("id", id);
+                        p.put("feito", jaFeito + n);
+                        p.put("total", totalAprox);
+                        notifyListeners("progresso", p);
+                    }
+                });
+            }
+            return dest.length();
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    /**
+     * O Instagram toca muitos Reels em duas partes (DASH): um arquivo só com a imagem e outro só com o som.
+     * Baixa as duas e junta num MP4 só (sem recodificar: mesma qualidade e mesma duração), na pasta temporária.
+     */
+    @PluginMethod
+    public void juntarDash(PluginCall call) {
+        String video = call.getString("video");
+        String audio = call.getString("audio");
+        String nome = nomeSeguro(call.getString("nome", "video.mp4"));
+        String id = call.getString("id", "");
+        if (video == null) { call.reject("Sem a parte do vídeo"); return; }
+        fila.execute(() -> {
+            File fv = new File(getContext().getCacheDir(), "dash_v_" + nome);
+            File fa = new File(getContext().getCacheDir(), "dash_a_" + nome);
+            File saida = new File(getContext().getCacheDir(), nome);
+            MediaMuxer mux = null;
+            List<MediaExtractor> extratores = new ArrayList<>();
+            try {
+                long feito = baixarPara(video, fv, id, 0, -1);
+                boolean temSom = audio != null && !audio.isEmpty();
+                if (temSom) baixarPara(audio, fa, id, feito, -1);
+                if (cancelados.remove(id)) throw new CanceladoException();
+
+                mux = new MediaMuxer(saida.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                List<int[]> faixas = new ArrayList<>(); // {índice no extrator da lista, faixa de saída}
+                int maior = 1024 * 1024;
+                for (File f : temSom ? new File[] { fv, fa } : new File[] { fv }) {
+                    MediaExtractor ex = new MediaExtractor();
+                    ex.setDataSource(f.getAbsolutePath());
+                    boolean usado = false;
+                    for (int t = 0; t < ex.getTrackCount(); t++) {
+                        MediaFormat fmt = ex.getTrackFormat(t);
+                        String mime = fmt.getString(MediaFormat.KEY_MIME);
+                        if (mime == null) continue;
+                        boolean quer = f == fv ? (mime.startsWith("video/") || (!temSom && mime.startsWith("audio/"))) : mime.startsWith("audio/");
+                        if (!quer) continue;
+                        ex.selectTrack(t);
+                        if (fmt.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) maior = Math.max(maior, fmt.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE));
+                        int saidaFaixa = mux.addTrack(fmt);
+                        extratores.add(ex);
+                        faixas.add(new int[] { extratores.size() - 1, saidaFaixa });
+                        usado = true;
+                        break; // uma faixa por arquivo
+                    }
+                    if (!usado) ex.release();
+                }
+                if (faixas.isEmpty()) throw new IOException("Arquivo do vídeo sem imagem");
+                mux.start();
+                ByteBuffer buf = ByteBuffer.allocate(Math.max(maior, 4 * 1024 * 1024));
+                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+                boolean[] acabou = new boolean[faixas.size()];
+                // Intercala imagem e som pela ordem do tempo.
+                while (true) {
+                    int escolhido = -1;
+                    long menor = Long.MAX_VALUE;
+                    for (int k = 0; k < faixas.size(); k++) {
+                        if (acabou[k]) continue;
+                        long tempo = extratores.get(faixas.get(k)[0]).getSampleTime();
+                        if (tempo < 0) { acabou[k] = true; continue; }
+                        if (tempo < menor) { menor = tempo; escolhido = k; }
+                    }
+                    if (escolhido < 0) break;
+                    MediaExtractor ex = extratores.get(faixas.get(escolhido)[0]);
+                    buf.clear();
+                    int tam = ex.readSampleData(buf, 0);
+                    if (tam < 0) { acabou[escolhido] = true; continue; }
+                    info.offset = 0;
+                    info.size = tam;
+                    info.presentationTimeUs = ex.getSampleTime();
+                    info.flags = (ex.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
+                    mux.writeSampleData(faixas.get(escolhido)[1], buf, info);
+                    ex.advance();
+                }
+                mux.stop();
+                JSObject r = new JSObject();
+                r.put("caminho", saida.getAbsolutePath());
+                r.put("tamanho", saida.length());
+                call.resolve(r);
+            } catch (CanceladoException e) {
+                cancelados.remove(id);
+                saida.delete();
+                call.reject("cancelado", "CANCELADO");
+            } catch (Exception e) {
+                saida.delete();
+                call.reject("Não consegui juntar imagem e som: " + e.getMessage());
+            } finally {
+                for (MediaExtractor ex : extratores) { try { ex.release(); } catch (Exception ignored) {} }
+                if (mux != null) { try { mux.release(); } catch (Exception ignored) {} }
+                fv.delete();
+                fa.delete();
+            }
+        });
     }
 
     /** Grava (ou acrescenta) um pedaço em base64 num arquivo da pasta temporária — usado para o MP3. */
