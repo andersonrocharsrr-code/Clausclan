@@ -19,10 +19,12 @@
     return null;
   }
 
-  // Quanto tempo o vídeo vai ter: ~3,5 s por foto (no mínimo 15 s, no máximo 60 s), sem passar da música.
+  // O vídeo tem a mesma duração da postagem: a música inteira do post (até 10 min, por segurança).
+  // Sem música, ~3,5 s por foto.
+  const SEG_POR_FOTO = 3.5;
   function duracaoDoVideo(nFotos, duracaoMusica) {
-    const alvo = Math.max(15, Math.min(60, nFotos * 3.5));
-    return Math.max(3, Math.min(alvo, duracaoMusica || alvo));
+    if (duracaoMusica > 0) return Math.min(duracaoMusica, 600);
+    return Math.max(3, nFotos * SEG_POR_FOTO);
   }
 
   function desenhar(ctx, img, L, A) {
@@ -69,7 +71,6 @@
     const gravador = new MediaRecorder(fluxo, { mimeType: fmt.tipo, videoBitsPerSecond: 4000000, audioBitsPerSecond: 160000 });
     const partes = [];
     gravador.ondataavailable = (e) => { if (e.data && e.data.size) partes.push(e.data); };
-    const porFoto = duracao / imagens.length;
     return new Promise((ok, falha) => {
       let relogio = null;
       let acabou = false;
@@ -95,7 +96,8 @@
       if (fonte) fonte.start();
       relogio = setInterval(() => {
         const t = (performance.now() - inicio) / 1000;
-        const i = Math.min(imagens.length - 1, Math.floor(t / porFoto));
+        // Cada foto fica 3,5 s e a sequência recomeça até a música acabar (como o post passa no app).
+        const i = Math.floor(t / SEG_POR_FOTO) % imagens.length;
         desenhar(ctx, imagens[i], largura, altura);
         if (aoProgresso) aoProgresso(Math.min(1, t / duracao));
         if (t >= duracao) fim();

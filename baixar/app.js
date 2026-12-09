@@ -331,7 +331,7 @@
       const duracao = MontarVideo.duracaoDoVideo(imagens.length, audio.duration);
       const r = await MontarVideo.montar({
         imagens, audio, duracao, controle,
-        aoProgresso: (p) => mostrarProgresso('Montando o vídeo… ' + Math.round(p * 100) + '% (deixe o app aberto)', 30 + p * 62)
+        aoProgresso: (p) => mostrarProgresso('Montando o vídeo… ' + Math.round(p * 100) + '% de ' + tempo(duracao) + ' (deixe o app aberto)', 30 + p * 62)
       });
       mostrarProgresso('Salvando na galeria…', 95);
       const nome = T.nomeArquivo(info, r.ext);
