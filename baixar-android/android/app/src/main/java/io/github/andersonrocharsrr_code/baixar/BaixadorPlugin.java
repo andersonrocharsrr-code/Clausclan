@@ -16,7 +16,12 @@ import android.provider.MediaStore;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
+import android.graphics.Color;
+import android.view.Gravity;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -835,6 +840,124 @@ public class BaixadorPlugin extends Plugin {
                 }, 3000);
             }, limite + 4000);
         });
+    }
+
+    // ---------- Entrar no Instagram (uma vez) ----------
+
+    private LinearLayout telaLogin = null;
+    private WebView navLogin = null;
+
+    private static boolean logadoInstagram() {
+        String c = android.webkit.CookieManager.getInstance().getCookie("https://www.instagram.com/");
+        return c != null && c.contains("sessionid=");
+    }
+
+    private void avisarLogin() {
+        JSObject r = new JSObject();
+        r.put("logado", logadoInstagram());
+        notifyListeners("instagram", r);
+    }
+
+    /**
+     * Abre a página oficial de login do Instagram por cima do app. A pessoa entra na própria conta, na página
+     * do Instagram; o app não lê a senha. Os cookies ficam no navegador do app e os navegadores escondidos
+     * (que abrem os posts) passam a ver o Instagram como essa conta.
+     */
+    @PluginMethod
+    public void entrarInstagram(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (telaLogin != null) { call.resolve(); return; }
+            LinearLayout tela = new LinearLayout(getContext());
+            tela.setOrientation(LinearLayout.VERTICAL);
+            tela.setBackgroundColor(Color.parseColor("#0B0D14"));
+            tela.setFitsSystemWindows(true);
+            tela.setClickable(true);
+
+            LinearLayout barra = new LinearLayout(getContext());
+            barra.setOrientation(LinearLayout.HORIZONTAL);
+            barra.setGravity(Gravity.CENTER_VERTICAL);
+            int p = (int) (12 * getContext().getResources().getDisplayMetrics().density);
+            barra.setPadding(p, p, p, p);
+            TextView titulo = new TextView(getContext());
+            titulo.setText("Entre na sua conta do Instagram");
+            titulo.setTextColor(Color.WHITE);
+            titulo.setTextSize(16);
+            barra.addView(titulo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button fechar = new Button(getContext());
+            fechar.setText("Fechar");
+            fechar.setOnClickListener(v -> fecharTelaLogin());
+            barra.addView(fechar);
+            tela.addView(barra, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            WebView w = new WebView(getContext());
+            WebSettings s = w.getSettings();
+            s.setJavaScriptEnabled(true);
+            s.setDomStorageEnabled(true);
+            s.setUserAgentString(UA_CELULAR);
+            w.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                    String sc = r.getUrl().getScheme();
+                    return sc == null || !(sc.equals("https") || sc.equals("http"));
+                }
+
+                @Override
+                public void onPageFinished(WebView v, String u) {
+                    android.webkit.CookieManager.getInstance().flush();
+                    avisarLogin();
+                }
+            });
+            tela.addView(w, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            ViewGroup raiz = getActivity().findViewById(android.R.id.content);
+            raiz.addView(tela, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            telaLogin = tela;
+            navLogin = w;
+            w.loadUrl("https://www.instagram.com/accounts/login/");
+            call.resolve();
+        });
+    }
+
+    private void fecharTelaLogin() {
+        if (telaLogin == null) return;
+        try {
+            ViewGroup pai = (ViewGroup) telaLogin.getParent();
+            if (pai != null) pai.removeView(telaLogin);
+            navLogin.stopLoading();
+            navLogin.destroy();
+        } catch (Exception ignored) {}
+        telaLogin = null;
+        navLogin = null;
+        android.webkit.CookieManager.getInstance().flush();
+        avisarLogin();
+    }
+
+    /** Fecha a tela de login, se estiver aberta (o botão voltar do Android chama isto primeiro). */
+    @PluginMethod
+    public void fecharLogin(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            boolean aberta = telaLogin != null;
+            fecharTelaLogin();
+            JSObject r = new JSObject();
+            r.put("fechou", aberta);
+            call.resolve(r);
+        });
+    }
+
+    @PluginMethod
+    public void statusInstagram(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("logado", logadoInstagram());
+        call.resolve(r);
+    }
+
+    /** Sai da conta: apaga os cookies do navegador do app. */
+    @PluginMethod
+    public void sairInstagram(PluginCall call) {
+        getActivity().runOnUiThread(() -> android.webkit.CookieManager.getInstance().removeAllCookies(ok -> {
+            android.webkit.CookieManager.getInstance().flush();
+            avisarLogin();
+            call.resolve();
+        }));
     }
 
     private void fecharNavPagina() {
