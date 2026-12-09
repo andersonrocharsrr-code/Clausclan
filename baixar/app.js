@@ -95,7 +95,7 @@
   function lerVideo(link) {
     return Promise.race([
       lerVideoSemLimite(link),
-      new Promise((_, falha) => setTimeout(() => falha(new Error((IG && IG.ehLink(link) ? 'O Instagram' : 'O TikTok') + ' demorou para responder. Tente de novo.')), IG && IG.ehLink(link) ? 55000 : 35000))
+      new Promise((_, falha) => setTimeout(() => falha(new Error((IG && IG.ehLink(link) ? 'O Instagram' : 'O TikTok') + ' demorou para responder. Tente de novo.')), IG && IG.ehLink(link) ? 80000 : 35000))
     ]);
   }
 
@@ -142,18 +142,30 @@
     if (!cod) throw new Error('Esse link do Instagram não é de um Reels ou post. Copie o link do vídeo.');
     let achou = null;
     let semRede = null;
-    for (const u of IG.paginas(cod)) {
-      try {
-        // Navegador escondido: o Instagram só entrega o post pronto para um navegador de verdade.
-        const r = nat.paginaNavegador ? await nat.paginaNavegador({ url: u, limite: 15000 }) : await nat.pegar({ url: u });
-        const i = IG.lerPagina(r.texto, cod);
-        if (i && (!achou || (achou.foto && !i.foto))) achou = i;
-        if (achou && !achou.foto) break;
-      } catch (e) { semRede = e; }
+    let login = false;
+    // 1) Página de incorporar, aberta no navegador escondido (rápida, já traz o vídeo).
+    try {
+      const u = IG.paginas(cod)[0];
+      const r = nat.paginaNavegador ? await nat.paginaNavegador({ url: u, limite: 15000 }) : await nat.pegar({ url: u });
+      achou = IG.lerPagina(r.texto, cod);
+    } catch (e) { semRede = e; }
+    // 2) Muitos Reels têm a incorporação desativada pelo dono: abre a página do próprio post e pega o vídeo
+    //    que ela carrega (tocando sem som, escondido).
+    if ((!achou || achou.foto) && nat.capturarVideo) {
+      for (const u of ['https://www.instagram.com/reel/' + cod + '/', 'https://www.instagram.com/p/' + cod + '/']) {
+        try {
+          const r = await nat.capturarVideo({ url: u, limite: 18000 });
+          if (IG.pediuLogin(r.url)) { login = true; continue; }
+          const i = IG.deCaptura(r.texto, r.midias, cod);
+          if (i && !i.foto) { achou = i; break; }
+          if (i && !achou) achou = i;
+        } catch (e) { semRede = semRede || e; }
+      }
     }
     if (!achou) {
+      if (login) throw new Error('O Instagram pediu login para mostrar este vídeo. Se o perfil for público, tente de novo daqui a pouco.');
       if (semRede) throw new Error('Sem internet ou o Instagram não respondeu. Tente de novo.');
-      throw new Error('O Instagram não mostrou este vídeo. Ele pode ser de perfil privado ou pedir login.');
+      throw new Error('O Instagram não mostrou este vídeo. Ele pode ser de perfil privado ou ter saído do ar.');
     }
     return { info: achou, link: 'https://www.instagram.com/p/' + cod + '/' };
   }

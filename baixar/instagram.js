@@ -96,7 +96,33 @@
     ];
   }
 
-  const API = { extrairLink, ehLink, codigo, lerPagina, paginas, limpar };
+  // Página do próprio post aberta no navegador escondido: usa os dados da página, se houver; senão, o vídeo
+  // que a própria página carregou (só o arquivo inteiro, com áudio — pedaços com "bytestart" não servem).
+  function deCaptura(html, midias, cod) {
+    const s = String(html || '');
+    const i = lerPagina(s, cod);
+    if (i && !i.foto) return i;
+    const inteiro = (midias || []).map(limpar).find((u) => /^https:\/\//.test(u) && !/bytestart|byteend/.test(u));
+    if (!inteiro) return i;
+    const og = (p) => { const m = s.match(new RegExp('<meta[^>]+property="og:' + p + '"[^>]+content="([^"]*)"', 'i')); return m ? limpar(m[1]) : ''; };
+    const titulo = og('title');
+    const base = i || { fonte: 'instagram', rede: 'instagram', id: cod || '', nome: '', avatar: '', duracao: 0, musica: null };
+    return Object.assign({}, base, {
+      autor: base.autor || ((titulo.match(/\(@([\w.]+)\)/) || [])[1]) || campo(s, 'username') || '',
+      desc: base.desc || og('description').replace(/^[^:]*:\s*/, '').slice(0, 300),
+      capa: base.capa || og('image'),
+      foto: false,
+      versoes: [{ urls: [inteiro], altura: 0, largura: 0, bitrate: 0, codec: '', tamanho: 0, nome: 'instagram-captura' }]
+    });
+  }
+
+  // O Instagram mandou para a tela de login (perfil privado ou bloqueio para quem não está logado).
+  const pediuLogin = (url) => /\/accounts\/login|\/challenge\//.test(String(url || ''));
+
+  // A página de incorporar diz isso quando o dono desativou a incorporação (ou o post saiu do ar).
+  const incorporarBloqueado = (html) => /may be broken, or the post may have been removed|pode estar quebrado|pode ter sido removid/i.test(String(html || ''));
+
+  const API = { extrairLink, ehLink, codigo, lerPagina, paginas, limpar, deCaptura, pediuLogin, incorporarBloqueado };
   if (typeof module === 'object' && module.exports) module.exports = API;
   raiz.Instagram = API;
 })(typeof window !== 'undefined' ? window : globalThis);
