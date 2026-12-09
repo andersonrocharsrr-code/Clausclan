@@ -209,3 +209,6 @@ body.travado { overflow: hidden; }
 .btn--foto { background: #0ea5e9; color: #fff; }
 .btn--foto:active { background: #0284c7; }
 .lista .tipo.foto { background: rgba(14,165,233,.2); color: #7dd3fc; }
+
+.conta-ig { margin: 10px 0 0; font-size: 13px; color: var(--fraco); display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.conta-ig .link-btn { padding: 2px 0; color: #f9a8d4; }
