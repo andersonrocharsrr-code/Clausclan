@@ -245,7 +245,17 @@
     if (!info.versoes.length) { travar(false); return videoDasFotos(); }
     const nome = T.nomeArquivo(info, 'mp4');
     try {
-      const tmp = await baixarTemp(T.enderecosVideo, nome, 'Baixando vídeo…', 100, 0);
+      const v0 = info.versoes[0];
+      let tmp;
+      if (v0.dash) {
+        // Instagram em duas partes (imagem e som): o celular baixa as duas e junta num MP4 só.
+        tarefaId = 'd' + Date.now();
+        await ouvirProgresso('Baixando vídeo e som…', 90, 0);
+        mostrarProgresso('Baixando vídeo e som…', null);
+        tmp = await nat.juntarDash({ video: v0.urls[0], audio: v0.audio || '', nome, id: tarefaId });
+      } else {
+        tmp = await baixarTemp(T.enderecosVideo, nome, 'Baixando vídeo…', 100, 0);
+      }
       mostrarProgresso('Salvando na galeria…', 100);
       const r = await nat.publicar({ caminho: tmp.caminho, pasta: 'video', nome, mime: 'video/mp4' });
       concluir('mp4', r, 'video/mp4', tmp.tamanho);
@@ -266,7 +276,7 @@
     const nome = T.nomeArquivo(info, 'mp3');
     let caminho = null;
     try {
-      if (info.versoes.length) {
+      if (info.versoes.length && !info.versoes[0].dash) { // em duas partes: o som já vem separado (música)
         try {
           caminho = await mp3DoVideo(nome);
         } catch (e) {
