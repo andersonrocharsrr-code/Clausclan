@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -583,6 +584,113 @@ public class BaixadorPlugin extends Plugin {
                 }, 3000);
             }, limite);
             w.loadUrl(url);
+        });
+    }
+
+    /**
+     * Abre a página do post num navegador escondido, deixa o vídeo tocar SEM SOM e anota os endereços de
+     * vídeo (.mp4) que a própria página carrega. Termina quando acha um vídeo inteiro (com áudio), quando a
+     * página mostra os dados do vídeo, ou no limite. Devolve o HTML, o endereço final e os vídeos vistos.
+     */
+    private static final String SCRIPT_VIDEO =
+        "(function(){var vs=[].slice.call(document.querySelectorAll('video'));" +
+        "vs.forEach(function(v){v.muted=true;v.volume=0;try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}});" +
+        "return JSON.stringify({src:vs.map(function(v){return v.currentSrc||v.src||'';})," +
+        "temDados:/video_versions|video_url/.test(document.documentElement.innerHTML)});})()";
+
+    @PluginMethod
+    public void capturarVideo(PluginCall call) {
+        String url = call.getString("url");
+        int limite = call.getInt("limite", 20000);
+        if (url == null || !url.startsWith("https://")) { call.reject("Endereço inválido"); return; }
+        getActivity().runOnUiThread(() -> {
+            fecharNavPagina();
+            WebView w = new WebView(getContext());
+            navPagina = w;
+            WebSettings s = w.getSettings();
+            s.setJavaScriptEnabled(true);
+            s.setDomStorageEnabled(true);
+            s.setUserAgentString(UA_CELULAR);
+            s.setMediaPlaybackRequiresUserGesture(false); // o vídeo começa sozinho, mas o script tira o som
+            List<String> vistos = Collections.synchronizedList(new ArrayList<>());
+            Handler h = new Handler(Looper.getMainLooper());
+            long inicio = System.currentTimeMillis();
+            boolean[] feito = { false };
+            Runnable[] passo = new Runnable[1];
+            Runnable terminar = () -> {
+                if (feito[0]) return;
+                w.evaluateJavascript("document.documentElement.outerHTML", valor -> {
+                    if (feito[0]) return;
+                    feito[0] = true;
+                    String html = "";
+                    try {
+                        Object t = new JSONTokener(valor).nextValue();
+                        if (t instanceof String) html = (String) t;
+                    } catch (Exception ignored) {}
+                    JSArray midias = new JSArray();
+                    synchronized (vistos) { for (String v : vistos) midias.put(v); }
+                    JSObject r = new JSObject();
+                    r.put("url", w.getUrl());
+                    r.put("texto", html);
+                    r.put("midias", midias);
+                    fecharNavPagina();
+                    call.resolve(r);
+                });
+            };
+            passo[0] = () -> {
+                if (feito[0] || navPagina != w) return;
+                w.evaluateJavascript(SCRIPT_VIDEO, valor -> {
+                    if (feito[0]) return;
+                    boolean temDados = false;
+                    try {
+                        Object t = new JSONTokener(valor).nextValue();
+                        if (t instanceof String) {
+                            org.json.JSONObject o = new org.json.JSONObject((String) t);
+                            temDados = o.optBoolean("temDados");
+                            JSONArray src = o.optJSONArray("src");
+                            if (src != null) for (int i = 0; i < src.length(); i++) {
+                                String u = src.optString(i);
+                                if (u.startsWith("http") && !vistos.contains(u)) vistos.add(u);
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                    boolean inteiro = false;
+                    synchronized (vistos) { for (String v : vistos) if (!v.contains("bytestart")) inteiro = true; }
+                    if (temDados || inteiro || System.currentTimeMillis() - inicio > limite) terminar.run();
+                    else h.postDelayed(passo[0], 800);
+                });
+            };
+            w.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                    String sc = r.getUrl().getScheme();
+                    return sc == null || !(sc.equals("https") || sc.equals("http"));
+                }
+
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                    // Só anota os endereços de vídeo que a página pede; quem carrega é o próprio navegador.
+                    String u = r.getUrl().toString();
+                    String host = r.getUrl().getHost() == null ? "" : r.getUrl().getHost();
+                    if ((host.endsWith("cdninstagram.com") || host.endsWith("fbcdn.net")) && u.contains(".mp4") && !vistos.contains(u)) vistos.add(u);
+                    return null;
+                }
+            });
+            ViewGroup raiz = getActivity().findViewById(android.R.id.content);
+            raiz.addView(w, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            w.loadUrl(url);
+            h.postDelayed(passo[0], 2500);
+            // Garantia: termina de qualquer jeito (se nem a leitura responder, desiste).
+            h.postDelayed(() -> {
+                if (feito[0]) return;
+                terminar.run();
+                h.postDelayed(() -> {
+                    if (feito[0]) return;
+                    feito[0] = true;
+                    fecharNavPagina();
+                    call.reject("A página demorou demais");
+                }, 3000);
+            }, limite + 4000);
         });
     }
 
