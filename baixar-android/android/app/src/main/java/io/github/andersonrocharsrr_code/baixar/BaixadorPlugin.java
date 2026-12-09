@@ -595,7 +595,14 @@ public class BaixadorPlugin extends Plugin {
     private static final String SCRIPT_VIDEO =
         "(function(){var vs=[].slice.call(document.querySelectorAll('video'));" +
         "vs.forEach(function(v){v.muted=true;v.volume=0;try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}});" +
-        "return JSON.stringify({src:vs.map(function(v){return v.currentSrc||v.src||'';})," +
+        // Fotos do post (não as de perfil nem as miniaturas): a maior de cada <img>, pelo srcset; ficam só as
+        // imagens do tamanho da maior imagem da página.
+        "var cand=[],maior=0;[].slice.call(document.querySelectorAll('img')).forEach(function(i){var m=i.currentSrc||i.src||'';" +
+        "var best=0;(i.getAttribute('srcset')||'').split(',').forEach(function(p){var a=p.trim().split(/\\s+/);var w=parseInt(a[1])||0;if(w>best){best=w;m=a[0];}});" +
+        "if(!/cdninstagram|fbcdn/.test(m)||!/\\/t51\\./.test(m)||/2885-19|s150x150|s320x320/.test(m))return;" +
+        "var lw=i.getBoundingClientRect().width;if(lw>maior)maior=lw;cand.push([m,lw]);});" +
+        "var im=[];cand.forEach(function(c){if(c[1]>=maior*0.7&&im.indexOf(c[0])<0)im.push(c[0]);});" +
+        "return JSON.stringify({imgs:im,src:vs.map(function(v){return v.currentSrc||v.src||'';})," +
         "temDados:/video_versions|video_url/.test(document.documentElement.innerHTML)});})()";
 
     @PluginMethod
@@ -613,6 +620,7 @@ public class BaixadorPlugin extends Plugin {
             s.setUserAgentString(UA_CELULAR);
             s.setMediaPlaybackRequiresUserGesture(false); // o vídeo começa sozinho, mas o script tira o som
             List<String> vistos = Collections.synchronizedList(new ArrayList<>());
+            List<String> imagens = Collections.synchronizedList(new ArrayList<>());
             Handler h = new Handler(Looper.getMainLooper());
             long inicio = System.currentTimeMillis();
             boolean[] feito = { false };
@@ -629,10 +637,13 @@ public class BaixadorPlugin extends Plugin {
                     } catch (Exception ignored) {}
                     JSArray midias = new JSArray();
                     synchronized (vistos) { for (String v : vistos) midias.put(v); }
+                    JSArray imgs = new JSArray();
+                    synchronized (imagens) { for (String v : imagens) imgs.put(v); }
                     JSObject r = new JSObject();
                     r.put("url", w.getUrl());
                     r.put("texto", html);
                     r.put("midias", midias);
+                    r.put("imagens", imgs);
                     fecharNavPagina();
                     call.resolve(r);
                 });
@@ -647,6 +658,11 @@ public class BaixadorPlugin extends Plugin {
                         if (t instanceof String) {
                             org.json.JSONObject o = new org.json.JSONObject((String) t);
                             temDados = o.optBoolean("temDados");
+                            JSONArray im = o.optJSONArray("imgs");
+                            if (im != null) for (int i = 0; i < im.length(); i++) {
+                                String u = im.optString(i);
+                                if (u.startsWith("http") && !imagens.contains(u)) imagens.add(u);
+                            }
                             JSONArray src = o.optJSONArray("src");
                             if (src != null) for (int i = 0; i < src.length(); i++) {
                                 String u = src.optString(i);

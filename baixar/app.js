@@ -50,10 +50,13 @@
     else { barra.classList.remove('indef'); $('barra').style.width = Math.max(2, Math.min(100, pct)) + '%'; }
   }
 
+  // Post de fotos com música, e o celular sabe gravar vídeo: dá para montar o vídeo "fotos + música".
+  const podeMontar = (i) => !!i && !i.versoes.length && (i.fotos || []).length > 0 && !!i.musica && !!window.MontarVideo && !!MontarVideo.formato();
+
   function travar(sim) {
     ocupado = sim;
     const espera = !info && !!escolhido;
-    $('baixarVideo').disabled = sim || (!info && !espera) || (!!info && info.versoes.length === 0);
+    $('baixarVideo').disabled = sim || (!info && !espera) || (!!info && info.versoes.length === 0 && !podeMontar(info));
     $('baixarAudio').disabled = sim || (!info && !espera) || (!!info && info.versoes.length === 0 && !info.musica);
     $('baixarFotos').disabled = sim;
     $('colar').disabled = sim;
@@ -156,9 +159,10 @@
         try {
           const r = await nat.capturarVideo({ url: u, limite: 18000 });
           if (IG.pediuLogin(r.url)) { login = true; continue; }
-          const i = IG.deCaptura(r.texto, r.midias, cod);
+          const i = IG.deCaptura(r.texto, r.midias, cod, r.imagens, achou);
           if (i && !i.foto) { achou = i; break; }
-          if (i && !achou) achou = i;
+          if (i) achou = i;
+          if (achou && achou.foto && achou.musica && achou.fotos.length) break; // post de fotos: já tem fotos e música
         } catch (e) { semRede = semRede || e; }
       }
     }
@@ -182,14 +186,20 @@
     else if (q) partes.push(q);
     if (info.duracao) partes.push(tempo(info.duracao));
     $('detalhes').textContent = partes.join(' · ');
-    $('qualVideo').textContent = (q ? q + ' · ' : '') + "sem marca d'água";
-    $('baixarVideo').hidden = info.versoes.length === 0;
     const nFotos = (info.fotos || []).length;
+    // Post de fotos com música: o botão de vídeo monta o vídeo do jeito do post (fotos passando + música).
+    const montavel = podeMontar(info);
+    $('rotVideo').textContent = montavel ? 'Vídeo (fotos + música)' : 'Vídeo HD';
+    $('qualVideo').textContent = montavel ? 'como aparece no post' : (q ? q + ' · ' : '') + "sem marca d'água";
+    $('baixarVideo').hidden = !info.versoes.length && !montavel;
     $('baixarFotos').hidden = nFotos === 0;
     $('rotFotos').textContent = nFotos === 1 ? '1 foto' : nFotos + ' fotos';
     $('subAudio').textContent = info.versoes.length ? 'só o som do vídeo' : 'a música do post';
+    $('baixarAudio').hidden = !info.versoes.length && !info.musica; // post sem música: some, em vez de ficar apagado
     if (info.foto && info.versoes.length === 0) {
-      estado(info.rede === 'instagram' ? 'Este post do Instagram é de foto: só vídeos podem ser baixados.' : 'Post de fotos: baixe as fotos ou a música (MP3).');
+      estado(montavel ? 'Post de fotos: baixe o vídeo com a música, as fotos ou só o MP3.'
+        : info.musica ? 'Post de fotos: baixe as fotos ou a música (MP3).'
+        : nFotos ? 'Post de fotos sem música: dá para baixar as fotos.' : 'Este post é de foto e o app não achou as fotos.');
     }
     travar(false);
     try { $('resultado').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
@@ -232,6 +242,7 @@
     $('pronto').hidden = true;
     estado('');
     if (!info && !(await esperarEscolhido())) { travar(false); return; }
+    if (!info.versoes.length) { travar(false); return videoDasFotos(); }
     const nome = T.nomeArquivo(info, 'mp4');
     try {
       const tmp = await baixarTemp(T.enderecosVideo, nome, 'Baixando vídeo…', 100, 0);
@@ -264,8 +275,11 @@
           caminho = null;
         }
       }
+      if (!caminho && info.musica && info.musica.converter) {
+        caminho = await mp3DoVideo(nome, () => [info.musica.url]);
+      }
       if (!caminho) {
-        if (!info.musica) throw new Error('o TikTok não liberou o som deste vídeo');
+        if (!info.musica) throw new Error('não achei o som deste post');
         tarefaId = 'm' + Date.now();
         await ouvirProgresso('Baixando áudio…', 100, 0);
         mostrarProgresso('Baixando áudio…', null);
@@ -279,6 +293,62 @@
       if (eCancelado(e)) estado('Download cancelado.');
       else estado('Não consegui fazer o MP3: ' + (e.message || e), 'erro');
     } finally {
+      travar(false);
+    }
+  }
+
+  // Post de fotos + música: monta um vídeo (fotos passando com a música) e salva na galeria (Filmes).
+  async function videoDasFotos() {
+    if (ocupado || !info || !(info.fotos || []).length || !info.musica) return;
+    travar(true);
+    $('pronto').hidden = true;
+    estado('');
+    const controle = {};
+    cancelarAtual = () => controle.cancelar && controle.cancelar();
+    try {
+      const fotos = info.fotos.slice(0, 35);
+      const imagens = [];
+      for (let n = 0; n < fotos.length; n++) {
+        mostrarProgresso('Baixando foto ' + (n + 1) + ' de ' + fotos.length + '…', (n / fotos.length) * 25);
+        tarefaId = 'v' + Date.now() + n;
+        try {
+          const tmp = await nat.baixar({ urls: fotos[n].urls, nome: 'foto_' + (info.id || 'x') + '_' + n + '.jpg', id: tarefaId });
+          const blob = await (await fetch(Cap.convertFileSrc(tmp.caminho))).blob();
+          imagens.push(await createImageBitmap(blob));
+        } catch (e) {
+          if (eCancelado(e)) throw e;
+        }
+      }
+      if (!imagens.length) throw new Error('as fotos não foram liberadas');
+      mostrarProgresso('Baixando a música…', 28);
+      tarefaId = 'a' + Date.now();
+      const som = await nat.baixar({ urls: [info.musica.url], nome: 'musica_' + (info.id || 'x') + (info.musica.converter ? '.mp4' : '.mp3'), id: tarefaId });
+      const dados = await (await fetch(Cap.convertFileSrc(som.caminho))).arrayBuffer();
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctxA = new Ctx();
+      let audio;
+      try { audio = await new Promise((ok, falha) => ctxA.decodeAudioData(dados, ok, falha)); } finally { try { ctxA.close(); } catch (e) {} }
+      const duracao = MontarVideo.duracaoDoVideo(imagens.length, audio.duration);
+      const r = await MontarVideo.montar({
+        imagens, audio, duracao, controle,
+        aoProgresso: (p) => mostrarProgresso('Montando o vídeo… ' + Math.round(p * 100) + '% de ' + tempo(duracao) + ' (deixe o app aberto)', 30 + p * 62)
+      });
+      mostrarProgresso('Salvando na galeria…', 95);
+      const nome = T.nomeArquivo(info, r.ext);
+      const bytes = new Uint8Array(await r.blob.arrayBuffer());
+      const PEDACO = 768 * 1024;
+      let caminho = null;
+      for (let i = 0; i < bytes.length; i += PEDACO) {
+        const g = await nat.gravarCache({ nome, base64: emBase64(bytes.subarray(i, i + PEDACO)), anexar: i > 0 });
+        caminho = g.caminho;
+      }
+      const pub = await nat.publicar({ caminho, pasta: 'video', nome, mime: r.tipo });
+      concluir('mp4', pub, r.tipo, bytes.length);
+    } catch (e) {
+      if (eCancelado(e)) estado('Cancelado.');
+      else estado('Não consegui montar o vídeo: ' + (e.message || e), 'erro');
+    } finally {
+      cancelarAtual = null;
       travar(false);
     }
   }
@@ -307,7 +377,7 @@
           if (eCancelado(e)) throw e;
         }
       }
-      if (!ok) throw new Error('o TikTok não liberou as fotos');
+      if (!ok) throw new Error('as fotos não foram liberadas');
       concluir('foto', primeira, 'image/jpeg', 0, ok);
       if (ok < fotos.length) estado('Salvei ' + ok + ' de ' + fotos.length + ' fotos; as outras o TikTok não liberou.');
     } catch (e) {
@@ -319,8 +389,8 @@
   }
 
   // Baixa o vídeo menor (o som é o mesmo), tira o som e converte em MP3 192 kbps aqui no celular.
-  async function mp3DoVideo(nome) {
-    const tmp = await baixarTemp(T.enderecosAudio, 'som_' + (info.id || 'video') + '.mp4', 'Baixando…', 50, 0);
+  async function mp3DoVideo(nome, enderecos) {
+    const tmp = await baixarTemp(enderecos || T.enderecosAudio, 'som_' + (info.id || 'video') + '.mp4', 'Baixando…', 50, 0);
     mostrarProgresso('Separando o som…', 52);
     const resp = await fetch(Cap.convertFileSrc(tmp.caminho));
     const dados = await resp.arrayBuffer();
