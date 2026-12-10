@@ -84,8 +84,8 @@
       const r = await lerVideo(link);
       info = r.info;
       linkAtual = r.link;
-      mostrarVideo();
       estado('');
+      mostrarVideo(); // pode deixar um aviso (post de fotos, só a capa…)
     } catch (e) {
       estado(e.message || 'Não consegui abrir o vídeo.', 'erro');
     } finally {
@@ -167,9 +167,16 @@
       }
     }
     if (!achou) {
-      if (login) throw new Error('O Instagram pediu login para mostrar este vídeo. Se o perfil for público, tente de novo daqui a pouco.');
+      if (login) throw new Error(igLogado ? 'O Instagram pediu login de novo. Toque em "Entrar no Instagram" aqui embaixo e confira se a conta está conectada.' : 'O Instagram pediu login para mostrar este vídeo. Toque em "Entrar no Instagram" aqui embaixo, entre na sua conta uma vez e tente de novo.');
       if (semRede) throw new Error('Sem internet ou o Instagram não respondeu. Tente de novo.');
       throw new Error('O Instagram não mostrou este vídeo. Ele pode ser de perfil privado ou ter saído do ar.');
+    }
+    // Só achou a capa (pode ser um Reels que o Instagram só mostra para quem está logado): avisa, em vez de
+    // baixar a foto calado.
+    if (achou.foto && !achou.musica && (achou.fotos || []).length <= 1) {
+      achou.aviso = login || !igLogado
+        ? 'Só achei a capa deste post. Se for um Reels (vídeo), o Instagram só mostra para quem está logado: toque em "Entrar no Instagram" aqui embaixo, entre na sua conta uma vez e tente de novo.'
+        : 'Só achei a capa deste post. Se for um vídeo, tente de novo daqui a pouco.';
     }
     return { info: achou, link: 'https://www.instagram.com/p/' + cod + '/' };
   }
@@ -201,6 +208,7 @@
         : info.musica ? 'Post de fotos: baixe as fotos ou a música (MP3).'
         : nFotos ? 'Post de fotos sem música: dá para baixar as fotos.' : 'Este post é de foto e o app não achou as fotos.');
     }
+    if (info.aviso) estado(info.aviso, 'erro');
     travar(false);
     try { $('resultado').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
   }
@@ -852,6 +860,16 @@
     window.open('https://www.instagram.com/', '_blank');
   }
 
+  // ---------- Conta do Instagram ----------
+
+  let igLogado = false;
+  function mostrarContaIG(logado) {
+    igLogado = logado;
+    $('igConta').hidden = false;
+    $('igTexto').textContent = logado ? 'Instagram: conta conectada ✓' : 'Alguns Reels só abrem com login.';
+    $('igEntrar').textContent = logado ? 'Sair' : 'Entrar no Instagram';
+  }
+
   // ---------- Colar / compartilhar ----------
 
   async function lerAreaTransferencia() {
@@ -929,6 +947,10 @@
     });
 
     if (!nat) return;
+    // Conta do Instagram (para Reels que só abrem com login).
+    $('igEntrar').addEventListener('click', () => { if (igLogado) { if (confirm('Sair da conta do Instagram neste app?')) nat.sairInstagram(); } else nat.entrarInstagram(); });
+    nat.addListener('instagram', (r) => mostrarContaIG(!!(r && r.logado)));
+    if (nat.statusInstagram) nat.statusInstagram().then((r) => mostrarContaIG(!!(r && r.logado))).catch(() => {});
     // Número da versão no rodapé (para saber se o APK novo já foi instalado).
     if (appCap && appCap.getInfo) appCap.getInfo().then((i) => { $('versao').textContent = 'Salva Vídeo · versão ' + (i.build || i.version); }).catch(() => {});
     try { nat.limparCache(); } catch (e) {}
@@ -947,7 +969,9 @@
     if (appCap) {
       appCap.addListener('resume', () => setTimeout(colarAutomatico, 300));
       // Botão voltar do Android: fecha a folha, depois o perfil; na tela principal, sai do app.
-      appCap.addListener('backButton', () => {
+      appCap.addListener('backButton', async () => {
+        // Tela de login do Instagram aberta: o voltar fecha ela primeiro.
+        try { const r = await nat.fecharLogin(); if (r && r.fechou) return; } catch (e) {}
         if (!$('folha').hidden) fecharFolha();
         else if (!$('perfil').hidden) fecharPerfil();
         else appCap.exitApp();
