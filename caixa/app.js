@@ -1947,10 +1947,13 @@ function notasEmBranco(ate = () => true, semAjuste = false) {
   const pagas25 = st.notas25.filter((n) => ate(n.dia));
   const pagas4050 = st.notas4050.filter((n) => ate(n.dia));
   const parc = st.parciais.filter((x) => ate(x.dia));
-  const qt = Math.max(0, (Number(st.qtNotas) || 0) - pagas25.length - pagas4050.length - parc.reduce((t, x) => t + qtdParcial(x), 0));
+  // Devolução total (Relatório › Da semana): a cliente devolveu a nota inteira, sem os 25% → sai a nota e o valor cheio.
+  const devQt = parseInt(soDigitos(st.rel?.devolQt), 10) || 0;
+  const devValor = numero(st.rel?.devolValor);
+  const qt = Math.max(0, (Number(st.qtNotas) || 0) - pagas25.length - pagas4050.length - parc.reduce((t, x) => t + qtdParcial(x), 0) - devQt);
   const valor = Math.max(0, arred(st.foiCobrar - (pagas25.reduce((t, n) => t + valorDeFace(n, 'notas25'), 0)
     + pagas4050.reduce((t, n) => t + valorDeFace(n, 'notas4050'), 0))
-    - parc.reduce((t, x) => t + valorDaParcial(x), 0)));
+    - parc.reduce((t, x) => t + valorDaParcial(x), 0) - devValor));
   // Correção feita no Relatório (o valor do sistema não batia): a diferença vale do dia da correção em diante.
   const aj = st.brancoAjuste;
   if (!semAjuste && aj && Number(aj.dif) && ate(aj.dia)) return { qt, valor: Math.max(0, arred(valor + Number(aj.dif))) };
@@ -2182,6 +2185,7 @@ $$('[data-rs]').forEach((el) => {
     st.rel ||= {};
     st.rel[k] = REL_MONEY.includes(k) ? numero(el.value) : el.value;
     salvarAtual(); pintarRelatorio();
+    if (k === 'devolQt' || k === 'devolValor') pintarTotais(); // mexe nas notas em branco (pinos e salário)
   });
   if (REL_MONEY.includes(k)) el.addEventListener('blur', () => { el.value = st.rel?.[k] ? brl(st.rel[k]) : ''; });
 });
