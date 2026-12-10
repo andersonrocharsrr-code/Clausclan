@@ -4,6 +4,10 @@ import android.Manifest;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -14,6 +18,7 @@ import android.os.Looper;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -34,6 +39,7 @@ import org.json.JSONArray;
 import org.json.JSONTokener;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -261,6 +267,128 @@ public class BaixadorPlugin extends Plugin {
     private static String nomeSeguro(String n) {
         String s = n.replaceAll("[^\\w.\\-]+", "_");
         return s.isEmpty() ? "arquivo" : s;
+    }
+
+    // ---------- Vídeo em duas partes (Instagram): imagem e som separados ----------
+
+    /** Baixa um endereço inteiro para o arquivo, avisando o progresso (somado a "jaFeito"). */
+    private long baixarPara(String url, File dest, String id, long jaFeito, long totalAprox) throws IOException {
+        HttpURLConnection c = abrirConexao(url);
+        try {
+            int st = c.getResponseCode();
+            if (st != 200) throw new IOException("Erro " + st + " ao baixar");
+            final long[] ultimo = { 0 };
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(dest)) {
+                copiar(in, out, n -> {
+                    if (cancelados.contains(id)) throw new CanceladoException();
+                    if (n - ultimo[0] >= 256 * 1024) {
+                        ultimo[0] = n;
+                        JSObject p = new JSObject();
+                        p.put("id", id);
+                        p.put("feito", jaFeito + n);
+                        p.put("total", totalAprox);
+                        notifyListeners("progresso", p);
+                    }
+                });
+            }
+            return dest.length();
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    /**
+     * O Instagram toca muitos Reels em duas partes (DASH): um arquivo só com a imagem e outro só com o som.
+     * Baixa as duas e junta num MP4 só (sem recodificar: mesma qualidade e mesma duração), na pasta temporária.
+     */
+    @PluginMethod
+    public void juntarDash(PluginCall call) {
+        String video = call.getString("video");
+        String audio = call.getString("audio");
+        String nome = nomeSeguro(call.getString("nome", "video.mp4"));
+        String id = call.getString("id", "");
+        if (video == null) { call.reject("Sem a parte do vídeo"); return; }
+        fila.execute(() -> {
+            File fv = new File(getContext().getCacheDir(), "dash_v_" + nome);
+            File fa = new File(getContext().getCacheDir(), "dash_a_" + nome);
+            File saida = new File(getContext().getCacheDir(), nome);
+            MediaMuxer mux = null;
+            List<MediaExtractor> extratores = new ArrayList<>();
+            try {
+                long feito = baixarPara(video, fv, id, 0, -1);
+                boolean temSom = audio != null && !audio.isEmpty();
+                if (temSom) baixarPara(audio, fa, id, feito, -1);
+                if (cancelados.remove(id)) throw new CanceladoException();
+
+                mux = new MediaMuxer(saida.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                List<int[]> faixas = new ArrayList<>(); // {índice no extrator da lista, faixa de saída}
+                int maior = 1024 * 1024;
+                for (File f : temSom ? new File[] { fv, fa } : new File[] { fv }) {
+                    MediaExtractor ex = new MediaExtractor();
+                    ex.setDataSource(f.getAbsolutePath());
+                    boolean usado = false;
+                    for (int t = 0; t < ex.getTrackCount(); t++) {
+                        MediaFormat fmt = ex.getTrackFormat(t);
+                        String mime = fmt.getString(MediaFormat.KEY_MIME);
+                        if (mime == null) continue;
+                        boolean quer = f == fv ? (mime.startsWith("video/") || (!temSom && mime.startsWith("audio/"))) : mime.startsWith("audio/");
+                        if (!quer) continue;
+                        ex.selectTrack(t);
+                        if (fmt.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) maior = Math.max(maior, fmt.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE));
+                        int saidaFaixa = mux.addTrack(fmt);
+                        extratores.add(ex);
+                        faixas.add(new int[] { extratores.size() - 1, saidaFaixa });
+                        usado = true;
+                        break; // uma faixa por arquivo
+                    }
+                    if (!usado) ex.release();
+                }
+                if (faixas.isEmpty()) throw new IOException("Arquivo do vídeo sem imagem");
+                mux.start();
+                ByteBuffer buf = ByteBuffer.allocate(Math.max(maior, 4 * 1024 * 1024));
+                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+                boolean[] acabou = new boolean[faixas.size()];
+                // Intercala imagem e som pela ordem do tempo.
+                while (true) {
+                    int escolhido = -1;
+                    long menor = Long.MAX_VALUE;
+                    for (int k = 0; k < faixas.size(); k++) {
+                        if (acabou[k]) continue;
+                        long tempo = extratores.get(faixas.get(k)[0]).getSampleTime();
+                        if (tempo < 0) { acabou[k] = true; continue; }
+                        if (tempo < menor) { menor = tempo; escolhido = k; }
+                    }
+                    if (escolhido < 0) break;
+                    MediaExtractor ex = extratores.get(faixas.get(escolhido)[0]);
+                    buf.clear();
+                    int tam = ex.readSampleData(buf, 0);
+                    if (tam < 0) { acabou[escolhido] = true; continue; }
+                    info.offset = 0;
+                    info.size = tam;
+                    info.presentationTimeUs = ex.getSampleTime();
+                    info.flags = (ex.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
+                    mux.writeSampleData(faixas.get(escolhido)[1], buf, info);
+                    ex.advance();
+                }
+                mux.stop();
+                JSObject r = new JSObject();
+                r.put("caminho", saida.getAbsolutePath());
+                r.put("tamanho", saida.length());
+                call.resolve(r);
+            } catch (CanceladoException e) {
+                cancelados.remove(id);
+                saida.delete();
+                call.reject("cancelado", "CANCELADO");
+            } catch (Exception e) {
+                saida.delete();
+                call.reject("Não consegui juntar imagem e som: " + e.getMessage());
+            } finally {
+                for (MediaExtractor ex : extratores) { try { ex.release(); } catch (Exception ignored) {} }
+                if (mux != null) { try { mux.release(); } catch (Exception ignored) {} }
+                fv.delete();
+                fa.delete();
+            }
+        });
     }
 
     /** Grava (ou acrescenta) um pedaço em base64 num arquivo da pasta temporária — usado para o MP3. */
@@ -583,6 +711,129 @@ public class BaixadorPlugin extends Plugin {
                 }, 3000);
             }, limite);
             w.loadUrl(url);
+        });
+    }
+
+    /**
+     * Abre a página do post num navegador escondido, deixa o vídeo tocar SEM SOM e anota os endereços de
+     * vídeo (.mp4) que a própria página carrega. Termina quando acha um vídeo inteiro (com áudio), quando a
+     * página mostra os dados do vídeo, ou no limite. Devolve o HTML, o endereço final e os vídeos vistos.
+     */
+    private static final String SCRIPT_VIDEO =
+        "(function(){var vs=[].slice.call(document.querySelectorAll('video'));" +
+        "vs.forEach(function(v){v.muted=true;v.volume=0;try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}});" +
+        // Fotos do post (não as de perfil nem as miniaturas): a maior de cada <img>, pelo srcset; ficam só as
+        // imagens do tamanho da maior imagem da página.
+        "var cand=[],maior=0;[].slice.call(document.querySelectorAll('img')).forEach(function(i){var m=i.currentSrc||i.src||'';" +
+        "var best=0;(i.getAttribute('srcset')||'').split(',').forEach(function(p){var a=p.trim().split(/\\s+/);var w=parseInt(a[1])||0;if(w>best){best=w;m=a[0];}});" +
+        "if(!/cdninstagram|fbcdn/.test(m)||!/\\/t51\\./.test(m)||/2885-19|s150x150|s320x320/.test(m))return;" +
+        "var lw=i.getBoundingClientRect().width;if(lw>maior)maior=lw;cand.push([m,lw]);});" +
+        "var im=[];cand.forEach(function(c){if(c[1]>=maior*0.7&&im.indexOf(c[0])<0)im.push(c[0]);});" +
+        "return JSON.stringify({imgs:im,src:vs.map(function(v){return v.currentSrc||v.src||'';})," +
+        "temDados:/video_versions|video_url/.test(document.documentElement.innerHTML)});})()";
+
+    @PluginMethod
+    public void capturarVideo(PluginCall call) {
+        String url = call.getString("url");
+        int limite = call.getInt("limite", 20000);
+        if (url == null || !url.startsWith("https://")) { call.reject("Endereço inválido"); return; }
+        getActivity().runOnUiThread(() -> {
+            fecharNavPagina();
+            WebView w = new WebView(getContext());
+            navPagina = w;
+            WebSettings s = w.getSettings();
+            s.setJavaScriptEnabled(true);
+            s.setDomStorageEnabled(true);
+            s.setUserAgentString(UA_CELULAR);
+            s.setMediaPlaybackRequiresUserGesture(false); // o vídeo começa sozinho, mas o script tira o som
+            List<String> vistos = Collections.synchronizedList(new ArrayList<>());
+            List<String> imagens = Collections.synchronizedList(new ArrayList<>());
+            Handler h = new Handler(Looper.getMainLooper());
+            long inicio = System.currentTimeMillis();
+            boolean[] feito = { false };
+            Runnable[] passo = new Runnable[1];
+            Runnable terminar = () -> {
+                if (feito[0]) return;
+                w.evaluateJavascript("document.documentElement.outerHTML", valor -> {
+                    if (feito[0]) return;
+                    feito[0] = true;
+                    String html = "";
+                    try {
+                        Object t = new JSONTokener(valor).nextValue();
+                        if (t instanceof String) html = (String) t;
+                    } catch (Exception ignored) {}
+                    JSArray midias = new JSArray();
+                    synchronized (vistos) { for (String v : vistos) midias.put(v); }
+                    JSArray imgs = new JSArray();
+                    synchronized (imagens) { for (String v : imagens) imgs.put(v); }
+                    JSObject r = new JSObject();
+                    r.put("url", w.getUrl());
+                    r.put("texto", html);
+                    r.put("midias", midias);
+                    r.put("imagens", imgs);
+                    fecharNavPagina();
+                    call.resolve(r);
+                });
+            };
+            passo[0] = () -> {
+                if (feito[0] || navPagina != w) return;
+                w.evaluateJavascript(SCRIPT_VIDEO, valor -> {
+                    if (feito[0]) return;
+                    boolean temDados = false;
+                    try {
+                        Object t = new JSONTokener(valor).nextValue();
+                        if (t instanceof String) {
+                            org.json.JSONObject o = new org.json.JSONObject((String) t);
+                            temDados = o.optBoolean("temDados");
+                            JSONArray im = o.optJSONArray("imgs");
+                            if (im != null) for (int i = 0; i < im.length(); i++) {
+                                String u = im.optString(i);
+                                if (u.startsWith("http") && !imagens.contains(u)) imagens.add(u);
+                            }
+                            JSONArray src = o.optJSONArray("src");
+                            if (src != null) for (int i = 0; i < src.length(); i++) {
+                                String u = src.optString(i);
+                                if (u.startsWith("http") && !vistos.contains(u)) vistos.add(u);
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                    boolean inteiro = false;
+                    synchronized (vistos) { for (String v : vistos) if (!v.contains("bytestart")) inteiro = true; }
+                    if (temDados || inteiro || System.currentTimeMillis() - inicio > limite) terminar.run();
+                    else h.postDelayed(passo[0], 800);
+                });
+            };
+            w.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                    String sc = r.getUrl().getScheme();
+                    return sc == null || !(sc.equals("https") || sc.equals("http"));
+                }
+
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                    // Só anota os endereços de vídeo que a página pede; quem carrega é o próprio navegador.
+                    String u = r.getUrl().toString();
+                    String host = r.getUrl().getHost() == null ? "" : r.getUrl().getHost();
+                    if ((host.endsWith("cdninstagram.com") || host.endsWith("fbcdn.net")) && u.contains(".mp4") && !vistos.contains(u)) vistos.add(u);
+                    return null;
+                }
+            });
+            ViewGroup raiz = getActivity().findViewById(android.R.id.content);
+            raiz.addView(w, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            w.loadUrl(url);
+            h.postDelayed(passo[0], 2500);
+            // Garantia: termina de qualquer jeito (se nem a leitura responder, desiste).
+            h.postDelayed(() -> {
+                if (feito[0]) return;
+                terminar.run();
+                h.postDelayed(() -> {
+                    if (feito[0]) return;
+                    feito[0] = true;
+                    fecharNavPagina();
+                    call.reject("A página demorou demais");
+                }, 3000);
+            }, limite + 4000);
         });
     }
 

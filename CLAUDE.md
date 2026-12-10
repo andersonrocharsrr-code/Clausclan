@@ -85,7 +85,8 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
 - **Salva Vídeo** (`baixar/`): vídeo HD sem marca e MP3. APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/baixar/baixar.apk
   Se parar de baixar, o TikTok mudou a página: ajuste `baixar/tiktok.js` (`lerPagina`).
   Instagram (mesma caixa, o app detecta o link): `baixar/instagram.js` lê a página pública de incorporar
-  (`/p/CODIGO/embed/captioned/`), sem login — só perfis públicos. O servidor do Claude recebe tela de login do
+  (`/p/CODIGO/embed/captioned/`) num navegador escondido; se o dono desativou a incorporação, abre a página do
+  post e pega o vídeo que ela carrega (`capturarVideo`, sem som). Sem login — só perfis públicos. O servidor do Claude recebe tela de login do
   Instagram, então o Instagram só dá para testar de verdade no celular.
 - **Editor de Vídeo** (`editor/` + `editor-android/`): linha do tempo, colagem, textos, filtros, música, extrair áudio,
   salvar em até 4K. APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/editor/editor.apk
