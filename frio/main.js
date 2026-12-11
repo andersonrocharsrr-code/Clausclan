@@ -239,8 +239,18 @@ if (dlg && typeof dlg.showModal === 'function') {
   });
 
   // Animação: a janela "nasce" do cartão tocado (FLIP) e as opções entram em cascata.
+  // No celular a janela sobe de baixo, como uma gaveta: só "transform", que o aparelho anima
+  // sem esforço (o efeito de nascer do cartão travava, principalmente no navegador do Instagram).
+  const celular = window.matchMedia('(max-width: 600px)');
   const animar = (abrindo) => {
-    if (semMovimento || !cartaoAberto || !caixa.animate) return null;
+    if (semMovimento || !caixa.animate) return null;
+    if (celular.matches) {
+      const baixo = { transform: 'translate3d(0, 100%, 0)' }, cima = { transform: 'translate3d(0, 0, 0)' };
+      return caixa.animate(abrindo ? [baixo, cima] : [cima, baixo], {
+        duration: abrindo ? 340 : 220, easing: abrindo ? 'cubic-bezier(.22,1,.36,1)' : 'cubic-bezier(.4,0,1,1)', fill: 'none',
+      });
+    }
+    if (!cartaoAberto) return null;
     const c = cartaoAberto.getBoundingClientRect(), d = caixa.getBoundingClientRect();
     const dx = (c.left + c.width / 2) - (d.left + d.width / 2);
     const dy = (c.top + c.height / 2) - (d.top + d.height / 2);

@@ -245,6 +245,10 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .trabalho-dica b { color: var(--azul); }
 
 /* Depoimentos: mensagens reais de clientes (WhatsApp) */
+/* os depoimentos entram deslizando dos lados; sem cortar aqui, o que ainda está fora
+   alargava a página no celular e a janela de serviços aparecia cortada à direita */
+#depoimentos { overflow: hidden; }
+@supports (overflow: clip) { #depoimentos { overflow: visible; overflow-x: clip; } }
 .depoimentos { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; align-items: stretch; }
 .depo {
   position: relative; margin: 0; padding: 24px 26px; border-radius: 24px;
@@ -478,7 +482,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 }
 @media (max-width: 620px) {
   .vantagens { margin-bottom: 32px; }
-  .vantagens-lista { grid-template-columns: 1fr 1fr; padding: 8px; gap: 4px; }
+  .vantagens-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px; gap: 4px; }
+  .vantagens-lista li { min-width: 0; overflow-wrap: anywhere; }
   .vantagens-lista li { padding: 0 10px; font-size: .92rem; white-space: normal; line-height: 1.25; }
   .vantagens-lista .v-cartao { grid-column: 1 / -1; }
 }
@@ -574,11 +579,14 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
   margin: 0; padding: 16px; border: 0; background: transparent; color: var(--texto);
   display: none; place-items: center; overflow: hidden;
+  /* coluna presa à largura da tela: sem isso, alguns navegadores (Samsung, app do Instagram)
+     esticavam a caixa até caber a fila de marcas inteira e ela saía cortada à direita */
+  grid-template-columns: minmax(0, 1fr);
 }
 .pedido[open] { display: grid; }
 .pedido::backdrop { background: rgba(4, 8, 14, .62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .pedido-in {
-  width: min(620px, 100%); max-height: min(760px, calc(100dvh - 32px));
+  width: min(620px, 100%); max-width: 100%; min-width: 0; max-height: min(760px, calc(100dvh - 32px));
   display: flex; flex-direction: column; overflow: hidden;
   background:
     radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--azul) 16%, transparent), transparent 60%),
@@ -596,7 +604,8 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   background: color-mix(in srgb, var(--azul) 16%, transparent); color: var(--azul); font-size: 1.6rem;
 }
 .pedido-chapeu { margin: 0; font-size: .85rem; color: var(--azul); font-weight: 600; }
-.pedido-topo h2 { font-size: 1.2rem; line-height: 1.25; font-weight: 700; }
+.pedido-topo h2 { font-size: 1.2rem; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.pedido-topo > div { min-width: 0; }
 .pedido-fechar {
   margin-left: auto; flex: none; width: 42px; height: 42px; border-radius: 50%;
   border: 1px solid var(--linha); background: transparent; color: var(--texto-2);
@@ -612,7 +621,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 .pedido-dica { margin: 2px 0 10px; font-size: .85rem; color: var(--texto-2); }
 
 /* quadrados dos defeitos */
-.opcoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .opcao {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
   min-height: 92px; padding: 14px; text-align: left; cursor: pointer;
@@ -666,7 +675,9 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
 
 @media (max-width: 600px) {
   .pedido { padding: 0; place-items: end center; }
-  .pedido-in { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; }
+  .pedido-in { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; will-change: transform; }
+  /* desfoque do fundo pesa muito no celular (principalmente dentro do Instagram): só escurece */
+  .pedido::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(4, 8, 14, .72); }
   .opcao { min-height: 84px; padding: 12px; font-size: .92rem; }
 }
 
@@ -682,7 +693,7 @@ h1, h2, h3 { font-family: var(--disp); margin: 0; letter-spacing: -.02em; }
   .opcoes.chama .opcao { animation: pedido-chama .45s var(--suave); }
 }
 @keyframes pedido-fundo { from { opacity: 0; } }
-@keyframes pedido-opcao { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes pedido-opcao { from { opacity: 0; transform: translateY(10px); } }
 @keyframes pedido-chama { 30% { border-color: var(--azul); transform: scale(1.02); } }
 
 /* ---------- Visor de fotos dos trabalhos ----------
