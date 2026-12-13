@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aberturas do Hangar Escola · 2</title>
+<style>
+  :root { --bg: #f2f2ef; --ink: #18181a; --muted: #6b6b70; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0b0b; --ink: #e6e6e6; --muted: #8c8c90; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { max-width: 1100px; margin: 0 auto; padding: 28px 16px 8px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; color: var(--muted); }
+  .grade { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; }
+  .item { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .item h2 { margin: 0; font-size: 16px; }
+  .item p { margin: 0; color: var(--muted); font-size: 13.5px; text-align: center; max-width: 300px; }
+  .fone { position: relative; width: 100%; max-width: 280px; aspect-ratio: 9 / 18; border-radius: 34px; overflow: hidden; box-shadow: 0 0 0 8px #1b1d20, 0 18px 40px rgba(0,0,0,.35); cursor: pointer; background: #04070a; }
+  .fone svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .titulo { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+  .titulo b { display: block; font: 800 clamp(24px, 8.5vw, 32px)/1.05 system-ui, sans-serif; letter-spacing: .08em; }
+  .titulo span { display: block; margin-top: 8px; font-size: 13px; letter-spacing: .03em; }
+  .titulo b, .titulo span { opacity: 0; animation: surge .9s cubic-bezier(.2,.7,.2,1) var(--t, 2.4s) both; }
+  .titulo span { animation-delay: calc(var(--t, 2.4s) + .35s); }
+  .pular { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font: 500 10px ui-monospace, Menlo, monospace; letter-spacing: .12em; color: rgba(255,255,255,.5); }
+  button.rever { border: 1px solid var(--muted); background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 16px; font: inherit; font-size: 13px; cursor: pointer; }
+  @keyframes surge { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+  /* 4 · Acima das nuvens, ao amanhecer */
+  .nuvens .sol { animation: nasce 3.2s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes nasce { from { transform: translateY(70px); } to { transform: translateY(0); } }
+  .nuvens .camada { animation: deriva linear infinite; }
+  .nuvens .c1 { animation-duration: 26s; } .nuvens .c2 { animation-duration: 16s; } .nuvens .c3 { animation-duration: 10s; }
+  @keyframes deriva { from { transform: translateX(0); } to { transform: translateX(-280px); } }
+  .nuvens .jato { animation: cruza 4.2s cubic-bezier(.4,0,.3,1) .5s both; }
+  @keyframes cruza { from { transform: translate(-170px, 60px); } to { transform: translate(330px, -70px); } }
+  .nuvens .rastro { stroke-dasharray: 420; stroke-dashoffset: 420; animation: risca 4.2s cubic-bezier(.4,0,.3,1) .5s both; }
+  @keyframes risca { to { stroke-dashoffset: 0; } }
+  .nuvens .titulo { top: 14%; --t: 2.3s; color: #fff; text-shadow: 0 2px 18px rgba(120,40,0,.35); }
+  .nuvens .titulo span { color: #fff3e0; }
+  .nuvens .pular { color: rgba(120,60,60,.6); }
+
+  /* 5 · Pôr do sol na cabine */
+  .cabine .ceu { animation: escurece 4s ease both; }
+  @keyframes escurece { from { filter: brightness(1.25) saturate(1.2); } to { filter: none; } }
+  .cabine .horizonte { transform-origin: 140px 246px; animation: inclina 4s cubic-bezier(.3,.6,.3,1) both; }
+  @keyframes inclina { from { transform: rotate(-9deg) translateY(30px); } to { transform: rotate(0) translateY(0); } }
+  .cabine .brilho { animation: pulsa 3s ease-in-out infinite alternate; transform-origin: 140px 246px; }
+  @keyframes pulsa { from { opacity: .65; transform: scale(.96); } to { opacity: 1; transform: scale(1.04); } }
+  .cabine .vidro { opacity: 0; animation: aparece 1.4s ease 1.2s both; }
+  @keyframes aparece { to { opacity: 1; } }
+  .cabine .titulo { top: 64.5%; --t: 2.4s; color: #fff; }
+  .cabine .titulo span { color: #ffc59a; }
+
+  /* 6 · Planta técnica */
+  .planta .traco { stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: desenha 2.6s cubic-bezier(.4,0,.2,1) .3s forwards; }
+  .planta .traco.t2 { animation-delay: 1s; animation-duration: 1.8s; }
+  @keyframes desenha { to { stroke-dashoffset: 0; } }
+  .planta .cota { opacity: 0; animation: aparece .6s ease forwards; }
+  .planta .preenche { opacity: 0; animation: leve 1s ease 2.4s forwards; }
+  @keyframes leve { to { opacity: .16; } }
+  .planta .varre { animation: varre 2.6s linear .3s both; }
+  @keyframes varre { from { transform: translateY(-40px); opacity: .8; } 90% { opacity: .8; } to { transform: translateY(560px); opacity: 0; } }
+  .planta .titulo { top: 75%; --t: 2.8s; color: #e8f2ff; }
+  .planta .titulo span { color: #7fd0ff; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { .fone * { animation-duration: .01s !important; animation-delay: 0s !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Novas aberturas do Hangar Escola · 2</h1>
+  <p>Mais três exemplos, com mais luz e movimento. Toque num celular (ou em "Rever") para ver de novo.</p>
+</header>
+<main class="grade">
+
+  <section class="item">
+    <h2>4 · Acima das nuvens</h2>
+    <div class="fone nuvens" data-rever>
+      <svg viewBox="0 0 280 560" aria-hidden="true">
+        <defs>
+          <linearGradient id="amanhecer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2b64"/><stop offset=".38" stop-color="#7b4397"/><stop offset=".62" stop-color="#f2709c"/><stop offset=".8" stop-color="#ffb26b"/><stop offset="1" stop-color="#ffe3b3"/></linearGradient>
+          <radialGradient id="solG"><stop offset="0" stop-color="#fff8e1"/><stop offset=".25" stop-color="#ffe0a3"/><stop offset=".6" stop-color="#ffb26b" stop-opacity=".55"/><stop offset="1" stop-color="#ffb26b" stop-opacity="0"/></radialGradient>
+          <linearGradient id="nuvemG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4ea"/><stop offset="1" stop-color="#f7b9a8"/></linearGradient>
+          <linearGradient id="nuvemG2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd7c2"/><stop offset="1" stop-color="#c98bb0"/></linearGradient>
+          <filter id="macio"><feGaussianBlur stdDeviation="2.2"/></filter>
+          <g id="nv"><ellipse cx="40" cy="20" rx="44" ry="18"/><ellipse cx="85" cy="12" rx="36" ry="20"/><ellipse cx="125" cy="22" rx="40" ry="16"/><ellipse cx="175" cy="16" rx="42" ry="20"/><ellipse cx="225" cy="22" rx="40" ry="16"/><ellipse cx="265" cy="14" rx="36" ry="19"/><rect x="0" y="20" width="280" height="40"/></g>
+        </defs>
+        <rect width="280" height="560" fill="url(#amanhecer)"/>
+        <g fill="#fff" opacity=".55"><circle cx="30" cy="40" r=".9"/><circle cx="210" cy="70" r="1"/><circle cx="120" cy="30" r=".7"/><circle cx="250" cy="24" r=".8"/></g>
+        <g class="sol"><circle cx="140" cy="420" r="120" fill="url(#solG)"/><circle cx="140" cy="420" r="26" fill="#fffaf0"/></g>
+        <g class="camada c1" fill="url(#nuvemG2)" filter="url(#macio)" opacity=".75"><use href="#nv" y="400"/><use href="#nv" x="280" y="400"/></g>
+        <g class="jato">
+          <path class="rastro" d="M60 330 L-110 390" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7" fill="none"/>
+          <g transform="translate(60 326) rotate(-17)">
+            <path d="M0 0 l26 -2 l6 2 l-6 2 z" fill="#2a1f3d"/>
+            <path d="M12 -1 l-6 -10 l4 0 l10 10 z M12 1 l-6 10 l4 0 l10 -10 z" fill="#2a1f3d"/>
+            <path d="M1 0 l-4 -5 l2 0 l5 5 z" fill="#2a1f3d"/>
+          </g>
+        </g>
+        <g class="camada c2" fill="url(#nuvemG)" filter="url(#macio)"><use href="#nv" y="455"/><use href="#nv" x="280" y="455"/></g>
+        <g class="camada c3" fill="#fff6ef" filter="url(#macio)"><use href="#nv" y="505"/><use href="#nv" x="280" y="505"/></g>
+      </svg>
+      <div class="titulo"><b>HANGAR ESCOLA</b><span>Aprenda aviação, peça por peça</span></div>
+      <div class="pular">TOQUE PARA PULAR</div>
+    </div>
+    <p>Amanhecer acima das nuvens: o sol sobe, três camadas de nuvem deslizam em velocidades diferentes e um jato cruza deixando a esteira.</p>
+    <button class="rever" type="button">Rever</button>
+  </section>
+
+  <section class="item">
+    <h2>5 · Pôr do sol na cabine</h2>
+    <div class="fone cabine" data-rever>
+      <svg viewBox="0 0 280 560" aria-hidden="true">
+        <defs>
+          <linearGradient id="tarde" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16213e"/><stop offset=".45" stop-color="#e94560"/><stop offset=".62" stop-color="#ff9a3c"/><stop offset=".72" stop-color="#ffd56b"/><stop offset=".73" stop-color="#3b2a4a"/><stop offset="1" stop-color="#140d1f"/></linearGradient>
+          <radialGradient id="ofusca"><stop offset="0" stop-color="#fffbe8"/><stop offset=".18" stop-color="#ffe08a" stop-opacity=".9"/><stop offset=".5" stop-color="#ff9a3c" stop-opacity=".35"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>
+          <linearGradient id="reflexo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        </defs>
+        <g class="ceu"><g class="horizonte">
+          <rect x="-80" y="-272" width="440" height="720" fill="url(#tarde)"/>
+          <g fill="#2a1d36" opacity=".9"><path d="M-80 252 q40 -10 70 -4 t70 2 t80 -6 t90 6 t110 -2 v200 h-420 z"/></g>
+          <g class="brilho"><circle cx="140" cy="246" r="110" fill="url(#ofusca)"/><circle cx="140" cy="246" r="16" fill="#fffbe8"/></g>
+        </g></g>
+        <!-- moldura do para-brisa (silhueta da cabine) -->
+        <path d="M0 0 H280 V560 H0 Z M14 96 L131 62 L134 318 L8 336 Z M266 96 L149 62 L146 318 L272 336 Z" fill="#07060b" fill-rule="evenodd"/>
+        <path class="vidro" d="M14 96 L131 62 L134 318 L8 336 Z" fill="url(#reflexo)"/>
+        <path class="vidro" d="M266 96 L149 62 L146 318 L272 336 Z" fill="url(#reflexo)"/>
+        <!-- painel -->
+        <path d="M0 352 Q140 336 280 352 V560 H0 Z" fill="#0c0b12"/>
+        <g class="vidro" transform="translate(0 86)">
+          <rect x="34" y="384" width="56" height="42" rx="4" fill="#101826" stroke="#2b3550"/><rect x="38" y="388" width="48" height="18" fill="#2f78c4"/><rect x="38" y="406" width="48" height="16" fill="#8a5a2b"/>
+          <rect x="190" y="384" width="56" height="42" rx="4" fill="#101826" stroke="#2b3550"/><path d="M218 420 a16 16 0 0 1 0 -30 a16 16 0 0 1 0 30" fill="none" stroke="#5fe08a"/><path d="M218 405 l10 -10" stroke="#f06aae" stroke-width="1.5"/>
+          <g fill="#ffb26b"><circle cx="120" cy="392" r="1.6"/><circle cx="130" cy="392" r="1.6"/><circle cx="150" cy="392" r="1.6"/><circle cx="160" cy="392" r="1.6" fill="#5fe08a"/></g>
+        </g>
+      </svg>
+      <div class="titulo"><b>HANGAR ESCOLA</b><span>Aprenda aviação, peça por peça</span></div>
+      <div class="pular">TOQUE PARA PULAR</div>
+    </div>
+    <p>Visão de dentro da cabine: o avião sai de uma curva, o horizonte se nivela no pôr do sol e o painel acende.</p>
+    <button class="rever" type="button">Rever</button>
+  </section>
+
+  <section class="item">
+    <h2>6 · Planta técnica</h2>
+    <div class="fone planta" data-rever>
+      <svg viewBox="0 0 280 560" aria-hidden="true">
+        <defs>
+          <pattern id="grade" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M14 0 H0 V14" fill="none" stroke="#2a5d8f" stroke-width=".5"/></pattern>
+          <pattern id="grade5" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M70 0 H0 V70" fill="none" stroke="#3c7bb5" stroke-width=".9"/></pattern>
+          <linearGradient id="azul" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2a4a"/><stop offset="1" stop-color="#06182b"/></linearGradient>
+          <linearGradient id="feixe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0ff" stop-opacity="0"/><stop offset="1" stop-color="#7fd0ff" stop-opacity=".45"/></linearGradient>
+        </defs>
+        <rect width="280" height="560" fill="url(#azul)"/>
+        <rect width="280" height="560" fill="url(#grade)"/><rect width="280" height="560" fill="url(#grade5)"/>
+        <!-- avião em planta (vista de cima) -->
+        <g transform="translate(140 250)">
+          <path class="preenche" d="M0 -150 C8 -140 10 -120 10 -90 L10 -40 L118 12 L118 26 L10 2 L9 70 L44 96 L44 106 L0 96 L-44 106 L-44 96 L-9 70 L-10 2 L-118 26 L-118 12 L-10 -40 L-10 -90 C-10 -120 -8 -140 0 -150 Z" fill="#7fd0ff" opacity=".12"/>
+          <path class="traco" d="M0 -150 C8 -140 10 -120 10 -90 L10 -40 L118 12 L118 26 L10 2 L9 70 L44 96 L44 106 L0 96 L-44 106 L-44 96 L-9 70 L-10 2 L-118 26 L-118 12 L-10 -40 L-10 -90 C-10 -120 -8 -140 0 -150 Z" fill="none" stroke="#e8f2ff" stroke-width="1.4"/>
+          <g class="traco t2" fill="none" stroke="#7fd0ff" stroke-width="1">
+            <path d="M-62 -8 l0 22 m124 -22 l0 22 M-92 4 l0 18 m184 -18 l0 18"/>
+            <path d="M-4 -128 h8 M-6 -118 h12"/>
+          </g>
+          <g fill="none" stroke="#7fd0ff" stroke-width="1">
+            <ellipse class="cota" style="animation-delay:1.7s" cx="-62" cy="16" rx="5" ry="9"/><ellipse class="cota" style="animation-delay:1.8s" cx="62" cy="16" rx="5" ry="9"/>
+            <ellipse class="cota" style="animation-delay:1.9s" cx="-92" cy="24" rx="5" ry="9"/><ellipse class="cota" style="animation-delay:2s" cx="92" cy="24" rx="5" ry="9"/>
+          </g>
+          <!-- cotas -->
+          <g class="cota" style="animation-delay:2.1s" stroke="#ffd76a" stroke-width=".8" fill="#ffd76a" font-family="ui-monospace, monospace" font-size="8">
+            <path d="M-118 124 H118 M-118 120 v8 M118 120 v8" fill="none"/><text x="-14" y="138" stroke="none">68,4 m</text>
+            <path d="M132 -150 V106 M128 -150 h8 M128 106 h8" fill="none"/><text x="136" y="-20" stroke="none" transform="rotate(90 136 -20)">76,3 m</text>
+          </g>
+          <text class="cota" style="animation-delay:2.2s" x="-118" y="-150" font-family="ui-monospace, monospace" font-size="8" fill="#7fd0ff">FIG. 01 · 747-8</text>
+        </g>
+        <rect class="varre" x="0" y="0" width="280" height="36" fill="url(#feixe)"/>
+      </svg>
+      <div class="titulo"><b>HANGAR ESCOLA</b><span>APRENDA AVIAÇÃO · PEÇA POR PEÇA</span></div>
+      <div class="pular">TOQUE PARA PULAR</div>
+    </div>
+    <p>Prancheta de engenharia: um feixe de luz varre a folha, o 747-8 é desenhado em planta com motores e cotas reais (68,4 m × 76,3 m).</p>
+    <button class="rever" type="button">Rever</button>
+  </section>
+
+</main>
+<script>
+  function rever(f) { const n = f.cloneNode(true); f.replaceWith(n); n.addEventListener('click', () => rever(n)); return n; }
+  document.querySelectorAll('.item').forEach((item) => {
+    item.querySelector('[data-rever]').addEventListener('click', (e) => rever(e.currentTarget));
+    item.querySelector('.rever').addEventListener('click', () => rever(item.querySelector('[data-rever]')));
+  });
+</script>
+</body>
+</html>
