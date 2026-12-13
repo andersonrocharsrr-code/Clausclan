@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abertura · Cabine ao pôr do sol</title>
+<style>
+  :root { --bg: #f2f2ef; --ink: #18181a; --muted: #6b6b70; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0b0b; --ink: #e6e6e6; --muted: #8c8c90; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { max-width: 1100px; margin: 0 auto; padding: 28px 16px 8px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; color: var(--muted); }
+  .grade { max-width: 1100px; margin: 0 auto; padding: 16px; display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start; justify-content: center; }
+  .item { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .item h2 { margin: 0; font-size: 15px; color: var(--muted); font-weight: 600; }
+  button.rever { border: 1px solid var(--muted); background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 16px; font: inherit; font-size: 13px; cursor: pointer; }
+  .fone { width: 300px; aspect-ratio: 9 / 19.5; border-radius: 38px; box-shadow: 0 0 0 9px #1b1d20, 0 18px 40px rgba(0,0,0,.35); }
+  .deitado { width: min(640px, 92vw); aspect-ratio: 19.5 / 9; border-radius: 30px; box-shadow: 0 0 0 9px #1b1d20, 0 18px 40px rgba(0,0,0,.35); }
+
+  /* ---------- a abertura ---------- */
+  .abertura { position: relative; overflow: hidden; background: #050304; container-type: size; cursor: pointer; }
+  /* a cena cobre a tela e mantém o sol no centro (foco a 41% da largura da imagem) */
+  .cena { --w: max(100cqw, 177.7cqh); position: absolute; width: var(--w); aspect-ratio: 1672 / 941; top: 50%; left: clamp(calc(100cqw - var(--w)), calc(50cqw - var(--w) * .41), 0px); translate: 0 -50%; transform-origin: 41% 33%; animation: entra 6s cubic-bezier(.2,.6,.2,1) both; }
+  .cena img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; animation: acende 2.2s ease-out both; }
+  @keyframes entra { from { transform: scale(1.16); } to { transform: scale(1); } }
+  @keyframes acende { from { filter: brightness(.35) saturate(.7); } to { filter: none; } }
+  .cena > div { position: absolute; pointer-events: none; }
+  /* sol: brilho que pulsa e um reflexo horizontal */
+  .sol { left: 40.8%; top: 33.2%; width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgba(255,240,200,.95) 0, rgba(255,190,90,.55) 9%, rgba(255,130,40,.22) 28%, rgba(255,100,30,0) 62%); mix-blend-mode: screen; animation: brilho 3.4s ease-in-out .8s infinite alternate; opacity: 0; animation-fill-mode: both; }
+  @keyframes brilho { from { opacity: .55; transform: scale(.94); } to { opacity: 1; transform: scale(1.06); } }
+  .reflexo { left: 40.8%; top: 33.2%; width: 90%; height: .9%; translate: -50% -50%; background: linear-gradient(90deg, rgba(255,170,80,0), rgba(255,220,160,.55) 45%, rgba(255,250,230,.9) 50%, rgba(255,220,160,.55) 55%, rgba(255,170,80,0)); filter: blur(2px); mix-blend-mode: screen; opacity: 0; animation: aparece 1.6s ease-out 1s both; }
+  /* névoa correndo sobre o tapete de nuvens */
+  .nevoa { left: 0; right: 0; top: 33%; height: 10%; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask: linear-gradient(transparent, #000 30%, #000 70%, transparent); mix-blend-mode: screen; opacity: .5; }
+  .nevoa::before { content: ""; position: absolute; inset: 0 -100% 0 0; background: radial-gradient(ellipse 6% 30% at 10% 55%, rgba(255,200,170,.55), transparent 70%), radial-gradient(ellipse 8% 25% at 28% 40%, rgba(255,215,190,.45), transparent 70%), radial-gradient(ellipse 7% 30% at 47% 62%, rgba(255,190,150,.5), transparent 70%), radial-gradient(ellipse 9% 28% at 66% 45%, rgba(255,215,190,.45), transparent 70%), radial-gradient(ellipse 6% 30% at 84% 58%, rgba(255,200,170,.5), transparent 70%); background-size: 50% 100%; animation: corre 14s linear infinite; }
+  @keyframes corre { to { transform: translateX(-50%); } }
+  /* telas: começam apagadas e ligam uma a uma (com um piscar) */
+  .tela { background: #020203; animation: liga .5s steps(1, end) var(--d) both, some .6s ease-out calc(var(--d) + .5s) both; }
+  @keyframes liga { 0% { opacity: 1; } 30% { opacity: .2; } 45% { opacity: 1; } 70% { opacity: .1; } 100% { opacity: 1; } }
+  @keyframes some { to { opacity: 0; } }
+  /* luz do painel acendendo (âmbar) */
+  .ambar { left: 22%; top: 42%; width: 52%; height: 10%; background: radial-gradient(ellipse at 50% 50%, rgba(255,160,60,.35), transparent 70%); mix-blend-mode: screen; opacity: 0; animation: aparece 1.4s ease-out 2.6s both; }
+  @keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
+
+  /* sombreados para o texto ler bem */
+  .sombra { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(5,3,4,.55), transparent 26%, transparent 70%, rgba(5,3,4,.75)); }
+  .titulo { position: absolute; left: 0; right: 0; top: 19%; text-align: center; color: #fff; pointer-events: none; padding: 0 12px; }
+  .deitado .titulo { top: 16%; }
+  .titulo b { display: block; font: 800 clamp(22px, 9cqw, 46px)/1.05 system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 0 24px rgba(255,140,40,.55), 0 2px 10px rgba(0,0,0,.6); }
+  .deitado .titulo b { font-size: clamp(22px, 5.5cqw, 46px); }
+  .titulo span { display: block; margin-top: 8px; font-size: clamp(12px, 3.6cqw, 16px); color: #ffd7a8; letter-spacing: .04em; text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+  .titulo b, .titulo span { opacity: 0; animation: surge 1s cubic-bezier(.2,.7,.2,1) 3.1s both; }
+  .titulo span { animation-delay: 3.5s; }
+  @keyframes surge { from { opacity: 0; transform: translateY(10px); filter: blur(8px); letter-spacing: .3em; } to { opacity: 1; transform: none; filter: none; } }
+  .pular { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; font: 500 10px ui-monospace, Menlo, monospace; letter-spacing: .12em; color: rgba(255,255,255,.55); }
+  .ilustrativa { position: absolute; right: 10px; bottom: 1.4%; font: 9px system-ui, sans-serif; color: rgba(255,255,255,.45); }
+  @media (prefers-reduced-motion: reduce) { .abertura * { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Abertura: cabine ao pôr do sol</h1>
+  <p>A sua imagem com animação por cima: a câmera entra na cabine, o sol brilha, a névoa corre sobre as nuvens, as telas ligam e o nome aparece. Toque para rever.</p>
+</header>
+<main class="grade">
+  <section class="item">
+    <h2>Celular em pé</h2>
+    <div class="abertura fone" data-rever></div>
+    <button class="rever" type="button">Rever</button>
+  </section>
+  <section class="item">
+    <h2>Celular deitado / tablet</h2>
+    <div class="abertura deitado" data-rever></div>
+    <button class="rever" type="button">Rever</button>
+  </section>
+</main>
+<template id="modelo">
+  <div class="cena">
+    <img src="../aviao/assets/abertura-cabine.webp" alt="">
+    <div class="sol"></div>
+    <div class="reflexo"></div>
+    <div class="nevoa"></div>
+    <!-- telas (posição na imagem, em %): PFD, ND, reserva, EICAS, ND, PFD -->
+    <div class="tela" style="left:11.2%;top:62.4%;width:12%;height:19.4%;--d:1.4s"></div>
+    <div class="tela" style="left:25%;top:62.4%;width:13.4%;height:19.4%;--d:1.7s"></div>
+    <div class="tela" style="left:40%;top:62.4%;width:5.6%;height:9%;--d:2.4s"></div>
+    <div class="tela" style="left:47.2%;top:62.4%;width:11.3%;height:20%;--d:2s"></div>
+    <div class="tela" style="left:67.2%;top:62.4%;width:12.4%;height:19.4%;--d:1.85s"></div>
+    <div class="tela" style="left:80.8%;top:62.4%;width:11.8%;height:19.4%;--d:1.55s"></div>
+    <div class="tela" style="left:37%;top:87.5%;width:26%;height:12%;--d:2.7s"></div>
+    <div class="ambar"></div>
+  </div>
+  <div class="sombra"></div>
+  <div class="titulo"><b>HANGAR ESCOLA</b><span>Aprenda aviação, peça por peça</span></div>
+  <div class="pular">TOQUE PARA PULAR</div>
+  <div class="ilustrativa">imagem ilustrativa</div>
+</template>
+<script>
+  const modelo = document.getElementById('modelo');
+  const monta = (el) => { el.replaceChildren(modelo.content.cloneNode(true)); };
+  document.querySelectorAll('[data-rever]').forEach((el) => { monta(el); el.addEventListener('click', () => monta(el)); });
+  document.querySelectorAll('.rever').forEach((b) => b.addEventListener('click', () => monta(b.parentElement.querySelector('[data-rever]'))));
+</script>
+</body>
+</html>
