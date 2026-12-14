@@ -524,8 +524,8 @@
   $('#cxCopiar').addEventListener('click', () => copiar(textoCx()));
   $('#cxCompart').addEventListener('click', () => compartilhar(textoCx(), 'Mandar fechamento da semana'));
 
-  // ---------- Salário do mês (dentro de Caixas) ----------
-  // Salário = comissão (1,2%) sobre o "Recebido" do vendedor em cada semana do mês.
+  // ---------- Salário do supervisor (dentro de Caixas) ----------
+  // Salário do supervisor = 1,2% da soma do "Recebido" da equipe em todas as semanas do mês.
   // A semana (segunda a domingo) é do mês em que cai o sábado dela: o mês tem 4 ou 5 semanas.
   let mesSal = '';
   $$('[data-cxmodo]').forEach((b) => b.addEventListener('click', () => {
@@ -536,9 +536,7 @@
     if (sal) { mesSal = somaDias(semanaCx, 5).slice(0, 7); desenharSalario(); }
     window.scrollTo(0, 0);
   }));
-  const PCT_PADRAO = 1.2;
-  const pctSalario = () => (typeof db.cfg.comissao === 'number' ? db.cfg.comissao : PCT_PADRAO);
-  const pctTexto = (p) => p.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+  const COMISSAO = 1.2;
   const nomeMes = (ym) => `${R.MESES[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
   function mudarMes(ym, n) {
     const d = new Date(ym + '-15T12:00:00');
@@ -553,64 +551,33 @@
     for (; somaDias(seg, 5).slice(0, 7) === ym; seg = somaDias(seg, 7)) lista.push(seg);
     return lista;
   }
-  const arred2 = (x) => Math.round(x * 100) / 100;
   function contasSalario() {
     const semanas = semanasDoMes(mesSal);
-    const porNome = {};
-    db.caixas.filter((c) => c.data && semanas.includes(segundaDe(c.data))).forEach((c) => {
-      const k = norm(c.nome);
-      if (!k) return;
-      if (!porNome[k]) porNome[k] = { nome: c.nome, semanas: semanas.map(() => null) };
-      porNome[k].semanas[semanas.indexOf(segundaDe(c.data))] = R.recebidoCaixa(c);
-    });
-    const pct = pctSalario();
-    const linhas = Object.values(porNome).sort((a, b) => norm(a.nome).localeCompare(norm(b.nome))).map((l) => {
-      const total = arred2(l.semanas.reduce((t, x) => t + (x || 0), 0));
-      return Object.assign(l, { total, salario: arred2((total * pct) / 100), faltam: l.semanas.filter((x) => x == null).length });
-    });
-    return { semanas, linhas, pct };
+    const caixas = db.caixas.filter((c) => c.data && semanas.includes(segundaDe(c.data)));
+    const recebido = R.fechamento(caixas).recebido;
+    const semCaixa = semanas.filter((s) => !caixas.some((c) => segundaDe(c.data) === s));
+    return { semanas, recebido, salario: Math.round(recebido * COMISSAO) / 100, semCaixa };
   }
   function desenharSalario() {
-    const { semanas, linhas, pct } = contasSalario();
+    const { semanas, recebido, salario, semCaixa } = contasSalario();
     $('#salMes').textContent = nomeMes(mesSal);
-    if (document.activeElement !== $('#salPct')) $('#salPct').value = String(pct).replace('.', ',');
-    $('#salDica').textContent = `${semanas.length} semanas neste mês. Salário = ${pctTexto(pct)} do Recebido de cada semana (o mesmo "Recebido" do fechamento, sem o pipino extra).`;
-    const cab = semanas.map((s, i) => `<th>${i + 1}ª<br><small>${dataCurta(s)}</small></th>`).join('');
-    if (!linhas.length) {
-      $('#salTabela').innerHTML = '<tbody><tr><td class="muted">Nenhum caixa neste mês. Os caixas lidos em "Fechamento da semana" entram aqui.</td></tr></tbody>';
-    } else {
-      const soma = (f) => arred2(linhas.reduce((t, l) => t + f(l), 0));
-      $('#salTabela').innerHTML = `<thead><tr><th>Vendedor</th><th>Salário</th><th>Total</th>${cab}</tr></thead>
-        <tbody>${linhas.map((l) => `<tr><td>${esc(l.nome)}</td><td class="sal">${brl(l.salario)}</td><td>${brl(l.total)}</td>${l.semanas.map((x) => (x == null ? '<td class="falta">—</td>' : `<td>${brl(x)}</td>`)).join('')}</tr>`).join('')}</tbody>
-        <tfoot><tr><td>Total</td><td>${brl(soma((l) => l.salario))}</td><td>${brl(soma((l) => l.total))}</td>${semanas.map((_, i) => `<td>${brl(soma((l) => l.semanas[i] || 0))}</td>`).join('')}</tr></tfoot>`;
-    }
-    const incompletos = linhas.filter((l) => l.faltam);
-    $('#salFaltam').innerHTML = incompletos.length
-      ? `<div class="aviso">Ainda sem o caixa de alguma semana (—): ${incompletos.map((l) => `${esc(l.nome)} (${l.faltam})`).join(', ')}. O salário ainda não está completo.</div>` : '';
+    $('#salDica').textContent = `${semanas.length} semanas: de ${dataCurta(semanas[0])} a ${dataCurta(somaDias(semanas[semanas.length - 1], 6))}.`;
+    $('#salTiles').innerHTML = `<div class="tile tile--grande"><small>Total recebido no mês</small><b>${brl(recebido)}</b></div>
+      <div class="tile tile--grande"><small>Salário do supervisor (1,2%)</small><b class="sal">${brl(salario)}</b></div>`;
+    $('#salFaltam').innerHTML = semCaixa.length
+      ? `<div class="aviso">Semana sem nenhum caixa: ${semCaixa.map((s) => `${dataCurta(s)} a ${dataCurta(somaDias(s, 6))}`).join(', ')}. O total ainda não está completo.</div>` : '';
     $('#salTexto').textContent = textoSalario();
   }
   function textoSalario() {
-    const { semanas, linhas, pct } = contasSalario();
-    const L = [`*SALÁRIO — ${nomeMes(mesSal).toUpperCase()}*`, `Comissão de ${pctTexto(pct)} sobre o recebido das ${semanas.length} semanas`];
-    linhas.forEach((l) => {
-      L.push('', `*${titulo(l.nome)}*`);
-      semanas.forEach((s, i) => L.push(`${i + 1}ª semana (${dataCurta(s)} a ${dataCurta(somaDias(s, 6))}): ${l.semanas[i] == null ? 'sem caixa' : brl(l.semanas[i])}`));
-      L.push(`Total recebido: ${brl(l.total)}`, `*Salário: R$ ${brl(l.salario)}*`);
-    });
-    if (!linhas.length) L.push('', 'Nenhum caixa neste mês.');
-    return L.join('\n');
+    const { semanas, recebido, salario } = contasSalario();
+    return [`*SALÁRIO DO SUPERVISOR — ${nomeMes(mesSal).toUpperCase()}*`, '',
+      `Total recebido no mês (${semanas.length} semanas): R$ ${brl(recebido)}`, '', `*Salário (1,2%): R$ ${brl(salario)}*`].join('\n');
   }
   $('#salAntes').addEventListener('click', () => { mesSal = mudarMes(mesSal, -1); desenharSalario(); });
   $('#salDepois').addEventListener('click', () => { mesSal = mudarMes(mesSal, 1); desenharSalario(); });
-  $('#salPct').addEventListener('input', (e) => {
-    const v = parseFloat(e.target.value.replace(',', '.'));
-    if (e.target.value.trim() && !isNaN(v)) db.cfg.comissao = v; else delete db.cfg.comissao;
-    salvar();
-    desenharSalario();
-  });
   $('#salWhats').addEventListener('click', () => mandarWhats(textoSalario()));
   $('#salCopiar').addEventListener('click', () => copiar(textoSalario()));
-  $('#salCompart').addEventListener('click', () => compartilhar(textoSalario(), 'Mandar salários do mês'));
+  $('#salCompart').addEventListener('click', () => compartilhar(textoSalario(), 'Mandar salário do supervisor'));
 
   // Colar o "Mandar resumo" do app Fechamento de Caixa (um ou vários).
   $('#cxLerTexto').addEventListener('click', () => {
