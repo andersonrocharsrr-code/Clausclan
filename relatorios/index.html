@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Relatórios">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header class="top">
@@ -102,6 +102,11 @@
 
     <!-- ============ Caixas da semana (fechamento) ============ -->
     <section id="aba-caixas" class="aba" hidden>
+      <div class="seg" role="tablist" aria-label="Caixas">
+        <button type="button" role="tab" data-cxmodo="semana" class="is-on">Fechamento da semana</button>
+        <button type="button" role="tab" data-cxmodo="salario">Salário do supervisor</button>
+      </div>
+      <div id="cxModoSemana">
       <div class="card card--fino dia">
         <button type="button" class="icone-sec" id="cxAntes" aria-label="Semana anterior">‹</button>
         <b id="cxSemana" class="dia__texto">Semana</b>
@@ -158,6 +163,36 @@
         <div class="botoes">
           <button type="button" class="btn btn--sec" id="cxCopiar">Copiar</button>
           <button type="button" class="btn btn--sec" id="cxCompart">Compartilhar</button>
+        </div>
+      </div>
+      </div>
+
+      <!-- Salário do supervisor: 1,2% do recebido da equipe nas semanas do mês (4 ou 5) -->
+      <div id="cxModoSalario" hidden>
+        <div class="card card--fino dia">
+          <button type="button" class="icone-sec" id="salAntes" aria-label="Mês anterior">‹</button>
+          <b id="salMes" class="dia__texto">Mês</b>
+          <button type="button" class="icone-sec" id="salDepois" aria-label="Próximo mês">›</button>
+        </div>
+
+        <div class="card">
+          <h2>Salário do supervisor</h2>
+          <p class="dica">1,2% de todo o recebido da equipe nas semanas do mês (o "Recebido" do fechamento de cada semana).</p>
+          <div class="tiles" id="salTiles"></div>
+          <p class="dica" id="salDica"></p>
+          <div id="salFaltam"></div>
+        </div>
+
+        <div class="card msg">
+          <h2>Mensagem</h2>
+          <pre id="salTexto" class="previa"></pre>
+        </div>
+        <div class="envio">
+          <button type="button" class="btn btn--whats" id="salWhats">Enviar no WhatsApp</button>
+          <div class="botoes">
+            <button type="button" class="btn btn--sec" id="salCopiar">Copiar</button>
+            <button type="button" class="btn btn--sec" id="salCompart">Compartilhar</button>
+          </div>
         </div>
       </div>
     </section>
@@ -265,6 +300,6 @@
   <div id="toast" class="toast" hidden></div>
 
   <script src="parser.js?v=12"></script>
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>
