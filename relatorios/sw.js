@@ -1,6 +1,6 @@
 /* Service worker: abre o app sem internet. */
-const CACHE = 'relatorios-v26';
-const FILES = ['./', 'index.html', 'style.css?v=10', 'parser.js?v=12', 'app.js?v=20', 'icon.svg', 'manifest.webmanifest'];
+const CACHE = 'relatorios-v27';
+const FILES = ['./', 'index.html', 'style.css?v=10', 'parser.js?v=12', 'app.js?v=21', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

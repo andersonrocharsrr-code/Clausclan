@@ -525,7 +525,7 @@
   $('#cxCompart').addEventListener('click', () => compartilhar(textoCx(), 'Mandar fechamento da semana'));
 
   // ---------- Salário do supervisor (dentro de Caixas) ----------
-  // Salário do supervisor = 1,2% da soma do "Recebido" da equipe em todas as semanas do mês.
+  // Salário do supervisor = 1,2% da soma do "Total" (recebido + pipino extra) da equipe em todas as semanas do mês.
   // A semana (segunda a domingo) é do mês em que cai o sábado dela: o mês tem 4 ou 5 semanas.
   let mesSal = '';
   $$('[data-cxmodo]').forEach((b) => b.addEventListener('click', () => {
@@ -554,24 +554,24 @@
   function contasSalario() {
     const semanas = semanasDoMes(mesSal);
     const caixas = db.caixas.filter((c) => c.data && semanas.includes(segundaDe(c.data)));
-    const recebido = R.fechamento(caixas).recebido;
+    const total = R.fechamento(caixas).total; // Total = recebido + pipino extra
     const semCaixa = semanas.filter((s) => !caixas.some((c) => segundaDe(c.data) === s));
-    return { semanas, recebido, salario: Math.round(recebido * COMISSAO) / 100, semCaixa };
+    return { semanas, total, salario: Math.round(total * COMISSAO) / 100, semCaixa };
   }
   function desenharSalario() {
-    const { semanas, recebido, salario, semCaixa } = contasSalario();
+    const { semanas, total, salario, semCaixa } = contasSalario();
     $('#salMes').textContent = nomeMes(mesSal);
     $('#salDica').textContent = `${semanas.length} semanas: de ${dataCurta(semanas[0])} a ${dataCurta(somaDias(semanas[semanas.length - 1], 6))}.`;
-    $('#salTiles').innerHTML = `<div class="tile tile--grande"><small>Total recebido no mês</small><b>${brl(recebido)}</b></div>
+    $('#salTiles').innerHTML = `<div class="tile tile--grande"><small>Total do mês (recebido + pipino extra)</small><b>${brl(total)}</b></div>
       <div class="tile tile--grande"><small>Salário do supervisor (1,2%)</small><b class="sal">${brl(salario)}</b></div>`;
     $('#salFaltam').innerHTML = semCaixa.length
       ? `<div class="aviso">Semana sem nenhum caixa: ${semCaixa.map((s) => `${dataCurta(s)} a ${dataCurta(somaDias(s, 6))}`).join(', ')}. O total ainda não está completo.</div>` : '';
     $('#salTexto').textContent = textoSalario();
   }
   function textoSalario() {
-    const { semanas, recebido, salario } = contasSalario();
+    const { semanas, total, salario } = contasSalario();
     return [`*SALÁRIO DO SUPERVISOR — ${nomeMes(mesSal).toUpperCase()}*`, '',
-      `Total recebido no mês (${semanas.length} semanas): R$ ${brl(recebido)}`, '', `*Salário (1,2%): R$ ${brl(salario)}*`].join('\n');
+      `Total do mês (${semanas.length} semanas): R$ ${brl(total)}`, '', `*Salário (1,2%): R$ ${brl(salario)}*`].join('\n');
   }
   $('#salAntes').addEventListener('click', () => { mesSal = mudarMes(mesSal, -1); desenharSalario(); });
   $('#salDepois').addEventListener('click', () => { mesSal = mudarMes(mesSal, 1); desenharSalario(); });
