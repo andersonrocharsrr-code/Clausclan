@@ -129,8 +129,25 @@ public class BaixadorPlugin extends Plugin {
     // ---------- Internet ----------
 
     /** Abre a URL seguindo os redirecionamentos à mão, para guardar os cookies de cada passo. */
+    /**
+     * Endereço seguro para o Java: troca por %XX os caracteres que não podem aparecer cru num endereço
+     * (espaço, |, ^, {, }, acentos…). O Instagram às vezes manda endereços com eles, e o Java recusava
+     * ("Illegal character in query"). Os % que já existem ficam como estão.
+     */
+    static String urlSegura(String u) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : u.getBytes(StandardCharsets.UTF_8)) {
+            int c = b & 0xff;
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                || "-._~:/?#[]@!$&'()*+,;=%".indexOf(c) >= 0;
+            if (ok) sb.append((char) c);
+            else sb.append('%').append(String.format("%02X", c));
+        }
+        return sb.toString();
+    }
+
     private HttpURLConnection abrirConexao(String endereco) throws IOException {
-        String atual = endereco;
+        String atual = urlSegura(endereco);
         for (int i = 0; i < 10; i++) {
             URL url = new URL(atual);
             HttpURLConnection c = (HttpURLConnection) url.openConnection();
@@ -143,14 +160,15 @@ public class BaixadorPlugin extends Plugin {
             String host = url.getHost();
             if (host.endsWith("instagram.com") || host.endsWith("cdninstagram.com") || host.endsWith("fbcdn.net")) c.setRequestProperty("Referer", "https://www.instagram.com/");
             else if (!host.endsWith("tikwm.com")) c.setRequestProperty("Referer", "https://www.tiktok.com/");
-            URI uri = URI.create(url.toString().replace(" ", "%20"));
+            // Para os cookies basta o site (sem o resto do endereço, que pode ter caracteres estranhos).
+            URI uri = URI.create(url.getProtocol() + "://" + url.getHost() + "/");
             for (Map.Entry<String, List<String>> e : cookies.get(uri, new HashMap<>()).entrySet()) {
                 if (!e.getValue().isEmpty()) c.setRequestProperty(e.getKey(), join(e.getValue()));
             }
             int st = c.getResponseCode();
             cookies.put(uri, c.getHeaderFields());
             if (st >= 300 && st < 400 && c.getHeaderField("Location") != null) {
-                atual = new URL(url, c.getHeaderField("Location")).toString();
+                atual = urlSegura(new URL(url, c.getHeaderField("Location")).toString());
                 c.disconnect();
                 continue;
             }
