@@ -5455,10 +5455,45 @@
         $('#welcomeGo').focus({ preventScroll: true });
       } else {
         welcome.remove();
+        if (!authNeeded()) {
+          document.body.classList.add('nx-glide');
+          markEntered();
+          playEntrance();
+          requestAnimationFrame(glideToHeader);
+          return;
+        }
         enter();
       }
+      fadeOut();
+    };
+    const fadeOut = () => {
       splash.classList.add('is-leaving');
       setTimeout(() => splash.remove(), 460);
+    };
+    // O logo da abertura encolhe e desliza até o logo do cabeçalho; o fundo some e revela o painel.
+    const glideToHeader = () => {
+      const from = splash.querySelector('.nx-mark');
+      const to = $('.brand__mark svg');
+      const a = from && from.getBoundingClientRect();
+      const b = to && to.getBoundingClientRect();
+      if (reduceMotion() || !a || !b || !a.width || !b.width) {
+        document.body.classList.remove('nx-glide');
+        fadeOut();
+        return;
+      }
+      splash.style.animation = 'none'; // cancela a saída de segurança do CSS
+      to.style.visibility = 'hidden';
+      splash.classList.add('is-gliding');
+      from.style.transformOrigin = '0 0';
+      from.style.transition = 'transform .75s cubic-bezier(.65, 0, .35, 1)';
+      void from.offsetWidth; // aplica a transição antes de mudar a posição
+      from.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`;
+      setTimeout(() => {
+        to.style.visibility = '';
+        splash.remove();
+      }, 800);
+      // Só depois que a entrada do painel termina (o cabeçalho não pode refazer a animação dele).
+      setTimeout(() => document.body.classList.remove('nx-glide'), 1700);
     };
     splash.addEventListener('click', finish); // um toque pula a abertura
     setTimeout(finish, reduceMotion() ? 300 : 1300);

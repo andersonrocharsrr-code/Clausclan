@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="style.css?v=68">
   <!-- Garante ícones do tamanho certo mesmo antes do CSS carregar. -->
   <style>.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}</style>
   <!-- Abertura e tela de início do Nexa Money: ficam aqui para aparecer na hora, antes do resto da página. -->
@@ -35,6 +35,10 @@
     /* ---- abertura ---- */
     .splash{display:grid;place-items:center;animation:nx-out .45s ease 2.4s forwards}/* segurança */
     .splash.is-leaving{animation:nx-out .45s ease forwards}
+    /* Saída da abertura: o logo desliza até o logo do cabeçalho enquanto o painel aparece por baixo. */
+    .splash.is-gliding{pointer-events:none;background-color:transparent!important;transition:background-color .45s ease .25s}
+    .splash.is-gliding .nx-aura{opacity:0!important;transition:opacity .35s ease}
+    .splash.is-gliding .nx-word{opacity:0;transform:translateY(8px);transition:opacity .25s ease,transform .25s ease}
     .splash .nx-aura{opacity:0;animation:nx-fade .9s ease forwards}
     .splash__center{position:relative;display:grid;justify-items:center;gap:18px}
     .nx-mark{width:150px;height:150px;overflow:visible}
@@ -1142,7 +1146,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="brands.js?v=67"></script>
-  <script src="app.js?v=67"></script>
+  <script src="brands.js?v=68"></script>
+  <script src="app.js?v=68"></script>
 </body>
 </html>
