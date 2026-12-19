@@ -5212,12 +5212,13 @@
     }
     setTimeout(() => document.body.classList.remove('app-enter'), 1600);
   }
-  // Abertura (N se desenhando) → tela de início → "Acessar meu painel" → painel com a entrada animada.
+  // Abertura (logo) → tela de início, só na primeira vez → painel com a entrada animada.
   /* ---------------- Conta: cadastro e login (guardados neste aparelho) ---------------- */
   // A senha nunca é salva: guardamos só um "resumo" dela (PBKDF2 + sal), como fazem os sites.
   const AUTH_KEY = 'nexa-auth';
   const SESSION_KEY = 'nexa-session';
   const SKIP_KEY = 'nexa-auth-skip';
+  const WELCOME_KEY = 'nexa-welcome-seen';
   const store = (fn) => { try { return fn(); } catch { return null; } };
   const authGet = () => store(() => JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'));
   const sessionOk = () => {
@@ -5436,26 +5437,36 @@
       if (authGet() && !sessionOk()) showAuth();
       return;
     }
-    const showWelcome = () => {
-      welcome.hidden = false;
-      welcome.classList.add('is-in');
-      $('#welcomeGo').focus({ preventScroll: true });
+    // A tela de início aparece só na primeira vez. Depois, a abertura vai direto para o painel
+    // (ou para o login, se houver conta com senha).
+    const firstTime = !store(() => localStorage.getItem(WELCOME_KEY)) && !authGet()
+      && !store(() => localStorage.getItem(SKIP_KEY)) && !state.expenses.length;
+    const enter = () => {
+      if (authNeeded()) showAuth(() => { markEntered(); playEntrance(); });
+      else { markEntered(); playEntrance(); }
     };
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
-      showWelcome();
+      if (firstTime) {
+        welcome.hidden = false;
+        welcome.classList.add('is-in');
+        $('#welcomeGo').focus({ preventScroll: true });
+      } else {
+        welcome.remove();
+        enter();
+      }
       splash.classList.add('is-leaving');
-      setTimeout(() => splash.remove(), 560);
+      setTimeout(() => splash.remove(), 460);
     };
     splash.addEventListener('click', finish); // um toque pula a abertura
-    setTimeout(finish, reduceMotion() ? 350 : 2600);
+    setTimeout(finish, reduceMotion() ? 300 : 1300);
     $('#welcomeGo').addEventListener('click', () => {
+      store(() => localStorage.setItem(WELCOME_KEY, '1'));
       welcome.classList.add('is-leaving');
-      setTimeout(() => welcome.remove(), 520);
-      if (authNeeded()) showAuth(() => { markEntered(); playEntrance(); });
-      else { markEntered(); playEntrance(); }
+      setTimeout(() => welcome.remove(), 460);
+      enter();
     });
   }
 
