@@ -328,6 +328,40 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const ico = (id) => `<svg class="ic"><use href="#${id}"/></svg>`;
   const catIcon = (c) => `<span class="cat-ic" style="--c:${c.color}">${ico(c.icon)}</span>`;
+
+  /* ---------------- Logos de marcas ---------------- */
+  // Gastos com nome de app ou loja conhecida (Netflix, Uber, Amazon...) mostram o logo da marca
+  // no lugar do ícone da categoria. A lista fica em brands.js.
+  const brandKey = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9+ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const BRANDS = (window.NEXA_BRANDS || []).map((b) => ({
+    ...b,
+    exact: b.keys.filter((k) => k.startsWith('=')).map((k) => brandKey(k.slice(1))),
+    words: b.keys.filter((k) => !k.startsWith('=')).map(brandKey),
+  }));
+  const brandCache = new Map();
+  function brandOf(title) {
+    const t = brandKey(title);
+    if (!t) return null;
+    if (brandCache.has(t)) return brandCache.get(t);
+    const padded = ` ${t} `;
+    const b = BRANDS.find((x) => x.exact.includes(t) || x.words.some((w) => padded.includes(` ${w} `))) || null;
+    brandCache.set(t, b);
+    return b;
+  }
+  // Marcas de cor clara (Spotify, 99, Mercado Livre) usam o logo escuro para dar contraste.
+  const isLightColor = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.62;
+  };
+  const brandIcon = (b) => `<span class="cat-ic brand-ic${isLightColor(b.color) ? ' is-light' : ''}" style="--b:${b.color}" title="${esc(b.name)}">${b.path
+    ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${b.path}"/></svg>`
+    : `<b class="brand-ic__txt${b.text.length > 2 ? ' is-long' : ''}">${esc(b.text)}</b>`}</span>`;
+  // Ícone de um lançamento: o logo da marca quando o nome é reconhecido; senão, o da categoria.
+  const itemIcon = (title, c) => {
+    const b = brandOf(title);
+    return b ? brandIcon(b) : catIcon(c);
+  };
   const shortMonth = (key) => fmtShortMonth.format(monthDate(key)).replace('.', '');
 
   // Anima barras/gráficos: começam zerados e crescem no próximo quadro.
@@ -546,7 +580,7 @@
         const d = new Date(r.due);
         return `
           <div class="mini">
-            ${catIcon(catOf(r.cat))}
+            ${itemIcon(r.title, catOf(r.cat))}
             <div class="mini__main">
               <div class="mini__title">${esc(r.title)}</div>
               <div class="mini__sub">${fmtDM.format(d)} · ${pad(d.getHours())}:${pad(d.getMinutes())}${r.amount != null ? ` · ${money(r.amount)}` : ''}</div>
@@ -817,7 +851,7 @@
         const flags = [e.fixedId && ico('i-repeat'), e.photo && ico('i-clip')].filter(Boolean).join('');
         html.push(`
           <button type="button" class="exp" data-id="${e.id}">
-            ${catIcon(c)}
+            ${itemIcon(e.title, c)}
             <span class="exp__main">
               <span class="exp__title">${esc(e.title)}${flags ? `<span class="exp__flags">${flags}</span>` : ''}</span>
               <span class="exp__meta">${meta}</span>
@@ -1320,7 +1354,7 @@
     const c = catOf(q.cat, q.kind);
     const meta = [c.name, dateLabel(q.date), q.method, q.inst > 1 && `${q.inst}x`].filter(Boolean).join(' · ');
     box.innerHTML = `
-      ${catIcon(c)}
+      ${itemIcon(q.title, c)}
       <div class="qp__main"><div class="qp__title">${esc(q.title)}</div><div class="qp__meta">${esc(meta)}</div></div>
       <span class="qp__val${q.kind === 'in' ? ' is-in' : ''}">${q.kind === 'in' ? '+' : ''}${money(q.amount)}</span>
       <button type="button" class="qp__edit" id="quickEdit" aria-label="Ajustar antes de lançar">${ico('i-edit')}</button>`;
@@ -1360,7 +1394,7 @@
         const c = catOf(f.cat, f.kind);
         return `
           <div class="fixed-item" data-id="${f.id}" role="button" tabindex="0">
-            ${catIcon(c)}
+            ${itemIcon(f.title, c)}
             <span class="fixed-item__main"><strong>${esc(f.title)}</strong><small>Todo dia ${f.day} · ${esc(c.name)}${f.method ? ` · ${f.method}` : ''}</small></span>
             <span class="fixed-item__val${f.kind === 'in' ? ' is-in' : ''}">${f.kind === 'in' ? '+' : ''}${money(f.amount)}</span>
             <button type="button" class="del" data-del="${f.id}" aria-label="Parar de repetir">${ico('i-trash')}</button>
@@ -2812,7 +2846,7 @@
     box.innerHTML = `<h3><span>${dateLabel(ui.calSel)}</span><span>${money(outs)}</span></h3>` + (items.length
       ? items.map((e) => {
         const c = catOf(e.cat, kindOf(e));
-        return `<button type="button" class="exp" data-id="${e.id}">${catIcon(c)}
+        return `<button type="button" class="exp" data-id="${e.id}">${itemIcon(e.title, c)}
           <span class="exp__main"><span class="exp__title">${esc(e.title)}</span><span class="exp__meta">${esc(c.name)}${isOut(e) && e.method ? ` · ${e.method}` : ''}</span></span>
           <span class="exp__val${isIn(e) ? ' is-in' : ''}">${isIn(e) ? '+' : ''}${money(e.amount)}</span></button>`;
       }).join('')
@@ -3439,7 +3473,7 @@
     const seen = r.fixed ? `todo dia ${r.day}` : `${r.months} dos últimos 6 meses · por volta do dia ${r.day}`;
     return `
       <div class="recur-item ${manage ? 'recur-item--manage' : ''}" data-ri="${i}">
-        ${catIcon(catOf(r.cat))}
+        ${itemIcon(r.title, catOf(r.cat))}
         <div class="recur-item__main">
           <strong>${esc(r.title)}</strong>
           <small>${seen}</small>
@@ -4088,7 +4122,7 @@
       const c = catOf(g.cat);
       const p = g.total ? (g.paid / g.total) * 100 : 0;
       return `<article class="tcard">
-        <div class="tcard__top">${catIcon(c)}<div class="tcard__txt"><strong>${esc(g.title)}</strong>
+        <div class="tcard__top">${itemIcon(g.title, c)}<div class="tcard__txt"><strong>${esc(g.title)}</strong>
           <small>${g.left > 0 ? `${g.count}/${g.n} pagas · ${money(g.parcel)}/mês` : `${g.n}x quitado · ${money(g.total)}`}</small></div>
           <span class="tcard__val">${g.left > 0 ? money(g.left) : '✓'}</span></div>
         <div class="tbar"><span style="width:${p}%;--c:${c.color}"></span></div>
@@ -4529,7 +4563,7 @@
         <h3 class="tool__h3">Seus gastos deste mês em horas</h3>
         <div class="tpreview"><span class="tpreview__ic">${ico('i-hourglass')}</span><div><strong>${hoursLong(sum(month))}</strong>
           <p>de trabalho para pagar ${money(sum(month))} de gastos em ${cap(fmtMonthName.format(new Date()))}.</p></div></div>
-        <div class="tlist">${top.map((e) => `<div class="tcard"><div class="tcard__top">${catIcon(catOf(e.cat))}<div class="tcard__txt"><strong>${esc(e.title)}</strong><small>${money(e.amount)}</small></div><span class="tcard__val">${hoursText(e.amount)}</span></div></div>`).join('')}</div>` : '';
+        <div class="tlist">${top.map((e) => `<div class="tcard"><div class="tcard__top">${itemIcon(e.title, catOf(e.cat))}<div class="tcard__txt"><strong>${esc(e.title)}</strong><small>${money(e.amount)}</small></div><span class="tcard__val">${hoursText(e.amount)}</span></div></div>`).join('')}</div>` : '';
     };
     let saveTimer = null;
     const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); };
@@ -5178,12 +5212,13 @@
     }
     setTimeout(() => document.body.classList.remove('app-enter'), 1600);
   }
-  // Abertura (N se desenhando) → tela de início → "Acessar meu painel" → painel com a entrada animada.
+  // Abertura (logo) → tela de início, só na primeira vez → painel com a entrada animada.
   /* ---------------- Conta: cadastro e login (guardados neste aparelho) ---------------- */
   // A senha nunca é salva: guardamos só um "resumo" dela (PBKDF2 + sal), como fazem os sites.
   const AUTH_KEY = 'nexa-auth';
   const SESSION_KEY = 'nexa-session';
   const SKIP_KEY = 'nexa-auth-skip';
+  const WELCOME_KEY = 'nexa-welcome-seen';
   const store = (fn) => { try { return fn(); } catch { return null; } };
   const authGet = () => store(() => JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'));
   const sessionOk = () => {
@@ -5402,26 +5437,71 @@
       if (authGet() && !sessionOk()) showAuth();
       return;
     }
-    const showWelcome = () => {
-      welcome.hidden = false;
-      welcome.classList.add('is-in');
-      $('#welcomeGo').focus({ preventScroll: true });
+    // A tela de início aparece só na primeira vez. Depois, a abertura vai direto para o painel
+    // (ou para o login, se houver conta com senha).
+    const firstTime = !store(() => localStorage.getItem(WELCOME_KEY)) && !authGet()
+      && !store(() => localStorage.getItem(SKIP_KEY)) && !state.expenses.length;
+    const enter = () => {
+      if (authNeeded()) showAuth(() => { markEntered(); playEntrance(); });
+      else { markEntered(); playEntrance(); }
     };
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
-      showWelcome();
+      if (firstTime) {
+        welcome.hidden = false;
+        welcome.classList.add('is-in');
+        $('#welcomeGo').focus({ preventScroll: true });
+      } else {
+        welcome.remove();
+        if (!authNeeded()) {
+          document.body.classList.add('nx-glide');
+          markEntered();
+          playEntrance();
+          requestAnimationFrame(glideToHeader);
+          return;
+        }
+        enter();
+      }
+      fadeOut();
+    };
+    const fadeOut = () => {
       splash.classList.add('is-leaving');
-      setTimeout(() => splash.remove(), 560);
+      setTimeout(() => splash.remove(), 460);
+    };
+    // O logo da abertura encolhe e desliza até o logo do cabeçalho; o fundo some e revela o painel.
+    const glideToHeader = () => {
+      const from = splash.querySelector('.nx-mark');
+      const to = $('.brand__mark svg');
+      const a = from && from.getBoundingClientRect();
+      const b = to && to.getBoundingClientRect();
+      if (reduceMotion() || !a || !b || !a.width || !b.width) {
+        document.body.classList.remove('nx-glide');
+        fadeOut();
+        return;
+      }
+      splash.style.animation = 'none'; // cancela a saída de segurança do CSS
+      to.style.visibility = 'hidden';
+      splash.classList.add('is-gliding');
+      from.style.transformOrigin = '0 0';
+      from.style.transition = 'transform .75s cubic-bezier(.65, 0, .35, 1)';
+      void from.offsetWidth; // aplica a transição antes de mudar a posição
+      from.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`;
+      setTimeout(() => {
+        to.style.visibility = '';
+        splash.remove();
+      }, 800);
+      // Só depois que a entrada do painel termina (o cabeçalho não pode refazer a animação dele).
+      setTimeout(() => document.body.classList.remove('nx-glide'), 1700);
     };
     splash.addEventListener('click', finish); // um toque pula a abertura
-    setTimeout(finish, reduceMotion() ? 350 : 2600);
+    setTimeout(finish, reduceMotion() ? 300 : 1300);
     $('#welcomeGo').addEventListener('click', () => {
+      store(() => localStorage.setItem(WELCOME_KEY, '1'));
       welcome.classList.add('is-leaving');
-      setTimeout(() => welcome.remove(), 520);
-      if (authNeeded()) showAuth(() => { markEntered(); playEntrance(); });
-      else { markEntered(); playEntrance(); }
+      setTimeout(() => welcome.remove(), 460);
+      enter();
     });
   }
 
