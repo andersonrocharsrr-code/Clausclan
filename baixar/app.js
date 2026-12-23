@@ -581,9 +581,17 @@
     guardarHistorico({
       tipo, uri: r.uri, mime, rede: info.rede || 'tiktok',
       id: info.id, autor: info.autor, nome: info.nome || '', desc: info.desc,
-      quando, tamanho: tamanho || 0, qtd: qtd || 0, capa: info.capa || ''
+      quando, tamanho: tamanho || 0, qtd: qtd || 0, capa: info.capa || '', avatar: info.avatar || ''
     });
-    if (tipo !== 'mp3') miniatura(local, tipo).then((mini) => {
+    const capa = info.capa || '';
+    const id = info.id || 'x';
+    (async () => {
+      let mini = tipo !== 'mp3' ? await miniatura(local, tipo) : '';
+      if (!mini && capa && nat) { // áudio, ou vídeo que o celular não conseguiu ler: usa a capa do post
+        try { const c = await nat.baixar({ urls: [capa], nome: 'capa_' + id + '.jpg', id: 'c' + quando }); mini = await miniatura(c.caminho, 'foto'); } catch (e) {}
+      }
+      return mini;
+    })().then((mini) => {
       if (!mini) return;
       const h = lerHistorico();
       const it = h.find((x) => x.quando === quando && x.uri === r.uri);
@@ -629,7 +637,7 @@
   const SIMBOLO = {
     video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
     foto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
-    audio: '<img src="clave.png" alt="" class="clave-mini">'
+    audio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5v3M6.5 7.5v9M10 4.5v15M13.5 8v8M17 6v12M20.5 10v4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
   };
 
   // Quadradinho do histórico (vídeos e fotos): capa, símbolo do tipo, de onde veio; tocar abre no celular.
@@ -658,7 +666,86 @@
     play.innerHTML = t === 'foto' ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
     bt.append(simb, play, base);
     bt.addEventListener('click', () => abrir(it.uri, it.mime));
-    li.append(bt);
+    li.className = 'item-hist';
+    li.append(bt, perfilDoItem(it));
+    return li;
+  }
+
+  // Foto e @ de quem postou, colado embaixo do item. TikTok: abre a tela com todos os vídeos da pessoa.
+  function perfilDoItem(it) {
+    const tiktok = redeDe(it) !== 'instagram';
+    const bt = document.createElement('button');
+    bt.type = 'button';
+    bt.className = 'perfil-item' + (tiktok ? '' : ' perfil-item--ig');
+    const foto = document.createElement('span');
+    foto.className = 'perfil-item__foto';
+    fotoCriador(foto, it.autor || '?', (lerCriadores()[it.autor] || {}).avatar || it.avatar);
+    const nome = document.createElement('span');
+    nome.className = 'perfil-item__nome';
+    nome.textContent = it.autor ? '@' + it.autor : (tiktok ? 'TikTok' : 'Instagram');
+    bt.append(foto, nome);
+    if (tiktok && it.autor) {
+      bt.setAttribute('aria-label', 'Ver todos os vídeos de @' + it.autor);
+      const seta = document.createElement('span');
+      seta.className = 'perfil-item__seta';
+      seta.textContent = '›';
+      bt.append(seta);
+      bt.addEventListener('click', () => { irPara('inicio'); abrirPerfil(it.autor); });
+    } else bt.disabled = true;
+    return bt;
+  }
+
+  // Ondinha decorativa do cartão de áudio (alturas tiradas do número do vídeo: cada áudio tem a sua).
+  function ondaDoAudio(semente) {
+    let x = 0;
+    for (const c of String(semente || 'audio')) x = (x * 31 + c.charCodeAt(0)) >>> 0;
+    let barras = '';
+    for (let i = 0; i < 32; i++) {
+      x = (x * 1103515245 + 12345) >>> 0;
+      const h = 4 + ((x >>> 16) % 17) * (0.55 + 0.45 * Math.sin(i / 4));
+      barras += '<rect x="' + (i * 5) + '" y="' + (12 - h / 2).toFixed(1) + '" width="3" height="' + Math.max(3, h).toFixed(1) + '" rx="1.5"/>';
+    }
+    return '<svg viewBox="0 0 158 24" preserveAspectRatio="none" aria-hidden="true">' + barras + '</svg>';
+  }
+
+  // Cartão do áudio: capa do post, título, ondinha, informações, play; perfil colado embaixo.
+  function cartaoAudio(it) {
+    const li = document.createElement('li');
+    li.className = 'item-hist audio-item';
+    const bt = document.createElement('button');
+    bt.type = 'button';
+    bt.className = 'audio-cartao';
+    bt.setAttribute('aria-label', 'Tocar áudio de ' + (it.autor ? '@' + it.autor : ''));
+    const arte = document.createElement('span');
+    arte.className = 'audio-cartao__arte';
+    if (it.mini || it.capa) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.onerror = () => img.remove();
+      img.src = it.mini || it.capa;
+      arte.append(img);
+    }
+    const selo = document.createElement('span');
+    selo.className = 'audio-cartao__selo';
+    selo.innerHTML = SIMBOLO.audio;
+    arte.append(selo);
+    const meio = document.createElement('span');
+    meio.className = 'audio-cartao__meio';
+    const titulo = document.createElement('b');
+    titulo.textContent = it.desc ? it.desc : 'Som do vídeo' + (it.autor ? ' de @' + it.autor : '');
+    const onda = document.createElement('span');
+    onda.className = 'audio-cartao__onda';
+    onda.innerHTML = ondaDoAudio(it.id || it.quando);
+    const info = document.createElement('small');
+    const d = new Date(it.quando);
+    info.textContent = 'MP3' + (it.tamanho ? ' · ' + mb(it.tamanho) : '') + ' · ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    meio.append(titulo, onda, info);
+    const play = document.createElement('span');
+    play.className = 'audio-cartao__play';
+    play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    bt.append(arte, meio, play);
+    bt.addEventListener('click', () => abrir(it.uri, it.mime));
+    li.append(bt, perfilDoItem(it));
     return li;
   }
 
@@ -678,6 +765,8 @@
     $('vazio').hidden = h.length > 0;
     $('limparHist').hidden = todos.length === 0;
     if (emGrade) { h.forEach((it) => ul.append(quadroHistorico(it))); return; }
+    h.forEach((it) => ul.append(cartaoAudio(it)));
+    return;
     h.forEach((it) => {
       const li = document.createElement('li');
       const tipo = document.createElement('span');

@@ -381,3 +381,36 @@ body.em-downloads #telaDownloads[hidden] { display: block; }
 .quadro__base .ponto.tt { background: #a78bfa; }
 .quadro__base .ponto.ig { background: #ec4899; }
 #abaFotos.aba--on { background: rgba(14,165,233,.16); border-color: #38bdf8; }
+
+/* Perfil colado embaixo de cada item do Histórico */
+.item-hist { display: flex !important; flex-direction: column; }
+.lista--grade .quadro { border-radius: 12px 12px 0 0; border-bottom: 0; }
+.perfil-item { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 6px 7px; background: rgba(255,255,255,.05);
+  border: 1px solid var(--borda); border-top: 0; border-radius: 0 0 12px 12px; color: var(--texto); font: inherit; font-size: 12px; font-weight: 600; text-align: left; }
+.perfil-item:not(:disabled):active { background: rgba(139,92,246,.2); }
+.perfil-item:disabled { opacity: 1; color: var(--texto); }
+.perfil-item__foto { width: 22px; height: 22px; flex: none; border-radius: 50%; overflow: hidden; background: #2a2f45; display: grid; place-items: center; font-size: 11px; color: #c4b5fd;
+  box-shadow: 0 0 0 1.5px #a78bfa; }
+.perfil-item--ig .perfil-item__foto { box-shadow: 0 0 0 1.5px #ec4899; color: #f9a8d4; }
+.perfil-item__nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.perfil-item__seta { color: var(--fraco); font-size: 16px; line-height: 1; }
+
+/* Cartão do áudio */
+.lista .audio-item { padding: 0; background: none; border: 0; margin: 0 0 10px; }
+.audio-cartao { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; color: var(--texto); font: inherit; text-align: left;
+  background: linear-gradient(120deg, rgba(245,158,11,.14), rgba(139,92,246,.10) 60%, rgba(21,25,39,.9)); border: 1px solid var(--borda); border-bottom: 0; border-radius: 14px 14px 0 0; }
+.audio-cartao:active { filter: brightness(1.15); }
+.audio-cartao__arte { position: relative; width: 62px; height: 62px; flex: none; border-radius: 12px; overflow: hidden; background: linear-gradient(140deg, #f59e0b, #8b5cf6); }
+.audio-cartao__arte img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.audio-cartao__selo { position: absolute; right: 4px; bottom: 4px; width: 22px; height: 22px; border-radius: 7px; background: rgba(0,0,0,.6); color: #fcd34d; display: grid; place-items: center; }
+.audio-cartao__selo svg { width: 15px; height: 15px; }
+.audio-cartao__meio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.audio-cartao__meio b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.audio-cartao__onda { display: block; height: 20px; color: #fcd34d; opacity: .85; }
+.audio-cartao__onda svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+.audio-cartao__meio small { font-size: 12px; color: var(--fraco); }
+.audio-cartao__play { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #f59e0b; color: #1a1205; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(245,158,11,.35); }
+.audio-cartao__play svg { width: 20px; height: 20px; margin-left: 3px; }
+.audio-item .perfil-item { padding: 8px 10px; border-radius: 0 0 14px 14px; font-size: 13px; }
+.audio-item .perfil-item__foto { width: 24px; height: 24px; }
+.lista--grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
