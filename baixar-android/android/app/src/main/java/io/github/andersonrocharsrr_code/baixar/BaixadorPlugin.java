@@ -589,18 +589,23 @@ public class BaixadorPlugin extends Plugin {
         "}catch(e){}};\n" +
         "var lista=function(u){return /\\/api\\/(post|creator)\\/item_list|\\/api\\/post\\/item/.test(String(u||''));};\n" +
         "var guarda=function(u){try{u=String(u||'');if(!sv.urlLista&&/\\/api\\/post\\/item_list/.test(u))sv.urlLista=new URL(u,location.href).href;}catch(e){}};\n" +
-
         "if(window.fetch){var f=window.fetch;window.fetch=function(a,b){var p=f.apply(this,arguments);try{var u=a&&a.url?a.url:a;guarda(u);if(lista(u))p.then(function(r){try{r.clone().json().then(pega,function(){});}catch(e){}},function(){});}catch(e){}return p;};}\n" +
         "var X=XMLHttpRequest.prototype,o=X.open,s=X.send;\n" +
         "X.open=function(m,u){this.__svu=u;guarda(u);return o.apply(this,arguments);};\n" +
         "X.send=function(){var x=this;try{if(lista(x.__svu))x.addEventListener('load',function(){try{pega(JSON.parse(x.responseText));}catch(e){}});}catch(e){}return s.apply(this,arguments);};\n" +
         "}\n" +
         "if(window.__svSoGancho)return '';\n" +
+        "sv.passo=(sv.passo||0)+1;\n" +
+        "if(!sv.urlLista&&sv.passo>=3){try{var dd=JSON.parse(document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__').textContent);var uu=dd.__DEFAULT_SCOPE__['webapp.user-detail'].userInfo.user;\n" +
+        "if(uu&&uu.secUid){var mt=(document.cookie.match(/(?:^|; )msToken=([^;]+)/)||[])[1]||'';var ln=navigator.language||'pt-BR';\n" +
+        "var pr={aid:'1988',app_language:ln,app_name:'tiktok_web',browser_language:ln,browser_name:'Mozilla',browser_online:'true',browser_platform:navigator.platform||'Win32',browser_version:navigator.appVersion||'',channel:'tiktok_web',cookie_enabled:'true',count:'35',coverFormat:'2',cursor:'0',device_platform:'web_pc',focus_state:'true',from_page:'user',history_len:'2',is_fullscreen:'false',is_page_visible:'true',language:ln,os:'windows',priority_region:'',referer:'',region:'BR',screen_height:String(screen.height),screen_width:String(screen.width),secUid:uu.secUid,tz_name:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),webcast_language:ln};\n" +
+        "if(mt)pr.msToken=decodeURIComponent(mt);\n" +
+        "sv.urlLista=location.origin+'/api/post/item_list/?'+new URLSearchParams(pr).toString();sv.origem='montada';}}catch(e){}}\n" +
+        "if(sv.urlLista&&sv.cursor==null&&sv.passo>=4)sv.cursor='0';\n" +
         "if(sv.urlLista&&!sv.fim&&!sv.buscando&&sv.cursor!=null&&sv.cursor!==sv.pedido&&(sv.falhas||0)<4){sv.buscando=true;sv.pedido=sv.cursor;\n" +
         "try{var q=new URL(sv.urlLista);q.searchParams.set('cursor',sv.cursor);q.searchParams.set('count','35');['X-Bogus','X-Gnarly','_signature'].forEach(function(k){q.searchParams.delete(k);});\n" +
-        "var cur=sv.cursor,x=new XMLHttpRequest();x.open('GET',q.href);x.withCredentials=true;\n" +
-        "x.onloadend=function(){sv.buscando=false;if(sv.cursor===cur){sv.falhas=(sv.falhas||0)+1;sv.pedido=null;}};x.send();}catch(e){sv.buscando=false;}}\n" +
-
+        "var cur=sv.cursor,x=new XMLHttpRequest();x.open('GET',q.href);x.withCredentials=true;sv.pedidos=(sv.pedidos||0)+1;\n" +
+        "x.onloadend=function(){sv.buscando=false;try{sv.status=x.status+'/'+String(x.responseText||'').length;}catch(e){sv.status=String(x.status);}if(sv.cursor===cur){sv.falhas=(sv.falhas||0)+1;sv.pedido=null;}};x.send();}catch(e){sv.buscando=false;}}\n" +
         "var out=[],vistos={},tela={};\n" +
         "document.querySelectorAll('a[href*=\"/video/\"],a[href*=\"/photo/\"]').forEach(function(a){\n" +
         "var m=a.href.match(/\\/(video|photo)\\/(\\d+)/);if(!m||tela[m[2]])return;\n" +
@@ -610,12 +615,12 @@ public class BaixadorPlugin extends Plugin {
         "sv.ordem.forEach(function(id){if(vistos[id])return;vistos[id]=1;var t=tela[id],a=sv.itens[id];\n" +
         "out.push(t?{id:id,url:t.url,tipo:t.tipo,capa:a.capa||t.capa,views:t.views||a.views,desc:a.desc}:a);});\n" +
         "try{var fx=document.querySelector('[data-e2e=\"modal-close-inner-button\"],[data-e2e=\"modal-close-button\"]');if(fx)fx.click();}catch(e){}\n" +
-        "sv.passo=(sv.passo||0)+1;\n" +
         "if(sv.passo%3===0){window.scrollBy(0,-1500);}\n" +
         "else{var its=document.querySelectorAll('[data-e2e=\"user-post-item\"],a[href*=\"/video/\"],a[href*=\"/photo/\"]');\n" +
         "if(its.length){try{its[its.length-1].scrollIntoView({block:'end'});}catch(e){}}\n" +
         "window.scrollTo(0,Math.max(document.body?document.body.scrollHeight:0,document.documentElement.scrollHeight));}\n" +
-        "return JSON.stringify({itens:out,fim:sv.fim,api:sv.api});\n" +
+        "var verif=!!document.querySelector('[id*=\"captcha\"],[class*=\"captcha\"],[class*=\"Captcha\"]');var login=!!document.querySelector('[data-e2e=\"modal-close-inner-button\"],[id*=\"login-modal\"],[class*=\"LoginModal\"]');\n" +
+        "return JSON.stringify({itens:out,fim:sv.fim,api:sv.api,diag:{lista:sv.urlLista?(sv.origem||'página'):'nenhuma',respostas:sv.api||0,pedidos:sv.pedidos||0,falhas:sv.falhas||0,status:sv.status||'',verificacao:verif,login:login,tela:Object.keys(tela).length}});\n" +
         "})()\n";
 
     private WebView navPerfil = null;
@@ -665,6 +670,7 @@ public class BaixadorPlugin extends Plugin {
             int[] parado = { 0 };
             boolean[] feito = { false };
             JSArray[] ultimos = { new JSArray() };
+            JSObject[] diag = { new JSObject() };
             // Garantia: em 4 min e 10 s termina de qualquer jeito (perfil enorme ou página travada).
             h.postDelayed(() -> {
                 if (feito[0]) return;
@@ -693,6 +699,8 @@ public class BaixadorPlugin extends Plugin {
                                 JSONArray l = o.optJSONArray("itens");
                                 if (l != null) itens = new JSArray(l.toString());
                                 acabou = o.optBoolean("fim", false);
+                                JSONObject dg = o.optJSONObject("diag");
+                                if (dg != null) diag[0] = new JSObject(dg.toString());
                             }
                         } catch (Exception ignored) {}
                         int n = itens.length();
@@ -702,6 +710,7 @@ public class BaixadorPlugin extends Plugin {
                         JSObject p = new JSObject();
                         p.put("id", id);
                         p.put("itens", itens);
+                        p.put("diag", diag[0]);
                         notifyListeners("perfilItens", p);
                         long passou = System.currentTimeMillis() - inicio;
                         // Termina quando: chegou no limite; o TikTok disse que acabou; a lista parou de crescer
@@ -714,6 +723,7 @@ public class BaixadorPlugin extends Plugin {
                             JSObject r = new JSObject();
                             r.put("itens", ultimos[0]);
                             r.put("fim", acabou);
+                            r.put("diag", diag[0]);
                             call.resolve(r);
                         } else {
                             h.postDelayed(this, 1500);

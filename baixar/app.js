@@ -967,6 +967,9 @@
     perfilAtual = autor;
     perfilTotal = 0;
     perfilLista = [];
+    perfilDiag = {};
+    reservaDiag = '';
+    $('perfilDiag').textContent = '';
     perfilMostrar = PASSO_GRADE;
     perfilMax = 5000; // todos os vídeos do perfil (o navegador escondido vai rolando até o fim)
     itensGrade.clear();
@@ -1021,7 +1024,9 @@
       try {
         const r = await nat.pegar({ url: 'https://www.tikwm.com/api/user/posts?unique_id=' + encodeURIComponent(autor) + '&count=35&cursor=' + encodeURIComponent(cursor) });
         const p = T.lerTikwmPerfil(r.texto, autor);
-        if (!p) throw new Error('sem lista');
+        if (!p) { reservaDiag = 'erro ' + (r.status || '') + (/Just a moment|challenge/i.test(r.texto || '') ? ' (bloqueou)' : ''); mostrarDiag(); throw new Error('sem lista'); }
+        reservaDiag = 'ok +' + p.itens.length;
+        mostrarDiag();
         erros = 0;
         if (p.itens.length) aoAchar(p.itens);
         if (!p.mais || !p.cursor || p.cursor === cursor) return !p.mais;
@@ -1034,6 +1039,25 @@
       await new Promise((ok) => setTimeout(ok, 1100)); // o tikwm aceita ~1 pedido por segundo
     }
     return false;
+  }
+
+  // Linha pequena com o que aconteceu na busca (para o Anderson mandar print quando não carregar tudo).
+  let perfilDiag = {};
+  let reservaDiag = '';
+  function mostrarDiag(d) {
+    if (d) perfilDiag = d;
+    const g = perfilDiag || {};
+    const partes = [];
+    if (g.lista) partes.push('lista ' + g.lista);
+    if (g.respostas != null) partes.push('respostas ' + g.respostas);
+    if (g.pedidos) partes.push('pedidos ' + g.pedidos);
+    if (g.falhas) partes.push('falhas ' + g.falhas);
+    if (g.status) partes.push('último ' + g.status);
+    if (g.tela != null) partes.push('na página ' + g.tela);
+    if (g.verificacao) partes.push('VERIFICAÇÃO');
+    if (g.login) partes.push('janela de login');
+    if (reservaDiag) partes.push('reserva ' + reservaDiag);
+    $('perfilDiag').textContent = partes.length ? 'Detalhes: ' + partes.join(' · ') : '';
   }
 
   async function carregarVideosPerfil() {
@@ -1060,6 +1084,7 @@
     const procurando = () => estadoPerfil(perfilLista.length + (perfilTotal ? ' de ' + perfilTotal : '') + ' vídeos — procurando mais…', true);
     ouvintePerfil = await nat.addListener('perfilItens', (p) => {
       if (p.id !== pedido || perfilPedido !== pedido || pronto) return;
+      mostrarDiag(p.diag);
       T.juntarVideosPerfil(perfilLista, p.itens, autor);
       desenharGrade();
       if (perfilLista.length) procurando();
@@ -1091,6 +1116,7 @@
       else await tikwm; // o navegador parou antes do fim: espera o tikwm terminar
       if (perfilPedido !== pedido) return;
       pronto = true;
+      if (r.diag) mostrarDiag(r.diag);
       r = { itens: r.itens || [], fim: !!r.fim || tikwmFim || completo() };
       T.juntarVideosPerfil(perfilLista, r.itens, autor);
       desenharGrade();
