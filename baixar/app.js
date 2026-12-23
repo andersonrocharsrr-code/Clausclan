@@ -29,8 +29,9 @@
     ultimoColado = link;
     try { localStorage.setItem(ULTIMO, link); } catch (e) {}
   }
-  let abaAtual = 'tiktok';   // aba da lista de baixados: 'tiktok' ou 'instagram'
+  let abaAtual = 'video';    // aba do Histórico: 'video', 'foto' ou 'audio'
   const redeDe = (it) => it.rede || 'tiktok';
+  const tipoDe = (it) => (it.tipo === 'mp3' ? 'audio' : it.tipo === 'foto' ? 'foto' : 'video');
 
   // ---------- Mensagens ----------
 
@@ -545,7 +546,7 @@
     $('prontoTexto').textContent = '✓ Salvo em ' + pasta;
     $('pronto').hidden = false;
     if (!document.body.classList.contains('em-downloads')) $('navNovo').hidden = false;
-    abaAtual = info.rede || 'tiktok';
+    abaAtual = tipo === 'mp3' ? 'audio' : tipo === 'foto' ? 'foto' : 'video';
     if (info.autor && (info.rede || 'tiktok') === 'tiktok') guardarCriador(info.autor, { nome: info.nome, avatar: info.avatar });
     guardarHistorico({
       tipo, uri: r.uri, mime, rede: info.rede || 'tiktok',
@@ -587,16 +588,15 @@
 
   function desenharHistorico() {
     const todos = lerHistorico();
-    const h = todos.filter((it) => redeDe(it) === abaAtual);
-    $('nTiktok').textContent = todos.filter((it) => redeDe(it) === 'tiktok').length;
-    $('nInstagram').textContent = todos.filter((it) => redeDe(it) === 'instagram').length;
-    $('abaTiktok').classList.toggle('aba--on', abaAtual === 'tiktok');
-    $('abaInstagram').classList.toggle('aba--on', abaAtual === 'instagram');
-    $('abaTiktok').setAttribute('aria-selected', String(abaAtual === 'tiktok'));
-    $('abaInstagram').setAttribute('aria-selected', String(abaAtual === 'instagram'));
+    const h = todos.filter((it) => tipoDe(it) === abaAtual);
+    for (const [aba, id, n] of [['video', 'abaVideos', 'nVideos'], ['foto', 'abaFotos', 'nFotos'], ['audio', 'abaAudios', 'nAudios']]) {
+      $(n).textContent = todos.filter((it) => tipoDe(it) === aba).length;
+      $(id).classList.toggle('aba--on', abaAtual === aba);
+      $(id).setAttribute('aria-selected', String(abaAtual === aba));
+    }
     const ul = $('lista');
     ul.textContent = '';
-    $('vazio').textContent = abaAtual === 'instagram' ? 'Nada baixado do Instagram ainda.' : 'Nada baixado do TikTok ainda.';
+    $('vazio').textContent = abaAtual === 'audio' ? 'Nenhum áudio baixado ainda.' : abaAtual === 'foto' ? 'Nenhuma foto baixada ainda.' : 'Nenhum vídeo baixado ainda.';
     $('vazio').hidden = h.length > 0;
     $('limparHist').hidden = todos.length === 0;
     h.forEach((it) => {
@@ -613,6 +613,11 @@
       s.textContent = (it.tipo === 'mp3' ? 'MP3' : it.tipo === 'foto' ? (it.qtd > 1 ? it.qtd + ' fotos' : 'Foto') : 'Vídeo') + ' · ' +
         d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) +
         (it.tamanho ? ' · ' + mb(it.tamanho) : '');
+      // De onde veio (TikTok ou Instagram), já que as abas agora são por tipo.
+      const rede = document.createElement('span');
+      rede.className = 'rede-mini ' + (redeDe(it) === 'instagram' ? 'ig' : 'tt');
+      rede.textContent = (redeDe(it) === 'instagram' ? 'Instagram' : 'TikTok') + ' · ';
+      s.prepend(rede);
       txt.append(b, s);
       const bt = document.createElement('button');
       bt.className = 'btn btn--sec btn--peq';
@@ -1036,8 +1041,9 @@
     $('folhaFundo').addEventListener('click', fecharFolha);
     $('navInicio').addEventListener('click', () => irPara('inicio'));
     $('navDownloads').addEventListener('click', () => irPara('downloads'));
-    $('abaTiktok').addEventListener('click', () => { abaAtual = 'tiktok'; desenharHistorico(); });
-    $('abaInstagram').addEventListener('click', () => { abaAtual = 'instagram'; desenharHistorico(); });
+    $('abaVideos').addEventListener('click', () => { abaAtual = 'video'; desenharHistorico(); });
+    $('abaFotos').addEventListener('click', () => { abaAtual = 'foto'; desenharHistorico(); });
+    $('abaAudios').addEventListener('click', () => { abaAtual = 'audio'; desenharHistorico(); });
     $('abrirInstagram').addEventListener('click', abrirInstagram);
     // Botão "Baixar": pega o link copiado (ou o que já está na caixa) e procura o vídeo.
     $('colar').addEventListener('click', async () => {

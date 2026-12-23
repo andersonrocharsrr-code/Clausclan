@@ -345,3 +345,9 @@ body.em-downloads #resultado, body.em-downloads #criadores, body.em-downloads .f
 body.em-downloads #telaDownloads { display: block; }
 #telaDownloads[hidden] { display: none; }
 body.em-downloads #telaDownloads[hidden] { display: block; }
+
+/* Histórico em 3 abas: Vídeos, Fotos, Áudios */
+.abas--3 .aba { padding-left: 6px; padding-right: 6px; font-size: 14px; }
+.rede-mini { font-weight: 700; }
+.rede-mini.tt { color: #c4b5fd; }
+.rede-mini.ig { color: #f472b6; }
