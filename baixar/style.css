@@ -326,3 +326,22 @@ body { padding-top: max(40px, env(safe-area-inset-top)); }
 #baixarAudio .opcao__ic { color: #fff; } /* clave de sol em branco */
 .opcao__ic img.clave { height: 30px; width: auto; display: block; } /* clave de sol do Anderson */
 #baixarFotos .opcao__ic { color: #7dd3fc; }
+
+/* ---------- Barra de baixo: Início e Downloads ---------- */
+body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+.barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: space-around;
+  background: rgba(14,17,27,.94); backdrop-filter: blur(12px); border-top: 1px solid var(--borda);
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
+.barra__bt { position: relative; flex: 1; max-width: 200px; background: none; border: 0; color: var(--fraco); font: inherit; font-size: 12px; font-weight: 600;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; border-radius: 14px; }
+.barra__bt svg { width: 26px; height: 26px; }
+.barra__bt--on { color: #c4b5fd; }
+.barra__bt--on svg { filter: drop-shadow(0 0 8px rgba(139,92,246,.6)); }
+.barra__bt:active { background: rgba(255,255,255,.05); }
+.barra__novo { position: absolute; top: 4px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%; background: #ef4444; border: 2px solid #0e111b; }
+/* Na tela Downloads somem o topo de redes, a caixa do link, o vídeo, os criadores e a capa de fundo. */
+body.em-downloads .redes-topo, body.em-downloads .cartao--link, body.em-downloads #estado,
+body.em-downloads #resultado, body.em-downloads #criadores, body.em-downloads .fundo { display: none !important; }
+body.em-downloads #telaDownloads { display: block; }
+#telaDownloads[hidden] { display: none; }
+body.em-downloads #telaDownloads[hidden] { display: block; }

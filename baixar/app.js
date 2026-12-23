@@ -544,6 +544,7 @@
     const pasta = tipo === 'mp4' ? 'Filmes › Salva Vídeo' : tipo === 'foto' ? 'Imagens › Salva Vídeo' : 'Música › Salva Vídeo';
     $('prontoTexto').textContent = '✓ Salvo em ' + pasta;
     $('pronto').hidden = false;
+    if (!document.body.classList.contains('em-downloads')) $('navNovo').hidden = false;
     abaAtual = info.rede || 'tiktok';
     if (info.autor && (info.rede || 'tiktok') === 'tiktok') guardarCriador(info.autor, { nome: info.nome, avatar: info.avatar });
     guardarHistorico({
@@ -570,6 +571,18 @@
     try { localStorage.setItem(HIST, JSON.stringify(h.slice(0, 60))); } catch (e) {}
     desenharHistorico();
     desenharCriadores();
+  }
+
+  // ---------- Barra de baixo: Início / Downloads ----------
+  function irPara(tela) {
+    const dl = tela === 'downloads';
+    document.body.classList.toggle('em-downloads', dl);
+    $('telaDownloads').hidden = !dl;
+    $('navInicio').classList.toggle('barra__bt--on', !dl);
+    $('navDownloads').classList.toggle('barra__bt--on', dl);
+    if (dl) { $('navInicio').removeAttribute('aria-current'); $('navDownloads').setAttribute('aria-current', 'page'); $('navNovo').hidden = true; desenharHistorico(); }
+    else { $('navDownloads').removeAttribute('aria-current'); $('navInicio').setAttribute('aria-current', 'page'); }
+    window.scrollTo(0, 0);
   }
 
   function desenharHistorico() {
@@ -1021,6 +1034,8 @@
     });
     $('fecharFolha').addEventListener('click', fecharFolha);
     $('folhaFundo').addEventListener('click', fecharFolha);
+    $('navInicio').addEventListener('click', () => irPara('inicio'));
+    $('navDownloads').addEventListener('click', () => irPara('downloads'));
     $('abaTiktok').addEventListener('click', () => { abaAtual = 'tiktok'; desenharHistorico(); });
     $('abaInstagram').addEventListener('click', () => { abaAtual = 'instagram'; desenharHistorico(); });
     $('abrirInstagram').addEventListener('click', abrirInstagram);
@@ -1079,6 +1094,7 @@
         else if (!$('tutorial').hidden) fecharTutorial();
         else if (!$('folha').hidden) fecharFolha();
         else if (!$('perfil').hidden) fecharPerfil();
+        else if (document.body.classList.contains('em-downloads')) irPara('inicio');
         else appCap.exitApp();
       });
     }
