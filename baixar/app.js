@@ -982,9 +982,7 @@
       const p = T.lerPerfil(r.texto);
       if (!p || perfilAtual !== autor) return;
       guardarCriador(autor, p);
-      $('perfilNome').textContent = p.nome + (p.videos ? ' · ' + p.videos + ' vídeos' : '');
-      perfilTotal = p.videos || 0;
-      if (perfilConferir) perfilConferir();
+      $('perfilNome').textContent = p.nome; // a quantidade de vídeos da página não é confiável sem login
       fotoCriador($('perfilFoto'), autor, p.avatar);
       desenharCriadores();
       if (p.privado) estadoPerfil('Este perfil é privado: o TikTok não mostra os vídeos.');
@@ -1051,7 +1049,7 @@
     // Já tem todos os vídeos que o TikTok diz que o perfil tem: termina na hora (sem esperar o navegador).
     let acabarJa = null;
     const atalho = new Promise((ok) => { acabarJa = ok; });
-    const completo = () => perfilTotal > 0 && perfilLista.length >= perfilTotal;
+    const completo = () => false; // o TikTok sem login informa menos vídeos do que o perfil tem: não dá para parar pelo número
     const conferir = () => {
       if (pronto || perfilPedido !== pedido || !completo()) return;
       try { nat.pararPerfil(); } catch (e) {}
