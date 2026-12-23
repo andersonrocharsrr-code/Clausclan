@@ -453,10 +453,7 @@
     try {
       const vol = await import('./volume.js');
       const g = vol.ganhoDb(vol.medirCanais(canais), info.loudness);
-      if (g) {
-        const f = Math.pow(10, g / 20);
-        for (const d of canais) for (let i = 0; i < d.length; i++) { const v = d[i] * f; d[i] = v > 1 ? 1 : v < -1 ? -1 : v; }
-      }
+      if (g) vol.criarLimitador(audio.sampleRate)(canais, Math.pow(10, g / 20));
     } catch (e) { console.warn('Volume do MP3 não ajustado', e); }
     const partes = await new Promise((ok, falha) => {
       const w = new Worker('mp3-worker.js');
