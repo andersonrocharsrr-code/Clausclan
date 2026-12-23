@@ -252,7 +252,25 @@
     return lista;
   }
 
-  const API = { lado, melhorLado, enderecosAte, enderecosHD, lerEmbedPerfil, contagem, lerPerfil, juntarVideosPerfil, extrairLink, idDoLink, ehFoto, lerPagina, lerTikwm, qualidade, enderecosVideo, enderecosAudio, nomeArquivo };
+  // Página da lista de vídeos de um perfil no tikwm.com (/api/user/posts?unique_id=…&count=35&cursor=…).
+  // Devolve { itens, cursor, mais } ou null. Usado junto com o navegador escondido, que o TikTok às vezes trava
+  // (janela de "Entrar" ou verificação) depois dos primeiros vídeos.
+  function lerTikwmPerfil(json, usuario) {
+    const r = typeof json === 'string' ? (() => { try { return JSON.parse(json); } catch (e) { return null; } })() : json;
+    if (!r || r.code !== 0 || !r.data) return null;
+    const d = r.data;
+    const abs = (u) => (!u ? '' : /^https?:/.test(u) ? u : 'https://www.tikwm.com' + u);
+    const itens = (Array.isArray(d.videos) ? d.videos : []).map((v) => {
+      const id = String(v.video_id || v.aweme_id || v.id || '');
+      const foto = Array.isArray(v.images) && v.images.length > 0;
+      const dono = (v.author && v.author.unique_id) || usuario;
+      return id ? { id, url: 'https://www.tiktok.com/@' + dono + '/' + (foto ? 'photo' : 'video') + '/' + id, tipo: foto ? 'photo' : 'video',
+        capa: abs(v.origin_cover || v.cover), views: v.play_count != null ? String(v.play_count) : '', desc: v.title || '' } : null;
+    }).filter(Boolean);
+    return { itens, cursor: d.cursor != null ? String(d.cursor) : '', mais: !!d.hasMore };
+  }
+
+  const API = { lerTikwmPerfil, lado, melhorLado, enderecosAte, enderecosHD, lerEmbedPerfil, contagem, lerPerfil, juntarVideosPerfil, extrairLink, idDoLink, ehFoto, lerPagina, lerTikwm, qualidade, enderecosVideo, enderecosAudio, nomeArquivo };
   if (typeof module === 'object' && module.exports) module.exports = API;
   raiz.TikTok = API;
 })(typeof window !== 'undefined' ? window : globalThis);

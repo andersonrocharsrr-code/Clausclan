@@ -7,7 +7,7 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
   <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
@@ -244,9 +244,38 @@
     </div>
   </div>
 
-  <script src="tiktok.js?v=10"></script>
+  <!-- Player do perfil: assiste o vídeo em tela cheia, desliza para o próximo e baixa pelos botões do lado. -->
+  <section id="player" class="player" hidden aria-label="Assistir vídeo">
+    <div id="plFeed" class="player__feed"></div>
+    <div class="player__sombra"></div>
+    <div class="player__topo">
+      <button id="plVoltar" class="player__voltar" type="button" aria-label="Voltar">‹</button>
+      <span id="plConta" class="player__conta"></span>
+      <span class="player__vazio"></span>
+    </div>
+    <div id="plAviso" class="player__aviso" hidden>
+      <span id="plAvisoTexto"></span>
+      <button id="plAbrir" class="player__abrir" type="button" hidden>Abrir</button>
+      <button id="plCancelar" class="player__cancelar" type="button" hidden>Cancelar</button>
+    </div>
+    <div class="player__lado">
+      <button id="plPerfil" class="player__perfil" type="button" aria-label="Voltar ao perfil"><span id="plFoto"></span><b>›</b></button>
+      <span class="player__sep"></span>
+      <button id="plVideo" class="player__bt player__bt--video" type="button"><i><span id="plSelo" class="player__selo">HD</span></i><span id="plRotVideo">Vídeo</span></button>
+      <button id="plHD" class="player__bt player__bt--hd" type="button" hidden><i><span class="player__selo">HD</span></i><span>HD</span></button>
+      <button id="plFotos" class="player__bt player__bt--video" type="button" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></i><span>Fotos</span></button>
+      <button id="plAudio" class="player__bt player__bt--audio" type="button"><i><img src="clave.png" alt=""></i><span>Áudio</span></button>
+    </div>
+    <div class="player__base">
+      <b id="plAutor"></b>
+      <p id="plDesc"></p>
+    </div>
+    <div class="player__linha"><span id="plTempo"></span></div>
+  </section>
+
+  <script src="tiktok.js?v=11"></script>
   <script src="montar-video.js?v=2"></script>
   <script src="instagram.js?v=4"></script>
-  <script src="app.js?v=33"></script>
+  <script src="app.js?v=37"></script>
 </body>
 </html>
