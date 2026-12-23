@@ -416,5 +416,5 @@ body.em-downloads #telaDownloads[hidden] { display: block; }
 .lista--grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* Cor do áudio (troca aqui) */
-:root { --som: #0ea5e9; --som-claro: #7dd3fc; --som-fundo: rgba(14,165,233,.16); --som-sombra: rgba(14,165,233,.35); }
+:root { --som: #93c5fd; --som-claro: #dbeafe; --som-fundo: rgba(147,197,253,.16); --som-sombra: rgba(147,197,253,.35); } /* azul bebê */
 #abaAudios.aba--on { background: var(--som-fundo); border-color: var(--som); }
