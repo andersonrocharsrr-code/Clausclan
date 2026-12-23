@@ -541,17 +541,55 @@
     return btoa(s);
   }
 
-  // Miniatura guardada no histórico (a capa do TikTok vence em dias): tirada do arquivo baixado, 144x256 JPEG.
+  // Capas do histórico ficam no banco do aparelho (IndexedDB): com boa qualidade são grandes demais para o localStorage.
+  let bdCapas = null;
+  function abrirCapas() {
+    if (!bdCapas) bdCapas = new Promise((ok, falha) => {
+      try {
+        const r = indexedDB.open('baixar-capas', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('capas');
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => falha(r.error);
+      } catch (e) { falha(e); }
+    });
+    return bdCapas;
+  }
+  async function capaBD(modo, chave, valor) {
+    try {
+      const bd = await abrirCapas();
+      return await new Promise((ok) => {
+        const t = bd.transaction('capas', modo === 'ler' ? 'readonly' : 'readwrite');
+        const st = t.objectStore('capas');
+        const r = modo === 'ler' ? st.get(chave) : modo === 'gravar' ? st.put(valor, chave) : modo === 'chaves' ? st.getAllKeys() : modo === 'limpar' ? st.clear() : st.delete(chave);
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => ok(null);
+      });
+    } catch (e) { return null; }
+  }
+  // Apaga capas de itens que saíram da lista.
+  async function podarCapas() {
+    const vivas = new Set(lerHistorico().map((x) => String(x.quando)));
+    const chaves = (await capaBD('chaves')) || [];
+    for (const k of chaves) if (!vivas.has(String(k))) await capaBD('apagar', k);
+  }
+  // Coloca a capa guardada no aparelho na <img> (as antigas ficaram no próprio item).
+  function porCapa(img, it) {
+    if (!it.temCapa) return;
+    capaBD('ler', String(it.quando)).then((d) => { if (d) img.src = d; });
+  }
+
+  // Capa do histórico (a do TikTok vence em dias): tirada do arquivo baixado, 540x720 JPEG com boa qualidade.
   async function miniatura(local, tipo) {
     if (!local || !Cap || !Cap.convertFileSrc) return '';
     const src = Cap.convertFileSrc(local);
-    const L = 144, A = 256;
+    const L = 540, A = 720;
     const desenhar = (fonte, w, h) => {
       const c = document.createElement('canvas'); c.width = L; c.height = A;
       const g = c.getContext('2d');
       const esc = Math.max(L / w, A / h); // preenche o quadro (corta as sobras)
+      g.imageSmoothingQuality = 'high';
       g.drawImage(fonte, (L - w * esc) / 2, (A - h * esc) / 2, w * esc, h * esc);
-      return c.toDataURL('image/jpeg', 0.6);
+      return c.toDataURL('image/jpeg', 0.86);
     };
     const comLimite = (p) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(''), 8000))]);
     try {
@@ -591,12 +629,13 @@
         try { const c = await nat.baixar({ urls: [capa], nome: 'capa_' + id + '.jpg', id: 'c' + quando }); mini = await miniatura(c.caminho, 'foto'); } catch (e) {}
       }
       return mini;
-    })().then((mini) => {
+    })().then(async (mini) => {
       if (!mini) return;
+      await capaBD('gravar', String(quando), mini);
       const h = lerHistorico();
       const it = h.find((x) => x.quando === quando && x.uri === r.uri);
       if (!it) return;
-      it.mini = mini;
+      it.temCapa = true;
       try { localStorage.setItem(HIST, JSON.stringify(h)); } catch (e) {}
       desenharHistorico();
     });
@@ -617,6 +656,7 @@
     const h = lerHistorico();
     h.unshift(item);
     try { localStorage.setItem(HIST, JSON.stringify(h.slice(0, 60))); } catch (e) {}
+    if (h.length > 60) podarCapas();
     desenharHistorico();
     desenharCriadores();
   }
@@ -652,7 +692,7 @@
     img.alt = '';
     img.loading = 'lazy';
     const sem = () => { img.remove(); bt.classList.add('quadro--sem'); };
-    if (it.mini || it.capa) { img.src = it.mini || it.capa; img.onerror = sem; bt.append(img); } else bt.classList.add('quadro--sem');
+    if (it.mini || it.capa || it.temCapa) { if (it.mini || it.capa) img.src = it.mini || it.capa; img.onerror = sem; porCapa(img, it); bt.append(img); } else bt.classList.add('quadro--sem');
     const simb = document.createElement('span');
     simb.className = 'quadro__tipo';
     simb.innerHTML = SIMBOLO[t];
@@ -708,21 +748,57 @@
     return '<svg viewBox="0 0 158 24" preserveAspectRatio="none" aria-hidden="true">' + barras + '</svg>';
   }
 
-  // Cartão do áudio: capa do post, título, ondinha, informações, play; perfil colado embaixo.
+  // Tocador de áudio dentro do app (botão de play do cartão). Um por vez.
+  const tocador = new Audio();
+  let tocandoQ = 0;
+  const ICONE_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  const ICONE_PAUSA = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.3" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.3" fill="currentColor"/></svg>';
+  function marcarAudio() {
+    document.querySelectorAll('.audio-item').forEach((li) => {
+      const meu = Number(li.dataset.q) === tocandoQ;
+      const tocando = meu && !tocador.paused;
+      li.classList.toggle('audio-item--tocando', tocando);
+      li.classList.toggle('audio-item--ativo', meu);
+      const bt = li.querySelector('.audio-cartao__play');
+      bt.innerHTML = tocando ? ICONE_PAUSA : ICONE_PLAY;
+      bt.setAttribute('aria-label', tocando ? 'Pausar' : 'Tocar aqui no app');
+      const p = meu && tocador.duration ? (tocador.currentTime / tocador.duration) * 100 : 0;
+      li.style.setProperty('--prog', p.toFixed(2) + '%');
+      const tempo = li.querySelector('.audio-cartao__tempo');
+      if (tempo) tempo.textContent = meu && tocador.duration ? minSeg(tocador.currentTime) + ' / ' + minSeg(tocador.duration) : '';
+    });
+  }
+  const minSeg = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  ['play', 'pause', 'timeupdate', 'ended', 'loadedmetadata'].forEach((e) => tocador.addEventListener(e, marcarAudio));
+  tocador.addEventListener('ended', () => { tocador.currentTime = 0; marcarAudio(); });
+  tocador.addEventListener('error', () => { if (tocandoQ) estado('Não consegui tocar aqui. Toque no meio do cartão para abrir no celular.', 'erro'); tocandoQ = 0; marcarAudio(); });
+  function pararAudio() { tocador.pause(); tocandoQ = 0; marcarAudio(); }
+  function tocarAudio(it) {
+    if (tocandoQ === it.quando) { if (tocador.paused) tocador.play().catch(() => {}); else tocador.pause(); return; }
+    tocandoQ = it.quando;
+    tocador.src = Cap && Cap.convertFileSrc ? Cap.convertFileSrc(it.uri) : it.uri;
+    tocador.play().catch(() => {});
+    marcarAudio();
+  }
+
+  // Cartão do áudio: capa, título, ondinha (enche conforme toca), informações. Meio abre no celular; play toca aqui.
   function cartaoAudio(it) {
     const li = document.createElement('li');
     li.className = 'item-hist audio-item';
-    const bt = document.createElement('button');
-    bt.type = 'button';
-    bt.className = 'audio-cartao';
-    bt.setAttribute('aria-label', 'Tocar áudio de ' + (it.autor ? '@' + it.autor : ''));
+    li.dataset.q = it.quando;
+    const cartao = document.createElement('div');
+    cartao.className = 'audio-cartao';
+    cartao.setAttribute('role', 'button');
+    cartao.tabIndex = 0;
+    cartao.setAttribute('aria-label', 'Abrir áudio de ' + (it.autor ? '@' + it.autor : '') + ' no celular');
     const arte = document.createElement('span');
     arte.className = 'audio-cartao__arte';
-    if (it.mini || it.capa) {
+    if (it.mini || it.capa || it.temCapa) {
       const img = document.createElement('img');
       img.alt = '';
       img.onerror = () => img.remove();
-      img.src = it.mini || it.capa;
+      if (it.mini || it.capa) img.src = it.mini || it.capa;
+      porCapa(img, it);
       arte.append(img);
     }
     const selo = document.createElement('span');
@@ -735,19 +811,32 @@
     titulo.textContent = it.desc ? it.desc : 'Som do vídeo' + (it.autor ? ' de @' + it.autor : '');
     const onda = document.createElement('span');
     onda.className = 'audio-cartao__onda';
-    onda.innerHTML = ondaDoAudio(it.id || it.quando);
+    const desenho = ondaDoAudio(it.id || it.quando);
+    onda.innerHTML = desenho + '<span class="audio-cartao__cheia">' + desenho + '</span>';
     const info = document.createElement('small');
     const d = new Date(it.quando);
-    info.textContent = 'MP3' + (it.tamanho ? ' · ' + mb(it.tamanho) : '') + ' · ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    info.textContent = 'MP3' + (it.tamanho ? ' · ' + mb(it.tamanho) : '') + ' · ';
+    const data = document.createElement('span');
+    data.className = 'audio-cartao__data';
+    data.textContent = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    info.append(data);
+    const tempo = document.createElement('em');
+    tempo.className = 'audio-cartao__tempo';
+    info.append(tempo);
     meio.append(titulo, onda, info);
-    const play = document.createElement('span');
+    const play = document.createElement('button');
+    play.type = 'button';
     play.className = 'audio-cartao__play';
-    play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
-    bt.append(arte, meio, play);
-    bt.addEventListener('click', () => abrir(it.uri, it.mime));
-    li.append(bt, perfilDoItem(it));
+    play.innerHTML = ICONE_PLAY;
+    play.setAttribute('aria-label', 'Tocar aqui no app');
+    play.addEventListener('click', (e) => { e.stopPropagation(); tocarAudio(it); });
+    cartao.append(arte, meio, play);
+    cartao.addEventListener('click', () => { pararAudio(); abrir(it.uri, it.mime); });
+    cartao.addEventListener('keydown', (e) => { if (e.key === 'Enter') cartao.click(); });
+    li.append(cartao, perfilDoItem(it));
     return li;
   }
+
 
   function desenharHistorico() {
     const todos = lerHistorico();
@@ -766,6 +855,7 @@
     $('limparHist').hidden = todos.length === 0;
     if (emGrade) { h.forEach((it) => ul.append(quadroHistorico(it))); return; }
     h.forEach((it) => ul.append(cartaoAudio(it)));
+    marcarAudio();
     return;
     h.forEach((it) => {
       const li = document.createElement('li');
@@ -1234,6 +1324,8 @@
     $('limparHist').addEventListener('click', () => {
       if (!confirm('Limpar a lista? Os arquivos continuam na galeria.')) return;
       try { localStorage.removeItem(HIST); } catch (e) {}
+      pararAudio();
+      capaBD('limpar');
       desenharHistorico();
       desenharCriadores();
     });
