@@ -147,6 +147,20 @@
     return lista;
   }
 
+  // Lado menor da versão (1080 num vídeo 1080x1920; serve para vídeo em pé ou deitado).
+  function lado(v) { return Math.min(v.altura || 0, v.largura || v.altura || 0) || v.altura || 0; }
+
+  // Melhor qualidade disponível (lado menor da melhor versão).
+  function melhorLado(info) { return info.versoes.reduce((m, v) => Math.max(m, lado(v)), 0); }
+
+  // Endereços só das versões até "maxLado" (ex.: 1079 = sem o Full HD), da melhor para a pior.
+  function enderecosAte(info, maxLado) {
+    const vistos = new Set();
+    const lista = [];
+    for (const v of info.versoes) if (lado(v) && lado(v) <= maxLado) for (const u of v.urls) if (!vistos.has(u)) { vistos.add(u); lista.push(u); }
+    return lista;
+  }
+
   // Para o MP3: o som da melhor versão. As versões menores do TikTok vêm com o som em 33 kbps; as maiores
   // em 66 kbps (antes o app pegava a menor e o MP3 saía pior).
   function enderecosAudio(info) {
@@ -227,7 +241,7 @@
     return lista;
   }
 
-  const API = { lerEmbedPerfil, contagem, lerPerfil, juntarVideosPerfil, extrairLink, idDoLink, ehFoto, lerPagina, lerTikwm, qualidade, enderecosVideo, enderecosAudio, nomeArquivo };
+  const API = { lado, melhorLado, enderecosAte, lerEmbedPerfil, contagem, lerPerfil, juntarVideosPerfil, extrairLink, idDoLink, ehFoto, lerPagina, lerTikwm, qualidade, enderecosVideo, enderecosAudio, nomeArquivo };
   if (typeof module === 'object' && module.exports) module.exports = API;
   raiz.TikTok = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -57,6 +57,7 @@
     ocupado = sim;
     const espera = !info && !!escolhido;
     $('baixarVideo').disabled = sim || (!info && !espera) || (!!info && info.versoes.length === 0 && !podeMontar(info));
+    $('baixarVideoHD').disabled = sim || !info;
     $('baixarAudio').disabled = sim || (!info && !espera) || (!!info && info.versoes.length === 0 && !info.musica);
     $('baixarFotos').disabled = sim;
     $('colar').disabled = sim;
@@ -213,12 +214,23 @@
     const nFotos = (info.fotos || []).length;
     // Post de fotos com música: o botão de vídeo monta o vídeo do jeito do post (fotos passando + música).
     const montavel = podeMontar(info);
-    $('rotVideo').textContent = montavel ? 'Vídeo (fotos + música)' : 'Vídeo HD';
-    $('qualVideo').textContent = montavel ? 'como aparece no post' : (q ? q + ' · ' : '') + "sem marca d'água";
+    // Opções: Full HD (1080p, se o vídeo tiver) e HD (720p, arquivo menor); senão, uma só com a qualidade que houver.
+    const melhor = T.melhorLado(info);
+    const temHD = melhor >= 1080 && T.enderecosAte(info, 1079).length > 0;
+    const seloVideo = montavel ? 'VÍD' : melhor >= 1080 ? 'FHD' : melhor >= 720 || !melhor ? 'HD' : 'SD';
+    $('selo1').textContent = seloVideo;
+    $('rotVideo').textContent = montavel ? 'Vídeo' : melhor >= 1080 ? 'Full HD' : melhor >= 720 || !melhor ? 'HD' : 'Vídeo';
+    $('qualVideo').textContent = montavel ? 'fotos + música' : melhor ? melhor + 'p' : 'sem marca';
     $('baixarVideo').hidden = !info.versoes.length && !montavel;
+    $('baixarVideoHD').hidden = !temHD;
+    if (temHD) {
+      const hd = info.versoes.filter((v) => T.lado(v) && T.lado(v) <= 1079).reduce((m, v) => Math.max(m, T.lado(v)), 0);
+      $('qualVideoHD').textContent = hd + 'p';
+    }
     $('baixarFotos').hidden = nFotos === 0;
-    $('rotFotos').textContent = nFotos === 1 ? '1 foto' : nFotos + ' fotos';
-    $('subAudio').textContent = info.versoes.length ? 'só o som do vídeo' : 'a música do post';
+    $('rotFotos').textContent = 'Baixar fotos';
+    $('subFotos').textContent = nFotos === 1 ? '1 foto' : nFotos + ' fotos';
+    $('subAudio').textContent = info.versoes.length ? 'MP3' : 'música MP3';
     $('baixarAudio').hidden = !info.versoes.length && !info.musica; // post sem música: some, em vez de ficar apagado
     if (info.foto && info.versoes.length === 0) {
       estado(montavel ? 'Post de fotos: baixe o vídeo com a música, as fotos ou só o MP3.'
@@ -261,7 +273,8 @@
 
   const eCancelado = (e) => e && (e.code === 'CANCELADO' || /cancelado/i.test(e.message || ''));
 
-  async function baixarVideo() {
+  // modo 'max' = a melhor qualidade (Full HD quando houver); 'hd' = até 720p (arquivo menor).
+  async function baixarVideo(modo) {
     if (ocupado || (!info && !escolhido)) return;
     travar(true);
     $('pronto').hidden = true;
@@ -279,7 +292,8 @@
         mostrarProgresso('Baixando vídeo e som…', null);
         tmp = await nat.juntarDash({ video: v0.urls[0], audio: v0.audio || '', nome, id: tarefaId });
       } else {
-        tmp = await baixarTemp(T.enderecosVideo, nome, 'Baixando vídeo…', 100, 0);
+        const enderecos = modo === 'hd' ? (i) => { const l = T.enderecosAte(i, 1079); return l.length ? l : T.enderecosVideo(i); } : T.enderecosVideo;
+        tmp = await baixarTemp(enderecos, nome, 'Baixando vídeo…', 100, 0);
       }
       tmp = await volumeDoApp(tmp, nome);
       mostrarProgresso('Salvando na galeria…', 100);
@@ -850,8 +864,12 @@
     $('desc').textContent = v.desc || '';
     const q = v.qualidade ? v.qualidade.replace(/^(\d+)p$/, (m, n) => (+n >= 1080 ? n + 'p Full HD' : +n >= 720 ? n + 'p HD' : m)) : 'HD';
     $('detalhes').textContent = q + (v.views ? ' · ▶ ' + v.views : '');
-    $('qualVideo').textContent = q + " · sem marca d'água";
+    const fhd = /^(\d+)p$/.test(v.qualidade || '') && +v.qualidade.slice(0, -1) >= 1080;
+    $('selo1').textContent = fhd ? 'FHD' : 'HD';
+    $('rotVideo').textContent = fhd ? 'Full HD' : 'HD';
+    $('qualVideo').textContent = v.qualidade || 'sem marca';
     $('baixarVideo').hidden = v.tipo === 'photo';
+    $('baixarVideoHD').hidden = true;
     $('baixarFotos').hidden = true;
     travar(false);
     const meu = escolhido;
@@ -1006,7 +1024,8 @@
       porLink(link);
       buscar(link);
     });
-    $('baixarVideo').addEventListener('click', baixarVideo);
+    $('baixarVideo').addEventListener('click', () => baixarVideo('max'));
+    $('baixarVideoHD').addEventListener('click', () => baixarVideo('hd'));
     $('baixarAudio').addEventListener('click', baixarAudio);
     $('baixarFotos').addEventListener('click', baixarFotos);
     $('cancelar').addEventListener('click', () => {
