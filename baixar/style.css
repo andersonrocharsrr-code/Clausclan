@@ -507,3 +507,6 @@ body.em-downloads #telaDownloads[hidden] { display: block; }
 .player__bt.baixando i::after { inset: -3px; border-radius: 14px; padding: 2.5px; }
 
 .grade__fim { height: 1px; }
+
+.perfil__diag { margin: -4px 16px 8px; font-size: 11px; color: var(--fraco); opacity: .8; }
+.perfil__diag:empty { display: none; }
