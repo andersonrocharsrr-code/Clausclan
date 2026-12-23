@@ -1003,6 +1003,31 @@
     } catch (e) {}
   }
 
+  // Segunda fonte da lista do perfil: tikwm.com, de 35 em 35 (o TikTok às vezes trava o navegador escondido
+  // depois dos primeiros vídeos). Devolve true se chegou ao fim do perfil.
+  async function perfilPeloTikwm(autor, pedido, aoAchar, parou) {
+    let cursor = '0';
+    let erros = 0;
+    for (let pag = 0; pag < 200; pag++) {
+      if (perfilPedido !== pedido || parou()) return false;
+      try {
+        const r = await nat.pegar({ url: 'https://www.tikwm.com/api/user/posts?unique_id=' + encodeURIComponent(autor) + '&count=35&cursor=' + encodeURIComponent(cursor) });
+        const p = T.lerTikwmPerfil(r.texto, autor);
+        if (!p) throw new Error('sem lista');
+        erros = 0;
+        if (p.itens.length) aoAchar(p.itens);
+        if (!p.mais || !p.cursor || p.cursor === cursor) return !p.mais;
+        cursor = p.cursor;
+      } catch (e) {
+        if (++erros >= 3) return false; // tikwm fora do ar ou limitando: fica com o que o navegador achar
+        await new Promise((ok) => setTimeout(ok, 2500));
+        continue;
+      }
+      await new Promise((ok) => setTimeout(ok, 1100)); // o tikwm aceita ~1 pedido por segundo
+    }
+    return false;
+  }
+
   async function carregarVideosPerfil() {
     const autor = perfilAtual;
     const pedido = 'p' + Date.now();
@@ -1013,19 +1038,37 @@
     const antes = perfilLista.length;
     estadoPerfil(antes ? antes + ' vídeos — procurando mais…' : 'Carregando os vídeos…', true);
     if (ouvintePerfil) { try { await ouvintePerfil.remove(); } catch (e) {} }
+    let pronto = false; // terminou (o navegador achou o fim, ou já mostrou o resultado)
     ouvintePerfil = await nat.addListener('perfilItens', (p) => {
-      if (p.id !== pedido || perfilPedido !== pedido) return;
+      if (p.id !== pedido || perfilPedido !== pedido || pronto) return;
       T.juntarVideosPerfil(perfilLista, p.itens, autor);
       desenharGrade();
       if (perfilLista.length) estadoPerfil(perfilLista.length + ' vídeos — procurando mais…', true);
     });
+    // As duas fontes ao mesmo tempo; se o tikwm trouxer o perfil inteiro, fecha o navegador escondido.
+    let tikwmFim = false;
+    const tikwm = perfilPeloTikwm(autor, pedido, (itens) => {
+      if (perfilPedido !== pedido || pronto) return;
+      T.juntarVideosPerfil(perfilLista, itens, autor);
+      desenharGrade();
+      estadoPerfil(perfilLista.length + ' vídeos — procurando mais…', true);
+    }, () => pronto).then((fim) => {
+      tikwmFim = fim;
+      if (fim && perfilPedido === pedido) { try { nat.pararPerfil(); } catch (e) {} }
+      return fim;
+    }, () => false);
     try {
       // Limite de 4 min e 20 s: se o navegador escondido travar, a tela não fica carregando para sempre.
-      const r = await Promise.race([
-        nat.perfilVideos({ usuario: autor, max: perfilMax, id: pedido }),
+      let r = await Promise.race([
+        nat.perfilVideos({ usuario: autor, max: perfilMax, id: pedido }).catch((e) => { if (tikwmFim) return { itens: [] }; throw e; }),
         new Promise((ok) => setTimeout(() => ok({ itens: [] }), 260000))
       ]);
       if (perfilPedido !== pedido) return;
+      if (r.fim) pronto = true;
+      else await tikwm; // o navegador parou antes do fim: espera o tikwm terminar
+      if (perfilPedido !== pedido) return;
+      pronto = true;
+      r = { itens: r.itens || [], fim: !!r.fim || tikwmFim };
       T.juntarVideosPerfil(perfilLista, r.itens, autor);
       desenharGrade();
       if (perfilLista.length && perfilLista.length === antes) {
