@@ -515,3 +515,6 @@ body.em-downloads #telaDownloads[hidden] { display: block; }
 .perfil__verificar[hidden] { display: none; }
 .perfil__verificar p { margin: 0 0 10px; font-size: 14px; line-height: 1.4; }
 .perfil__verificar .btn { width: 100%; }
+
+.grade__fim--roda { height: 64px; display: grid; place-items: center; }
+.grade__fim--roda::after { content: ''; width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,.18); border-top-color: var(--pri); animation: girar .8s linear infinite; }
