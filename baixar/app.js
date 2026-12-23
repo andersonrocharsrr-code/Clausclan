@@ -412,13 +412,13 @@
   // Se não der (celular sem o recurso), salva o arquivo como veio.
   async function volumeDoApp(tmp, nome) {
     try {
-      mostrarProgresso('Ajustando o volume…', null);
+      // Sem aviso na tela: o ajuste do volume é feito em silêncio (fica só o progresso do download).
       const blob = await (await fetch(Cap.convertFileSrc(tmp.caminho))).blob();
       const vol = await import('./volume.js');
       const m = await vol.medir(await blob.arrayBuffer());
       const g = vol.ganhoDb(m, info.loudness);
       if (!g) return tmp;
-      const novo = await vol.aplicarGanho(blob, g, (p) => mostrarProgresso('Ajustando o volume… ' + Math.round(p * 100) + '%', p * 100));
+      const novo = await vol.aplicarGanho(blob, g);
       const bytes = new Uint8Array(await novo.arrayBuffer());
       const PEDACO = 768 * 1024;
       let caminho = null;
