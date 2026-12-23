@@ -29,8 +29,9 @@
     ultimoColado = link;
     try { localStorage.setItem(ULTIMO, link); } catch (e) {}
   }
-  let abaAtual = 'tiktok';   // aba da lista de baixados: 'tiktok' ou 'instagram'
+  let abaAtual = 'video';    // aba do Histórico: 'video', 'foto' ou 'audio'
   const redeDe = (it) => it.rede || 'tiktok';
+  const tipoDe = (it) => (it.tipo === 'mp3' ? 'audio' : it.tipo === 'foto' ? 'foto' : 'video');
 
   // ---------- Mensagens ----------
 
@@ -306,7 +307,7 @@
       tmp = await volumeDoApp(tmp, nome);
       mostrarProgresso('Salvando na galeria…', 100);
       const r = await nat.publicar({ caminho: tmp.caminho, pasta: 'video', nome, mime: 'video/mp4' });
-      concluir('mp4', r, 'video/mp4', tmp.tamanho);
+      concluir('mp4', r, 'video/mp4', tmp.tamanho, 0, tmp.caminho);
     } catch (e) {
       if (eCancelado(e)) estado('Download cancelado.');
       else estado('Não consegui baixar o vídeo: ' + (e.message || e), 'erro');
@@ -401,7 +402,7 @@
         caminho = g.caminho;
       }
       const pub = await nat.publicar({ caminho, pasta: 'video', nome, mime: r.tipo });
-      concluir('mp4', pub, r.tipo, bytes.length);
+      concluir('mp4', pub, r.tipo, bytes.length, 0, caminho);
     } catch (e) {
       if (eCancelado(e)) estado('Cancelado.');
       else estado('Não consegui montar o vídeo: ' + (e.message || e), 'erro');
@@ -419,6 +420,7 @@
     estado('');
     const fotos = info.fotos;
     let primeira = null;
+    let primeiraLocal = '';
     let ok = 0;
     try {
       for (let n = 0; n < fotos.length; n++) {
@@ -429,14 +431,14 @@
         try {
           const tmp = await nat.baixar({ urls: fotos[n].urls, nome, id: tarefaId });
           const r = await nat.publicar({ caminho: tmp.caminho, pasta: 'foto', nome, mime: 'image/jpeg' });
-          if (!primeira) primeira = r;
+          if (!primeira) { primeira = r; primeiraLocal = tmp.caminho; }
           ok++;
         } catch (e) {
           if (eCancelado(e)) throw e;
         }
       }
       if (!ok) throw new Error('as fotos não foram liberadas');
-      concluir('foto', primeira, 'image/jpeg', 0, ok);
+      concluir('foto', primeira, 'image/jpeg', 0, ok, primeiraLocal);
       if (ok < fotos.length) estado('Salvei ' + ok + ' de ' + fotos.length + ' fotos; as outras o TikTok não liberou.');
     } catch (e) {
       if (eCancelado(e)) estado('Download cancelado.');
@@ -539,17 +541,64 @@
     return btoa(s);
   }
 
-  function concluir(tipo, r, mime, tamanho, qtd) {
+  // Miniatura guardada no histórico (a capa do TikTok vence em dias): tirada do arquivo baixado, 144x256 JPEG.
+  async function miniatura(local, tipo) {
+    if (!local || !Cap || !Cap.convertFileSrc) return '';
+    const src = Cap.convertFileSrc(local);
+    const L = 144, A = 256;
+    const desenhar = (fonte, w, h) => {
+      const c = document.createElement('canvas'); c.width = L; c.height = A;
+      const g = c.getContext('2d');
+      const esc = Math.max(L / w, A / h); // preenche o quadro (corta as sobras)
+      g.drawImage(fonte, (L - w * esc) / 2, (A - h * esc) / 2, w * esc, h * esc);
+      return c.toDataURL('image/jpeg', 0.6);
+    };
+    const comLimite = (p) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(''), 8000))]);
+    try {
+      if (tipo === 'foto') {
+        return await comLimite(new Promise((ok) => { const im = new Image(); im.onload = () => { try { ok(desenhar(im, im.naturalWidth, im.naturalHeight)); } catch (e) { ok(''); } }; im.onerror = () => ok(''); im.src = src; }));
+      }
+      return await comLimite(new Promise((ok) => {
+        const v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'auto';
+        v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); };
+        v.onseeked = () => { try { ok(v.videoWidth ? desenhar(v, v.videoWidth, v.videoHeight) : ''); } catch (e) { ok(''); } v.removeAttribute('src'); v.load(); };
+        v.onerror = () => ok('');
+        v.src = src;
+      }));
+    } catch (e) { return ''; }
+  }
+
+  function concluir(tipo, r, mime, tamanho, qtd, local) {
     ultimoPronto = { uri: r.uri, mime };
     const pasta = tipo === 'mp4' ? 'Filmes › Salva Vídeo' : tipo === 'foto' ? 'Imagens › Salva Vídeo' : 'Música › Salva Vídeo';
     $('prontoTexto').textContent = '✓ Salvo em ' + pasta;
     $('pronto').hidden = false;
-    abaAtual = info.rede || 'tiktok';
+    if (!document.body.classList.contains('em-downloads')) $('navNovo').hidden = false;
+    abaAtual = tipo === 'mp3' ? 'audio' : tipo === 'foto' ? 'foto' : 'video';
     if (info.autor && (info.rede || 'tiktok') === 'tiktok') guardarCriador(info.autor, { nome: info.nome, avatar: info.avatar });
+    const quando = Date.now();
     guardarHistorico({
       tipo, uri: r.uri, mime, rede: info.rede || 'tiktok',
       id: info.id, autor: info.autor, nome: info.nome || '', desc: info.desc,
-      quando: Date.now(), tamanho: tamanho || 0, qtd: qtd || 0
+      quando, tamanho: tamanho || 0, qtd: qtd || 0, capa: info.capa || '', avatar: info.avatar || ''
+    });
+    const capa = info.capa || '';
+    const id = info.id || 'x';
+    (async () => {
+      let mini = tipo !== 'mp3' ? await miniatura(local, tipo) : '';
+      if (!mini && capa && nat) { // áudio, ou vídeo que o celular não conseguiu ler: usa a capa do post
+        try { const c = await nat.baixar({ urls: [capa], nome: 'capa_' + id + '.jpg', id: 'c' + quando }); mini = await miniatura(c.caminho, 'foto'); } catch (e) {}
+      }
+      return mini;
+    })().then((mini) => {
+      if (!mini) return;
+      const h = lerHistorico();
+      const it = h.find((x) => x.quando === quando && x.uri === r.uri);
+      if (!it) return;
+      it.mini = mini;
+      try { localStorage.setItem(HIST, JSON.stringify(h)); } catch (e) {}
+      desenharHistorico();
     });
   }
 
@@ -572,25 +621,157 @@
     desenharCriadores();
   }
 
+  // ---------- Barra de baixo: Início / Downloads ----------
+  function irPara(tela) {
+    const dl = tela === 'downloads';
+    document.body.classList.toggle('em-downloads', dl);
+    $('telaDownloads').hidden = !dl;
+    $('navInicio').classList.toggle('barra__bt--on', !dl);
+    $('navDownloads').classList.toggle('barra__bt--on', dl);
+    if (dl) { $('navInicio').removeAttribute('aria-current'); $('navDownloads').setAttribute('aria-current', 'page'); $('navNovo').hidden = true; desenharHistorico(); }
+    else { $('navDownloads').removeAttribute('aria-current'); $('navInicio').setAttribute('aria-current', 'page'); }
+    window.scrollTo(0, 0);
+  }
+
+  // Símbolos de cada tipo: vídeo (tela com play), foto (moldura com montanha) e música (clave de sol).
+  const SIMBOLO = {
+    video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    foto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    audio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5v3M6.5 7.5v9M10 4.5v15M13.5 8v8M17 6v12M20.5 10v4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
+  };
+
+  // Quadradinho do histórico (vídeos e fotos): capa, símbolo do tipo, de onde veio; tocar abre no celular.
+  function quadroHistorico(it) {
+    const li = document.createElement('li');
+    const bt = document.createElement('button');
+    bt.type = 'button';
+    bt.className = 'quadro';
+    const t = tipoDe(it);
+    bt.setAttribute('aria-label', (t === 'foto' ? 'Abrir fotos de ' : 'Abrir vídeo de ') + (it.autor ? '@' + it.autor : ''));
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    const sem = () => { img.remove(); bt.classList.add('quadro--sem'); };
+    if (it.mini || it.capa) { img.src = it.mini || it.capa; img.onerror = sem; bt.append(img); } else bt.classList.add('quadro--sem');
+    const simb = document.createElement('span');
+    simb.className = 'quadro__tipo';
+    simb.innerHTML = SIMBOLO[t];
+    const base = document.createElement('span');
+    base.className = 'quadro__base';
+    const rede = redeDe(it) === 'instagram' ? 'Instagram' : 'TikTok';
+    base.innerHTML = '<i class="ponto ' + (rede === 'Instagram' ? 'ig' : 'tt') + '"></i>';
+    base.append(document.createTextNode(t === 'foto' ? (it.qtd > 1 ? it.qtd + ' fotos' : '1 foto') : (it.tamanho ? mb(it.tamanho) : rede)));
+    const play = document.createElement('span');
+    play.className = 'quadro__play';
+    play.innerHTML = t === 'foto' ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    bt.append(simb, play, base);
+    bt.addEventListener('click', () => abrir(it.uri, it.mime));
+    li.className = 'item-hist';
+    li.append(bt, perfilDoItem(it));
+    return li;
+  }
+
+  // Foto e @ de quem postou, colado embaixo do item. TikTok: abre a tela com todos os vídeos da pessoa.
+  function perfilDoItem(it) {
+    const tiktok = redeDe(it) !== 'instagram';
+    const bt = document.createElement('button');
+    bt.type = 'button';
+    bt.className = 'perfil-item' + (tiktok ? '' : ' perfil-item--ig');
+    const foto = document.createElement('span');
+    foto.className = 'perfil-item__foto';
+    fotoCriador(foto, it.autor || '?', (lerCriadores()[it.autor] || {}).avatar || it.avatar);
+    const nome = document.createElement('span');
+    nome.className = 'perfil-item__nome';
+    nome.textContent = it.autor ? '@' + it.autor : (tiktok ? 'TikTok' : 'Instagram');
+    bt.append(foto, nome);
+    if (tiktok && it.autor) {
+      bt.setAttribute('aria-label', 'Ver todos os vídeos de @' + it.autor);
+      const seta = document.createElement('span');
+      seta.className = 'perfil-item__seta';
+      seta.textContent = '›';
+      bt.append(seta);
+      bt.addEventListener('click', () => { irPara('inicio'); abrirPerfil(it.autor); });
+    } else bt.disabled = true;
+    return bt;
+  }
+
+  // Ondinha decorativa do cartão de áudio (alturas tiradas do número do vídeo: cada áudio tem a sua).
+  function ondaDoAudio(semente) {
+    let x = 0;
+    for (const c of String(semente || 'audio')) x = (x * 31 + c.charCodeAt(0)) >>> 0;
+    let barras = '';
+    for (let i = 0; i < 32; i++) {
+      x = (x * 1103515245 + 12345) >>> 0;
+      const h = 4 + ((x >>> 16) % 17) * (0.55 + 0.45 * Math.sin(i / 4));
+      barras += '<rect x="' + (i * 5) + '" y="' + (12 - h / 2).toFixed(1) + '" width="3" height="' + Math.max(3, h).toFixed(1) + '" rx="1.5"/>';
+    }
+    return '<svg viewBox="0 0 158 24" preserveAspectRatio="none" aria-hidden="true">' + barras + '</svg>';
+  }
+
+  // Cartão do áudio: capa do post, título, ondinha, informações, play; perfil colado embaixo.
+  function cartaoAudio(it) {
+    const li = document.createElement('li');
+    li.className = 'item-hist audio-item';
+    const bt = document.createElement('button');
+    bt.type = 'button';
+    bt.className = 'audio-cartao';
+    bt.setAttribute('aria-label', 'Tocar áudio de ' + (it.autor ? '@' + it.autor : ''));
+    const arte = document.createElement('span');
+    arte.className = 'audio-cartao__arte';
+    if (it.mini || it.capa) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.onerror = () => img.remove();
+      img.src = it.mini || it.capa;
+      arte.append(img);
+    }
+    const selo = document.createElement('span');
+    selo.className = 'audio-cartao__selo';
+    selo.innerHTML = SIMBOLO.audio;
+    arte.append(selo);
+    const meio = document.createElement('span');
+    meio.className = 'audio-cartao__meio';
+    const titulo = document.createElement('b');
+    titulo.textContent = it.desc ? it.desc : 'Som do vídeo' + (it.autor ? ' de @' + it.autor : '');
+    const onda = document.createElement('span');
+    onda.className = 'audio-cartao__onda';
+    onda.innerHTML = ondaDoAudio(it.id || it.quando);
+    const info = document.createElement('small');
+    const d = new Date(it.quando);
+    info.textContent = 'MP3' + (it.tamanho ? ' · ' + mb(it.tamanho) : '') + ' · ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    meio.append(titulo, onda, info);
+    const play = document.createElement('span');
+    play.className = 'audio-cartao__play';
+    play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    bt.append(arte, meio, play);
+    bt.addEventListener('click', () => abrir(it.uri, it.mime));
+    li.append(bt, perfilDoItem(it));
+    return li;
+  }
+
   function desenharHistorico() {
     const todos = lerHistorico();
-    const h = todos.filter((it) => redeDe(it) === abaAtual);
-    $('nTiktok').textContent = todos.filter((it) => redeDe(it) === 'tiktok').length;
-    $('nInstagram').textContent = todos.filter((it) => redeDe(it) === 'instagram').length;
-    $('abaTiktok').classList.toggle('aba--on', abaAtual === 'tiktok');
-    $('abaInstagram').classList.toggle('aba--on', abaAtual === 'instagram');
-    $('abaTiktok').setAttribute('aria-selected', String(abaAtual === 'tiktok'));
-    $('abaInstagram').setAttribute('aria-selected', String(abaAtual === 'instagram'));
+    const h = todos.filter((it) => tipoDe(it) === abaAtual);
+    for (const [aba, id, n] of [['video', 'abaVideos', 'nVideos'], ['foto', 'abaFotos', 'nFotos'], ['audio', 'abaAudios', 'nAudios']]) {
+      $(n).textContent = todos.filter((it) => tipoDe(it) === aba).length;
+      $(id).classList.toggle('aba--on', abaAtual === aba);
+      $(id).setAttribute('aria-selected', String(abaAtual === aba));
+    }
     const ul = $('lista');
     ul.textContent = '';
-    $('vazio').textContent = abaAtual === 'instagram' ? 'Nada baixado do Instagram ainda.' : 'Nada baixado do TikTok ainda.';
+    const emGrade = abaAtual !== 'audio';
+    ul.classList.toggle('lista--grade', emGrade);
+    $('vazio').textContent = abaAtual === 'audio' ? 'Nenhum áudio baixado ainda.' : abaAtual === 'foto' ? 'Nenhuma foto baixada ainda.' : 'Nenhum vídeo baixado ainda.';
     $('vazio').hidden = h.length > 0;
     $('limparHist').hidden = todos.length === 0;
+    if (emGrade) { h.forEach((it) => ul.append(quadroHistorico(it))); return; }
+    h.forEach((it) => ul.append(cartaoAudio(it)));
+    return;
     h.forEach((it) => {
       const li = document.createElement('li');
       const tipo = document.createElement('span');
       tipo.className = 'tipo ' + it.tipo;
-      tipo.textContent = it.tipo === 'mp3' ? '♪' : it.tipo === 'foto' ? '▦' : '▶';
+      tipo.innerHTML = SIMBOLO[tipoDe(it)];
       const txt = document.createElement('div');
       txt.className = 'txt';
       const b = document.createElement('b');
@@ -600,6 +781,11 @@
       s.textContent = (it.tipo === 'mp3' ? 'MP3' : it.tipo === 'foto' ? (it.qtd > 1 ? it.qtd + ' fotos' : 'Foto') : 'Vídeo') + ' · ' +
         d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) +
         (it.tamanho ? ' · ' + mb(it.tamanho) : '');
+      // De onde veio (TikTok ou Instagram), já que as abas agora são por tipo.
+      const rede = document.createElement('span');
+      rede.className = 'rede-mini ' + (redeDe(it) === 'instagram' ? 'ig' : 'tt');
+      rede.textContent = (redeDe(it) === 'instagram' ? 'Instagram' : 'TikTok') + ' · ';
+      s.prepend(rede);
       txt.append(b, s);
       const bt = document.createElement('button');
       bt.className = 'btn btn--sec btn--peq';
@@ -1021,8 +1207,11 @@
     });
     $('fecharFolha').addEventListener('click', fecharFolha);
     $('folhaFundo').addEventListener('click', fecharFolha);
-    $('abaTiktok').addEventListener('click', () => { abaAtual = 'tiktok'; desenharHistorico(); });
-    $('abaInstagram').addEventListener('click', () => { abaAtual = 'instagram'; desenharHistorico(); });
+    $('navInicio').addEventListener('click', () => irPara('inicio'));
+    $('navDownloads').addEventListener('click', () => irPara('downloads'));
+    $('abaVideos').addEventListener('click', () => { abaAtual = 'video'; desenharHistorico(); });
+    $('abaFotos').addEventListener('click', () => { abaAtual = 'foto'; desenharHistorico(); });
+    $('abaAudios').addEventListener('click', () => { abaAtual = 'audio'; desenharHistorico(); });
     $('abrirInstagram').addEventListener('click', abrirInstagram);
     // Botão "Baixar": pega o link copiado (ou o que já está na caixa) e procura o vídeo.
     $('colar').addEventListener('click', async () => {
@@ -1079,6 +1268,7 @@
         else if (!$('tutorial').hidden) fecharTutorial();
         else if (!$('folha').hidden) fecharFolha();
         else if (!$('perfil').hidden) fecharPerfil();
+        else if (document.body.classList.contains('em-downloads')) irPara('inicio');
         else appCap.exitApp();
       });
     }
