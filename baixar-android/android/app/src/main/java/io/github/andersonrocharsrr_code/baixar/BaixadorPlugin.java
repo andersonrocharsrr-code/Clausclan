@@ -1091,6 +1091,8 @@ public class BaixadorPlugin extends Plugin {
     }
 
     private void fecharNavPerfil() {
+        // Guarda os cookies do TikTok (inclui a liberação da verificação) para a próxima vez.
+        android.webkit.CookieManager.getInstance().flush();
         WebView w = navPerfil;
         navPerfil = null;
         if (w == null) return;

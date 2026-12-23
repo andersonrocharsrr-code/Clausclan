@@ -958,6 +958,12 @@
   function estadoPerfil(txt, carregando) {
     $('perfilEstado').textContent = txt || '';
     $('perfilEstado').className = 'perfil__estado' + (carregando ? ' carregando' : '');
+    rodaFimGrade();
+  }
+  // Bolinha girando no fim da grade enquanto ainda há vídeos para aparecer ou a busca continua.
+  function rodaFimGrade() {
+    const temMais = perfilMostrar < perfilLista.length || $('perfilEstado').classList.contains('carregando');
+    $('gradeFim').classList.toggle('grade__fim--roda', temMais && perfilLista.length > 0);
   }
 
   let perfilTotal = 0;      // quantos vídeos o TikTok diz que o perfil tem (0 = não sabe)
@@ -971,7 +977,6 @@
     reservaDiag = '';
     $('verificarTT').hidden = true;
     $('avisoVerificar').hidden = true;
-    $('perfilDiag').textContent = '';
     perfilMostrar = PASSO_GRADE;
     perfilMax = 5000; // todos os vídeos do perfil (o navegador escondido vai rolando até o fim)
     itensGrade.clear();
@@ -1051,22 +1056,12 @@
     $('verificarTT').hidden = false;
     $('avisoVerificar').hidden = false;
   }
+  // O que aconteceu na busca fica só por dentro: serve para mostrar o aviso da verificação quando o TikTok pede.
   function mostrarDiag(d) {
     if (d) perfilDiag = d;
     if (d && d.verificacao && !(d.respostas > 0)) pedirVerificacao();
-    const g = perfilDiag || {};
-    const partes = [];
-    if (g.lista) partes.push('lista ' + g.lista);
-    if (g.respostas != null) partes.push('respostas ' + g.respostas);
-    if (g.pedidos) partes.push('pedidos ' + g.pedidos);
-    if (g.falhas) partes.push('falhas ' + g.falhas);
-    if (g.status) partes.push('último ' + g.status);
-    if (g.tela != null) partes.push('na página ' + g.tela);
-    if (g.verificacao) partes.push('VERIFICAÇÃO');
-    if (g.login) partes.push('janela de login');
-    if (reservaDiag) partes.push('reserva ' + reservaDiag);
-    $('perfilDiag').textContent = partes.length ? 'Detalhes: ' + partes.join(' · ') : '';
   }
+
 
   async function carregarVideosPerfil() {
     const autor = perfilAtual;
@@ -1223,6 +1218,7 @@
       }
     });
     conferirFimDaGrade();
+    rodaFimGrade();
   }
 
   function fecharPerfil() {
