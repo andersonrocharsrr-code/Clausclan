@@ -639,6 +639,7 @@ public class BaixadorPlugin extends Plugin {
         String script = SCRIPT_PERFIL.replace("__USUARIO__", usuario);
         String gancho = "window.__svSoGancho=1;" + script + ";window.__svSoGancho=0;";
         getActivity().runOnUiThread(() -> {
+            devolverCookiesTikTok();
             fecharNavPerfil();
             WebView w = new WebView(getContext());
             navPerfil = w;
@@ -976,6 +977,7 @@ public class BaixadorPlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (telaLogin != null) { call.resolve(); return; }
             tipoTela = tipo;
+            if ("tiktok".equals(tipo)) devolverCookiesTikTok();
             LinearLayout tela = new LinearLayout(getContext());
             tela.setOrientation(LinearLayout.VERTICAL);
             tela.setBackgroundColor(Color.parseColor("#0B0D14"));
@@ -1039,7 +1041,7 @@ public class BaixadorPlugin extends Plugin {
         telaLogin = null;
         navLogin = null;
         android.webkit.CookieManager.getInstance().flush();
-        if ("tiktok".equals(tipoTela)) notifyListeners("verificacao", new JSObject());
+        if ("tiktok".equals(tipoTela)) { guardarCookiesTikTok(); notifyListeners("verificacao", new JSObject()); }
         else avisarLogin();
         tipoTela = "";
     }
@@ -1090,9 +1092,58 @@ public class BaixadorPlugin extends Plugin {
         getActivity().runOnUiThread(() -> { fecharNavPerfil(); call.resolve(); });
     }
 
+    // ---------- Liberação do TikTok guardada entre aberturas do app ----------
+    // Parte dos cookies que o TikTok dá depois da verificação é "de sessão" (sem data de validade) e o Android os
+    // descarta quando o app fecha; aí a verificação voltava toda vez. O app guarda os cookies do TikTok e, ao abrir
+    // um perfil, devolve os que sumiram, agora com validade de 30 dias.
+    private static final String TT = "https://www.tiktok.com";
+
+    private android.content.SharedPreferences prefs() {
+        return getContext().getSharedPreferences("baixador", android.content.Context.MODE_PRIVATE);
+    }
+
+    private void guardarCookiesTikTok() {
+        android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+        // Junta com o que já estava guardado: o que existe agora vale mais; o que sumiu continua guardado.
+        java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
+        for (String fonte : new String[] { prefs().getString("ttCookies", null), cm.getCookie(TT) }) {
+            if (fonte == null) continue;
+            for (String p : fonte.split(";")) {
+                int i = p.indexOf('=');
+                if (i > 0) m.put(p.substring(0, i).trim(), p.substring(i + 1).trim());
+            }
+        }
+        if (!m.isEmpty()) {
+            StringBuilder b = new StringBuilder();
+            for (java.util.Map.Entry<String, String> e : m.entrySet()) b.append(b.length() > 0 ? "; " : "").append(e.getKey()).append('=').append(e.getValue());
+            prefs().edit().putString("ttCookies", b.toString()).apply();
+        }
+        cm.flush();
+    }
+
+    private void devolverCookiesTikTok() {
+        String salvo = prefs().getString("ttCookies", null);
+        if (salvo == null) return;
+        android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+        String agora = cm.getCookie(TT);
+        Set<String> tem = new java.util.HashSet<>();
+        if (agora != null) for (String p : agora.split(";")) {
+            int i = p.indexOf('=');
+            if (i > 0) tem.add(p.substring(0, i).trim());
+        }
+        for (String p : salvo.split(";")) {
+            int i = p.indexOf('=');
+            if (i <= 0) continue;
+            String nome = p.substring(0, i).trim();
+            if (nome.isEmpty() || tem.contains(nome)) continue;
+            cm.setCookie(TT, nome + "=" + p.substring(i + 1).trim() + "; Domain=.tiktok.com; Path=/; Max-Age=2592000; Secure");
+        }
+        cm.flush();
+    }
+
     private void fecharNavPerfil() {
         // Guarda os cookies do TikTok (inclui a liberação da verificação) para a próxima vez.
-        android.webkit.CookieManager.getInstance().flush();
+        guardarCookiesTikTok();
         WebView w = navPerfil;
         navPerfil = null;
         if (w == null) return;
