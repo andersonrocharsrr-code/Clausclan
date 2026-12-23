@@ -484,7 +484,27 @@
     try { updateWidget(); } catch { /* app ainda carregando */ }
   }
 
+  // Primeiros passos: enquanto não há nenhum lançamento, o convite fica logo abaixo do resumo do mês.
+  function renderEmptyStart() {
+    const box = $('#emptyStart');
+    const empty = !state.expenses.length;
+    box.hidden = !empty;
+    $('#view-resumo').classList.toggle('is-empty-start', empty);
+    const hero = $('[data-block="hero"]');
+    if (hero && hero.nextElementSibling !== box) hero.after(box);
+  }
+  $('#emptyAdd').addEventListener('click', () => openExpense());
+  $('#emptyStart').addEventListener('click', (e) => {
+    const tip = e.target.closest('[data-empty]');
+    if (!tip) return;
+    const go = tip.dataset.empty;
+    if (go === 'type') { $('#quickInput').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#quickInput').focus(); }
+    else if (go === 'mic') $('#quickMic').click();
+    else if (go === 'scan') $('#quickScan').click();
+  });
+
   function renderSummary() {
+    renderEmptyStart();
     const now = new Date();
     const [y, m] = ui.month.split('-').map(Number);
     const dim = daysInMonth(y, m - 1);
@@ -5029,6 +5049,9 @@
       view.insertBefore(el, cta);
       el.classList.toggle('is-off', state.layout.hidden.includes(id));
     }
+    // O convite de primeiros passos acompanha o resumo do mês, onde quer que ele esteja.
+    const hero = $('[data-block="hero"]', view);
+    if (hero) hero.after($('#emptyStart'));
   }
   function renderLayoutList() {
     const order = layoutOrder();
