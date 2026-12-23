@@ -86,6 +86,8 @@
       desc: it.desc || '',
       capa: v.cover || v.originCover || v.dynamicCover || '',
       duracao: +v.duration || 0,
+      // Volume medido pelo TikTok (o app dele aumenta o som com base nisto na hora de tocar).
+      loudness: v.volumeInfo && Number.isFinite(+v.volumeInfo.Loudness) ? +v.volumeInfo.Loudness : null,
       foto: fotos.length > 0,
       // Fotos do post de fotos (carrossel), na resolução original.
       fotos: fotos.map((im) => ({
@@ -145,13 +147,10 @@
     return lista;
   }
 
-  // Para o MP3 só importa o som: pega a versão menor (baixa mais rápido; o áudio é o mesmo).
+  // Para o MP3: o som da melhor versão. As versões menores do TikTok vêm com o som em 33 kbps; as maiores
+  // em 66 kbps (antes o app pegava a menor e o MP3 saía pior).
   function enderecosAudio(info) {
-    const vs = info.versoes.slice().sort((a, b) => (a.tamanho || 9e15) - (b.tamanho || 9e15));
-    const vistos = new Set();
-    const lista = [];
-    for (const v of vs) for (const u of v.urls) if (!vistos.has(u)) { vistos.add(u); lista.push(u); }
-    return lista;
+    return enderecosVideo(info);
   }
 
   // Nome de arquivo seguro: "tiktok_autor_7312….mp4".
