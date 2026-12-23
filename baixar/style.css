@@ -505,3 +505,5 @@ body.em-downloads #telaDownloads[hidden] { display: block; }
 .player__bt--audio img { height: 22px; }
 .player__selo { font-size: 9.5px; border-width: 1.6px; border-radius: 5px; padding: 0 3px; }
 .player__bt.baixando i::after { inset: -3px; border-radius: 14px; padding: 2.5px; }
+
+.grade__fim { height: 1px; }

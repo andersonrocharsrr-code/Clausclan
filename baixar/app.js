@@ -967,6 +967,7 @@
     perfilAtual = autor;
     perfilTotal = 0;
     perfilLista = [];
+    perfilMostrar = PASSO_GRADE;
     perfilMax = 5000; // todos os vídeos do perfil (o navegador escondido vai rolando até o fim)
     itensGrade.clear();
     $('grade').textContent = '';
@@ -1128,9 +1129,33 @@
     }
   }
 
+  // A grade mostra só o que cabe na tela e vai mostrando mais conforme desce (a lista inteira carrega por trás).
+  const PASSO_GRADE = 18;
+  let perfilMostrar = PASSO_GRADE;
+  let obsGrade = null;
+  function vigiarFimDaGrade() {
+    if (obsGrade) return;
+    const fim = $('gradeFim');
+    obsGrade = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting) || perfilMostrar >= perfilLista.length) return;
+      perfilMostrar += PASSO_GRADE;
+      desenharGrade();
+    }, { root: $('perfil'), rootMargin: '0px 0px 900px 0px' });
+    obsGrade.observe(fim);
+  }
+  // Observar de novo faz o vigia olhar na hora: se o fim da grade ainda está perto da tela, mostra mais.
+  function conferirFimDaGrade() {
+    if (!obsGrade || perfilMostrar >= perfilLista.length) return;
+    const fim = $('gradeFim');
+    obsGrade.unobserve(fim);
+    requestAnimationFrame(() => obsGrade.observe(fim));
+  }
+
   function desenharGrade() {
     const grade = $('grade');
-    perfilLista.forEach((v) => {
+    vigiarFimDaGrade();
+    if (plAberto) perfilLista.forEach((v) => { if (!plSlides.has(v.id)) plNovoSlide(v); });
+    perfilLista.slice(0, perfilMostrar).forEach((v) => {
       let bt = itensGrade.get(v.id);
       if (!bt) {
         bt = document.createElement('button');
@@ -1156,7 +1181,6 @@
         img.src = v.capa;
         bt.prepend(img);
       }
-      if (plAberto && !plSlides.has(v.id)) plNovoSlide(v);
       if (v.views && !bt.querySelector('.views')) {
         const s = document.createElement('span');
         s.className = 'views';
@@ -1164,6 +1188,7 @@
         bt.append(s);
       }
     });
+    conferirFimDaGrade();
   }
 
   function fecharPerfil() {
