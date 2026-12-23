@@ -579,7 +579,7 @@ public class BaixadorPlugin extends Plugin {
         "if(!sv){\n" +
         "sv=window.__sv={itens:{},ordem:[],fim:false,api:0};\n" +
         "var pega=function(j){try{\n" +
-        "var l=j&&j.itemList;if(j&&j.hasMore===false)sv.fim=true;if(!l)return;sv.api++;\n" +
+        "var l=j&&j.itemList;if(j&&j.hasMore===false)sv.fim=true;if(j&&j.cursor!=null&&l)sv.cursor=String(j.cursor);if(!l)return;sv.api++;sv.falhas=0;\n" +
         "l.forEach(function(it){var id=it&&it.id;if(!id||sv.itens[id])return;var ip=it.imagePost;var vd=it.video||{};\n" +
         "var cap=vd.cover||vd.originCover||vd.dynamicCover||'';\n" +
         "if(!cap&&ip&&ip.cover&&ip.cover.imageURL&&ip.cover.imageURL.urlList)cap=ip.cover.imageURL.urlList[0]||'';\n" +
@@ -588,12 +588,19 @@ public class BaixadorPlugin extends Plugin {
         "sv.ordem.push(String(id));});\n" +
         "}catch(e){}};\n" +
         "var lista=function(u){return /\\/api\\/(post|creator)\\/item_list|\\/api\\/post\\/item/.test(String(u||''));};\n" +
-        "if(window.fetch){var f=window.fetch;window.fetch=function(a,b){var p=f.apply(this,arguments);try{var u=a&&a.url?a.url:a;if(lista(u))p.then(function(r){try{r.clone().json().then(pega,function(){});}catch(e){}},function(){});}catch(e){}return p;};}\n" +
+        "var guarda=function(u){try{u=String(u||'');if(!sv.urlLista&&/\\/api\\/post\\/item_list/.test(u))sv.urlLista=new URL(u,location.href).href;}catch(e){}};\n" +
+
+        "if(window.fetch){var f=window.fetch;window.fetch=function(a,b){var p=f.apply(this,arguments);try{var u=a&&a.url?a.url:a;guarda(u);if(lista(u))p.then(function(r){try{r.clone().json().then(pega,function(){});}catch(e){}},function(){});}catch(e){}return p;};}\n" +
         "var X=XMLHttpRequest.prototype,o=X.open,s=X.send;\n" +
-        "X.open=function(m,u){this.__svu=u;return o.apply(this,arguments);};\n" +
+        "X.open=function(m,u){this.__svu=u;guarda(u);return o.apply(this,arguments);};\n" +
         "X.send=function(){var x=this;try{if(lista(x.__svu))x.addEventListener('load',function(){try{pega(JSON.parse(x.responseText));}catch(e){}});}catch(e){}return s.apply(this,arguments);};\n" +
         "}\n" +
         "if(window.__svSoGancho)return '';\n" +
+        "if(sv.urlLista&&!sv.fim&&!sv.buscando&&sv.cursor!=null&&sv.cursor!==sv.pedido&&(sv.falhas||0)<4){sv.buscando=true;sv.pedido=sv.cursor;\n" +
+        "try{var q=new URL(sv.urlLista);q.searchParams.set('cursor',sv.cursor);q.searchParams.set('count','35');['X-Bogus','X-Gnarly','_signature'].forEach(function(k){q.searchParams.delete(k);});\n" +
+        "var cur=sv.cursor,x=new XMLHttpRequest();x.open('GET',q.href);x.withCredentials=true;\n" +
+        "x.onloadend=function(){sv.buscando=false;if(sv.cursor===cur){sv.falhas=(sv.falhas||0)+1;sv.pedido=null;}};x.send();}catch(e){sv.buscando=false;}}\n" +
+
         "var out=[],vistos={},tela={};\n" +
         "document.querySelectorAll('a[href*=\"/video/\"],a[href*=\"/photo/\"]').forEach(function(a){\n" +
         "var m=a.href.match(/\\/(video|photo)\\/(\\d+)/);if(!m||tela[m[2]])return;\n" +
