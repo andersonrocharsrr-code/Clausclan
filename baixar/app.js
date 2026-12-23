@@ -307,7 +307,7 @@
       tmp = await volumeDoApp(tmp, nome);
       mostrarProgresso('Salvando na galeria…', 100);
       const r = await nat.publicar({ caminho: tmp.caminho, pasta: 'video', nome, mime: 'video/mp4' });
-      concluir('mp4', r, 'video/mp4', tmp.tamanho);
+      concluir('mp4', r, 'video/mp4', tmp.tamanho, 0, tmp.caminho);
     } catch (e) {
       if (eCancelado(e)) estado('Download cancelado.');
       else estado('Não consegui baixar o vídeo: ' + (e.message || e), 'erro');
@@ -402,7 +402,7 @@
         caminho = g.caminho;
       }
       const pub = await nat.publicar({ caminho, pasta: 'video', nome, mime: r.tipo });
-      concluir('mp4', pub, r.tipo, bytes.length);
+      concluir('mp4', pub, r.tipo, bytes.length, 0, caminho);
     } catch (e) {
       if (eCancelado(e)) estado('Cancelado.');
       else estado('Não consegui montar o vídeo: ' + (e.message || e), 'erro');
@@ -420,6 +420,7 @@
     estado('');
     const fotos = info.fotos;
     let primeira = null;
+    let primeiraLocal = '';
     let ok = 0;
     try {
       for (let n = 0; n < fotos.length; n++) {
@@ -430,14 +431,14 @@
         try {
           const tmp = await nat.baixar({ urls: fotos[n].urls, nome, id: tarefaId });
           const r = await nat.publicar({ caminho: tmp.caminho, pasta: 'foto', nome, mime: 'image/jpeg' });
-          if (!primeira) primeira = r;
+          if (!primeira) { primeira = r; primeiraLocal = tmp.caminho; }
           ok++;
         } catch (e) {
           if (eCancelado(e)) throw e;
         }
       }
       if (!ok) throw new Error('as fotos não foram liberadas');
-      concluir('foto', primeira, 'image/jpeg', 0, ok);
+      concluir('foto', primeira, 'image/jpeg', 0, ok, primeiraLocal);
       if (ok < fotos.length) estado('Salvei ' + ok + ' de ' + fotos.length + ' fotos; as outras o TikTok não liberou.');
     } catch (e) {
       if (eCancelado(e)) estado('Download cancelado.');
@@ -540,7 +541,35 @@
     return btoa(s);
   }
 
-  function concluir(tipo, r, mime, tamanho, qtd) {
+  // Miniatura guardada no histórico (a capa do TikTok vence em dias): tirada do arquivo baixado, 144x256 JPEG.
+  async function miniatura(local, tipo) {
+    if (!local || !Cap || !Cap.convertFileSrc) return '';
+    const src = Cap.convertFileSrc(local);
+    const L = 144, A = 256;
+    const desenhar = (fonte, w, h) => {
+      const c = document.createElement('canvas'); c.width = L; c.height = A;
+      const g = c.getContext('2d');
+      const esc = Math.max(L / w, A / h); // preenche o quadro (corta as sobras)
+      g.drawImage(fonte, (L - w * esc) / 2, (A - h * esc) / 2, w * esc, h * esc);
+      return c.toDataURL('image/jpeg', 0.6);
+    };
+    const comLimite = (p) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(''), 8000))]);
+    try {
+      if (tipo === 'foto') {
+        return await comLimite(new Promise((ok) => { const im = new Image(); im.onload = () => { try { ok(desenhar(im, im.naturalWidth, im.naturalHeight)); } catch (e) { ok(''); } }; im.onerror = () => ok(''); im.src = src; }));
+      }
+      return await comLimite(new Promise((ok) => {
+        const v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'auto';
+        v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); };
+        v.onseeked = () => { try { ok(v.videoWidth ? desenhar(v, v.videoWidth, v.videoHeight) : ''); } catch (e) { ok(''); } v.removeAttribute('src'); v.load(); };
+        v.onerror = () => ok('');
+        v.src = src;
+      }));
+    } catch (e) { return ''; }
+  }
+
+  function concluir(tipo, r, mime, tamanho, qtd, local) {
     ultimoPronto = { uri: r.uri, mime };
     const pasta = tipo === 'mp4' ? 'Filmes › Salva Vídeo' : tipo === 'foto' ? 'Imagens › Salva Vídeo' : 'Música › Salva Vídeo';
     $('prontoTexto').textContent = '✓ Salvo em ' + pasta;
@@ -548,10 +577,20 @@
     if (!document.body.classList.contains('em-downloads')) $('navNovo').hidden = false;
     abaAtual = tipo === 'mp3' ? 'audio' : tipo === 'foto' ? 'foto' : 'video';
     if (info.autor && (info.rede || 'tiktok') === 'tiktok') guardarCriador(info.autor, { nome: info.nome, avatar: info.avatar });
+    const quando = Date.now();
     guardarHistorico({
       tipo, uri: r.uri, mime, rede: info.rede || 'tiktok',
       id: info.id, autor: info.autor, nome: info.nome || '', desc: info.desc,
-      quando: Date.now(), tamanho: tamanho || 0, qtd: qtd || 0
+      quando, tamanho: tamanho || 0, qtd: qtd || 0, capa: info.capa || ''
+    });
+    if (tipo !== 'mp3') miniatura(local, tipo).then((mini) => {
+      if (!mini) return;
+      const h = lerHistorico();
+      const it = h.find((x) => x.quando === quando && x.uri === r.uri);
+      if (!it) return;
+      it.mini = mini;
+      try { localStorage.setItem(HIST, JSON.stringify(h)); } catch (e) {}
+      desenharHistorico();
     });
   }
 
@@ -586,6 +625,43 @@
     window.scrollTo(0, 0);
   }
 
+  // Símbolos de cada tipo: vídeo (tela com play), foto (moldura com montanha) e música (clave de sol).
+  const SIMBOLO = {
+    video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    foto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    audio: '<img src="clave.png" alt="" class="clave-mini">'
+  };
+
+  // Quadradinho do histórico (vídeos e fotos): capa, símbolo do tipo, de onde veio; tocar abre no celular.
+  function quadroHistorico(it) {
+    const li = document.createElement('li');
+    const bt = document.createElement('button');
+    bt.type = 'button';
+    bt.className = 'quadro';
+    const t = tipoDe(it);
+    bt.setAttribute('aria-label', (t === 'foto' ? 'Abrir fotos de ' : 'Abrir vídeo de ') + (it.autor ? '@' + it.autor : ''));
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    const sem = () => { img.remove(); bt.classList.add('quadro--sem'); };
+    if (it.mini || it.capa) { img.src = it.mini || it.capa; img.onerror = sem; bt.append(img); } else bt.classList.add('quadro--sem');
+    const simb = document.createElement('span');
+    simb.className = 'quadro__tipo';
+    simb.innerHTML = SIMBOLO[t];
+    const base = document.createElement('span');
+    base.className = 'quadro__base';
+    const rede = redeDe(it) === 'instagram' ? 'Instagram' : 'TikTok';
+    base.innerHTML = '<i class="ponto ' + (rede === 'Instagram' ? 'ig' : 'tt') + '"></i>';
+    base.append(document.createTextNode(t === 'foto' ? (it.qtd > 1 ? it.qtd + ' fotos' : '1 foto') : (it.tamanho ? mb(it.tamanho) : rede)));
+    const play = document.createElement('span');
+    play.className = 'quadro__play';
+    play.innerHTML = t === 'foto' ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    bt.append(simb, play, base);
+    bt.addEventListener('click', () => abrir(it.uri, it.mime));
+    li.append(bt);
+    return li;
+  }
+
   function desenharHistorico() {
     const todos = lerHistorico();
     const h = todos.filter((it) => tipoDe(it) === abaAtual);
@@ -596,14 +672,17 @@
     }
     const ul = $('lista');
     ul.textContent = '';
+    const emGrade = abaAtual !== 'audio';
+    ul.classList.toggle('lista--grade', emGrade);
     $('vazio').textContent = abaAtual === 'audio' ? 'Nenhum áudio baixado ainda.' : abaAtual === 'foto' ? 'Nenhuma foto baixada ainda.' : 'Nenhum vídeo baixado ainda.';
     $('vazio').hidden = h.length > 0;
     $('limparHist').hidden = todos.length === 0;
+    if (emGrade) { h.forEach((it) => ul.append(quadroHistorico(it))); return; }
     h.forEach((it) => {
       const li = document.createElement('li');
       const tipo = document.createElement('span');
       tipo.className = 'tipo ' + it.tipo;
-      tipo.textContent = it.tipo === 'mp3' ? '♪' : it.tipo === 'foto' ? '▦' : '▶';
+      tipo.innerHTML = SIMBOLO[tipoDe(it)];
       const txt = document.createElement('div');
       txt.className = 'txt';
       const b = document.createElement('b');
