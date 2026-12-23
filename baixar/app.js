@@ -960,9 +960,12 @@
     $('perfilEstado').className = 'perfil__estado' + (carregando ? ' carregando' : '');
   }
 
+  let perfilTotal = 0;      // quantos vídeos o TikTok diz que o perfil tem (0 = não sabe)
+  let perfilConferir = null; // avisa a busca em andamento quando o total chega
   async function abrirPerfil(autor) {
     if (!nat) return;
     perfilAtual = autor;
+    perfilTotal = 0;
     perfilLista = [];
     perfilMax = 5000; // todos os vídeos do perfil (o navegador escondido vai rolando até o fim)
     itensGrade.clear();
@@ -980,6 +983,8 @@
       if (!p || perfilAtual !== autor) return;
       guardarCriador(autor, p);
       $('perfilNome').textContent = p.nome + (p.videos ? ' · ' + p.videos + ' vídeos' : '');
+      perfilTotal = p.videos || 0;
+      if (perfilConferir) perfilConferir();
       fotoCriador($('perfilFoto'), autor, p.avatar);
       desenharCriadores();
       if (p.privado) estadoPerfil('Este perfil é privado: o TikTok não mostra os vídeos.');
@@ -1043,19 +1048,33 @@
     estadoPerfil(antes ? antes + ' vídeos — procurando mais…' : 'Carregando os vídeos…', true);
     if (ouvintePerfil) { try { await ouvintePerfil.remove(); } catch (e) {} }
     let pronto = false; // terminou (o navegador achou o fim, ou já mostrou o resultado)
+    // Já tem todos os vídeos que o TikTok diz que o perfil tem: termina na hora (sem esperar o navegador).
+    let acabarJa = null;
+    const atalho = new Promise((ok) => { acabarJa = ok; });
+    const completo = () => perfilTotal > 0 && perfilLista.length >= perfilTotal;
+    const conferir = () => {
+      if (pronto || perfilPedido !== pedido || !completo()) return;
+      try { nat.pararPerfil(); } catch (e) {}
+      acabarJa({ itens: [], fim: true });
+    };
+    perfilConferir = conferir;
+    const procurando = () => estadoPerfil(perfilLista.length + (perfilTotal ? ' de ' + perfilTotal : '') + ' vídeos — procurando mais…', true);
     ouvintePerfil = await nat.addListener('perfilItens', (p) => {
       if (p.id !== pedido || perfilPedido !== pedido || pronto) return;
       T.juntarVideosPerfil(perfilLista, p.itens, autor);
       desenharGrade();
-      if (perfilLista.length) estadoPerfil(perfilLista.length + ' vídeos — procurando mais…', true);
+      if (perfilLista.length) procurando();
+      conferir();
     });
+    conferir();
     // As duas fontes ao mesmo tempo; se o tikwm trouxer o perfil inteiro, fecha o navegador escondido.
     let tikwmFim = false;
     const tikwm = perfilPeloTikwm(autor, pedido, (itens) => {
       if (perfilPedido !== pedido || pronto) return;
       T.juntarVideosPerfil(perfilLista, itens, autor);
       desenharGrade();
-      estadoPerfil(perfilLista.length + ' vídeos — procurando mais…', true);
+      procurando();
+      conferir();
     }, () => pronto).then((fim) => {
       tikwmFim = fim;
       if (fim && perfilPedido === pedido) { try { nat.pararPerfil(); } catch (e) {} }
@@ -1064,7 +1083,8 @@
     try {
       // Limite de 4 min e 20 s: se o navegador escondido travar, a tela não fica carregando para sempre.
       let r = await Promise.race([
-        nat.perfilVideos({ usuario: autor, max: perfilMax, id: pedido }).catch((e) => { if (tikwmFim) return { itens: [] }; throw e; }),
+        nat.perfilVideos({ usuario: autor, max: perfilMax, id: pedido }).catch((e) => { if (tikwmFim || completo()) return { itens: [], fim: completo() }; throw e; }),
+        atalho,
         new Promise((ok) => setTimeout(() => ok({ itens: [] }), 260000))
       ]);
       if (perfilPedido !== pedido) return;
@@ -1072,16 +1092,22 @@
       else await tikwm; // o navegador parou antes do fim: espera o tikwm terminar
       if (perfilPedido !== pedido) return;
       pronto = true;
-      r = { itens: r.itens || [], fim: !!r.fim || tikwmFim };
+      r = { itens: r.itens || [], fim: !!r.fim || tikwmFim || completo() };
       T.juntarVideosPerfil(perfilLista, r.itens, autor);
       desenharGrade();
-      if (perfilLista.length && perfilLista.length === antes) {
+      const faltam = perfilTotal > 0 && perfilLista.length < perfilTotal;
+      if (perfilLista.length && faltam) {
+        // O TikTok diz quantos vídeos o perfil tem: mostra quantos vieram e deixa procurar o resto.
+        estadoPerfil(perfilLista.length + ' de ' + perfilTotal + ' vídeos — o TikTok não mostrou os outros agora. Toque num vídeo para baixar.');
+        $('maisVideos').textContent = 'Procurar os que faltam';
+        $('maisVideos').hidden = false;
+      } else if (perfilLista.length && perfilLista.length === antes && !r.fim) {
         // Só vieram os recentes: mostra e deixa procurar os mais antigos de novo.
         estadoPerfil('Os ' + perfilLista.length + ' vídeos mais recentes. Toque num vídeo para baixar.');
         $('maisVideos').textContent = 'Procurar vídeos mais antigos';
         $('maisVideos').hidden = false;
       } else if (perfilLista.length) {
-        // r.fim = o TikTok respondeu que não tem mais vídeos; sem isso, deixa procurar de novo.
+        // r.fim = o TikTok respondeu que não tem mais vídeos (ou já veio a quantidade do perfil).
         estadoPerfil(perfilLista.length + ' vídeos' + (r.fim ? ' — são todos do perfil.' : '.') + ' Toque num vídeo para baixar.');
         $('maisVideos').textContent = 'Procurar mais vídeos';
         $('maisVideos').hidden = !!r.fim;
@@ -1378,6 +1404,11 @@
       x.playsInline = true;
       x.loop = true;
       x.preload = 'auto';
+      // O Android mostra um quadro cinza com um "play" antes do primeiro quadro: imagem vazia no lugar dele,
+      // e o vídeo só aparece (por cima da capa) quando começa a tocar de verdade.
+      x.poster = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+      x.className = 'pl-video';
+      x.addEventListener('playing', () => x.classList.add('pl-video--pronto'), { once: true });
       x.src = Cap.convertFileSrc(caminho);
       x.addEventListener('timeupdate', () => { if (x.duration) $('plTempo').style.width = (x.currentTime / x.duration * 100) + '%'; });
       const pausa = document.createElement('span');
