@@ -7,7 +7,7 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
@@ -129,42 +129,36 @@
       </div>
       <div id="tutoPassosTT">
         <p class="tuto__passo">1. Abra o TikTok e toque em <em>"Compartilhar"</em> no vídeo</p>
-        <svg viewBox="0 0 300 250" class="tuto__svg" role="img" aria-label="Vídeo com o botão Compartilhar em destaque">
-  <defs><linearGradient id="gtt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4c3a7a"/><stop offset="1" stop-color="#1b2338"/></linearGradient>
-  <clipPath id="ctt"><rect x="40" y="6" width="220" height="238" rx="18"/></clipPath></defs>
-  <g clip-path="url(#ctt)">
-    <rect x="40" y="6" width="220" height="238" fill="url(#gtt)"/>
-    <circle cx="150" cy="80" r="46" fill="#f59e0b" opacity=".25"/>
-    <g fill="#0b0d14" opacity=".75"><circle cx="110" cy="112" r="14"/><rect x="96" y="128" width="28" height="60" rx="12"/><circle cx="160" cy="104" r="15"/><rect x="145" y="121" width="30" height="66" rx="12"/></g>
-    <rect x="54" y="192" width="120" height="8" rx="4" fill="#fff" opacity=".85"/><rect x="54" y="206" width="90" height="6" rx="3" fill="#fff" opacity=".5"/>
-    <g transform="translate(-28 0)">
-    <g fill="#fff" opacity=".9"><path d="M254 74 c-6 -8 -18 -2 -10 8 l10 10 l10 -10 c8 -10 -4 -16 -10 -8z"/><rect x="244" y="110" width="20" height="16" rx="5"/></g>
-    <path d="M250 178 c3 -11 11 -17 22 -17 v-8 l13 13 l-13 13 v-8 c-9 0 -16 2 -22 7 z" fill="#fff"/>
-    </g>
-    <rect x="40" y="224" width="220" height="20" fill="#000" opacity=".55"/>
-  </g>
-  <circle class="tuto__pulso" cx="238" cy="166" r="24" fill="none" stroke="#fff" stroke-width="3"/>
-  <circle class="tuto__dedo" cx="246" cy="180" r="11" fill="#ffffffcc"/>
-</svg>
+        <div class="tuto__tela">
+          <img src="tutorial/tiktok.jpg" alt="Vídeo aberto no TikTok">
+          <svg viewBox="0 0 600 543" class="tuto__sobre" aria-hidden="true">
+            <circle class="tuto__pulso" cx="553" cy="302" r="36" fill="none" stroke="#fff" stroke-width="5"/>
+            <circle class="tuto__dedo" cx="566" cy="324" r="17" fill="#ffffffcc"/>
+          </svg>
+        </div>
         <p class="tuto__passo">2. Toque em <em>"Copiar link"</em> e depois abra o <em>"Salva Vídeo"</em></p>
-        <svg viewBox="0 0 300 250" class="tuto__svg" role="img" aria-label="Menu de compartilhar com Copiar link em destaque">
-  <rect x="40" y="6" width="220" height="238" rx="18" fill="#2a2f45"/>
-  <rect x="40" y="96" width="220" height="148" rx="18" fill="#f3f4f8" class="tuto__sobe"/>
-  <g class="tuto__sobe">
-    <rect x="130" y="104" width="40" height="5" rx="3" fill="#c9ccd6"/>
-    <text x="150" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#2a2f45" font-family="system-ui">Compartilhar</text>
-    <g font-size="8.5" fill="#55597a" font-family="system-ui" text-anchor="middle">
-      <circle cx="68" cy="160" r="17" fill="#3b82f6"/><g fill="none" stroke="#fff" stroke-width="2.6"><rect x="58" y="154" width="13" height="8" rx="4" transform="rotate(-40 64 158)"/><rect x="65" y="158" width="13" height="8" rx="4" transform="rotate(-40 72 162)"/></g>
-      <text x="68" y="192">Copiar link</text>
-      <circle cx="122" cy="160" r="17" fill="#22c55e"/><text x="122" y="192">Mensagem</text>
-      <circle cx="176" cy="160" r="17" fill="#f97316"/><text x="176" y="192">SMS</text>
-      <circle cx="230" cy="160" r="17" fill="#a78bfa"/><text x="230" y="192">Mais</text>
-      <rect x="60" y="208" width="180" height="22" rx="11" fill="#e4e6ee"/><text x="150" y="223">Salva Vídeo também aparece aqui</text>
-    </g>
-  </g>
-  <circle class="tuto__pulso tuto__pulso--2" cx="68" cy="160" r="24" fill="none" stroke="#3b82f6" stroke-width="3"/>
-  <circle class="tuto__dedo tuto__dedo--2" cx="78" cy="172" r="11" fill="#0b0d14aa"/>
-</svg>
+        <div class="tuto__tela">
+          <img src="tutorial/tiktok.jpg" alt="Menu Compartilhar do TikTok">
+          <svg viewBox="0 0 600 543" class="tuto__sobre" aria-hidden="true" font-family="system-ui">
+            <rect width="600" height="543" fill="#000" opacity=".55"/>
+            <g class="tuto__sobe">
+              <rect x="0" y="270" width="600" height="306" rx="28" fill="#f3f4f8"/>
+              <rect x="270" y="284" width="60" height="7" rx="4" fill="#c9ccd6"/>
+              <text x="300" y="326" text-anchor="middle" font-size="22" font-weight="700" fill="#1f2333">Compartilhar com</text>
+              <g text-anchor="middle" font-size="17" fill="#55597a">
+                <circle cx="90" cy="392" r="34" fill="#3b82f6"/>
+                <g fill="none" stroke="#fff" stroke-width="5"><rect x="70" y="381" width="26" height="15" rx="7.5" transform="rotate(-40 83 388)"/><rect x="84" y="389" width="26" height="15" rx="7.5" transform="rotate(-40 97 396)"/></g>
+                <text x="90" y="452">Copiar link</text>
+                <circle cx="230" cy="392" r="34" fill="#22c55e"/><text x="230" y="452">Mensagem</text>
+                <circle cx="370" cy="392" r="34" fill="#f97316"/><text x="370" y="452">SMS</text>
+                <circle cx="510" cy="392" r="34" fill="#a78bfa"/><text x="510" y="452">Mais</text>
+                <rect x="120" y="478" width="360" height="40" rx="20" fill="#e4e6ee"/><text x="300" y="504">Salva Vídeo também aparece aqui</text>
+              </g>
+            </g>
+            <circle class="tuto__pulso tuto__pulso--2" cx="90" cy="392" r="44" fill="none" stroke="#3b82f6" stroke-width="5"/>
+            <circle class="tuto__dedo tuto__dedo--2" cx="104" cy="414" r="17" fill="#0b0d14aa"/>
+          </svg>
+        </div>
         <p class="tuto__passo">3. Toque em <em>"Baixar"</em>: o app cola o link e mostra o vídeo</p>
         <button id="tutoAbrirTT" class="btn tuto__bt" type="button">Abrir TikTok e copiar link</button>
       </div>

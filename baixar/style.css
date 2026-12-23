@@ -298,3 +298,8 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 @keyframes toque { 0%, 100% { transform: translate(8px, 10px); opacity: .6; } 45%, 60% { transform: translate(0, 0); opacity: 1; } }
 @keyframes sobe-folha { 0% { transform: translateY(40px); opacity: 0; } 18%, 100% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tuto__pulso, .tuto__dedo, .tuto__sobe { animation: none; } }
+
+/* Tutorial do TikTok: print da tela com a animação por cima */
+.tuto__tela { position: relative; width: 100%; max-width: 340px; margin: 0 auto; border-radius: 20px; overflow: hidden; border: 1px solid var(--borda); box-shadow: 0 14px 30px rgba(0,0,0,.5); }
+.tuto__tela img { display: block; width: 100%; height: auto; }
+.tuto__sobre { position: absolute; inset: 0; width: 100%; height: 100%; }
