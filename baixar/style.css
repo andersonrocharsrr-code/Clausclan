@@ -324,5 +324,5 @@ body { padding-top: max(40px, env(safe-area-inset-top)); }
 .opcao b { font-size: 14px; }
 .opcao small { font-size: 11px; color: var(--fraco); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 #baixarAudio .opcao__ic { color: #fff; } /* clave de sol em branco */
-.opcao__ic svg.clave { width: 26px; height: 30px; }
+.opcao__ic img.clave { height: 30px; width: auto; display: block; } /* clave de sol do Anderson */
 #baixarFotos .opcao__ic { color: #7dd3fc; }
