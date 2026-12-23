@@ -1,2 +1,5 @@
 lame.min.js — lamejs 1.2.1 (https://github.com/zhuker/lamejs), versão em JavaScript do codificador
 LAME (https://lame.sourceforge.io), licença LGPL-3.0. Sem modificações. Usado só para criar o MP3.
+mediabunny.min.mjs — mediabunny 1.65.2 (https://github.com/Vanilagy/mediabunny), licença MPL-2.0, sem
+modificações (a mesma cópia do Editor de Vídeo). Usado para regravar só o som com o volume ajustado,
+copiando a imagem do vídeo sem recodificar.

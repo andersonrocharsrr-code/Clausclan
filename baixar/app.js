@@ -264,6 +264,7 @@
       } else {
         tmp = await baixarTemp(T.enderecosVideo, nome, 'Baixando vídeo…', 100, 0);
       }
+      tmp = await volumeDoApp(tmp, nome);
       mostrarProgresso('Salvando na galeria…', 100);
       const r = await nat.publicar({ caminho: tmp.caminho, pasta: 'video', nome, mime: 'video/mp4' });
       concluir('mp4', r, 'video/mp4', tmp.tamanho);
@@ -406,7 +407,33 @@
     }
   }
 
-  // Baixa o vídeo menor (o som é o mesmo), tira o som e converte em MP3 192 kbps aqui no celular.
+  // Volume igual ao do app: o TikTok/Instagram aumentam o som na hora de tocar; o arquivo vem mais baixo.
+  // Mede o som e, se precisar, regrava só o som mais alto (sem distorcer; a imagem fica como veio).
+  // Se não der (celular sem o recurso), salva o arquivo como veio.
+  async function volumeDoApp(tmp, nome) {
+    try {
+      mostrarProgresso('Ajustando o volume…', null);
+      const blob = await (await fetch(Cap.convertFileSrc(tmp.caminho))).blob();
+      const vol = await import('./volume.js');
+      const m = await vol.medir(await blob.arrayBuffer());
+      const g = vol.ganhoDb(m, info.loudness);
+      if (!g) return tmp;
+      const novo = await vol.aplicarGanho(blob, g, (p) => mostrarProgresso('Ajustando o volume… ' + Math.round(p * 100) + '%', p * 100));
+      const bytes = new Uint8Array(await novo.arrayBuffer());
+      const PEDACO = 768 * 1024;
+      let caminho = null;
+      for (let i = 0; i < bytes.length; i += PEDACO) {
+        const r = await nat.gravarCache({ nome: 'vol_' + nome, base64: emBase64(bytes.subarray(i, i + PEDACO)), anexar: i > 0 });
+        caminho = r.caminho;
+      }
+      return caminho ? { caminho, tamanho: bytes.length } : tmp;
+    } catch (e) {
+      console.warn('Volume não ajustado; salvo como veio', e);
+      return tmp;
+    }
+  }
+
+  // Baixa o vídeo de melhor som, tira o som e converte em MP3 192 kbps aqui no celular.
   async function mp3DoVideo(nome, enderecos) {
     const tmp = await baixarTemp(enderecos || T.enderecosAudio, 'som_' + (info.id || 'video') + '.mp4', 'Baixando…', 50, 0);
     mostrarProgresso('Separando o som…', 52);
@@ -422,6 +449,15 @@
     }
     const canais = [];
     for (let c = 0; c < Math.min(2, audio.numberOfChannels); c++) canais.push(audio.getChannelData(c));
+    // Mesmo volume do app (sem distorcer).
+    try {
+      const vol = await import('./volume.js');
+      const g = vol.ganhoDb(vol.medirCanais(canais), info.loudness);
+      if (g) {
+        const f = Math.pow(10, g / 20);
+        for (const d of canais) for (let i = 0; i < d.length; i++) { const v = d[i] * f; d[i] = v > 1 ? 1 : v < -1 ? -1 : v; }
+      }
+    } catch (e) { console.warn('Volume do MP3 não ajustado', e); }
     const partes = await new Promise((ok, falha) => {
       const w = new Worker('mp3-worker.js');
       const parar = () => { w.terminate(); falha(Object.assign(new Error('cancelado'), { code: 'CANCELADO' })); };
