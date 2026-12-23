@@ -36,6 +36,7 @@
   // ---------- Mensagens ----------
 
   function estado(txt, tipo) {
+    if (plAberto) plAviso(txt, tipo);
     const el = $('estado');
     if (!txt) { el.hidden = true; return; }
     el.hidden = false;
@@ -44,6 +45,7 @@
   }
 
   function mostrarProgresso(txt, pct) {
+    if (plAberto) plProgresso(txt, pct);
     $('progresso').hidden = false;
     $('progTexto').textContent = txt;
     const barra = $('barra').parentElement;
@@ -63,6 +65,7 @@
     $('baixarFotos').disabled = sim;
     $('colar').disabled = sim;
     if (!sim) $('progresso').hidden = true;
+    if (plAberto) plTravar(sim);
   }
 
   const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',') + ' MB';
@@ -612,6 +615,7 @@
     const pasta = tipo === 'mp4' ? 'Filmes › Salva Vídeo' : tipo === 'foto' ? 'Imagens › Salva Vídeo' : 'Música › Salva Vídeo';
     $('prontoTexto').textContent = '✓ Salvo em ' + pasta;
     $('pronto').hidden = false;
+    if (plAberto) plSalvo('✓ Salvo em ' + pasta);
     if (!document.body.classList.contains('em-downloads')) $('navNovo').hidden = false;
     abaAtual = tipo === 'mp3' ? 'audio' : tipo === 'foto' ? 'foto' : 'video';
     if (info.autor && (info.rede || 'tiktok') === 'tiktok') guardarCriador(info.autor, { nome: info.nome, avatar: info.avatar });
@@ -1109,7 +1113,7 @@
         bt.type = 'button';
         bt.className = 'grade__item';
         bt.setAttribute('aria-label', 'Vídeo ' + (itensGrade.size + 1));
-        bt.addEventListener('click', () => abrirFolha(v));
+        bt.addEventListener('click', () => abrirPlayer(v));
         if (v.tipo === 'photo') {
           const f = document.createElement('span');
           f.className = 'foto';
@@ -1128,6 +1132,7 @@
         img.src = v.capa;
         bt.prepend(img);
       }
+      if (plAberto && !plSlides.has(v.id)) plNovoSlide(v);
       if (v.views && !bt.querySelector('.views')) {
         const s = document.createElement('span');
         s.className = 'views';
@@ -1138,6 +1143,7 @@
   }
 
   function fecharPerfil() {
+    fecharPlayer();
     fecharFolha();
     $('perfil').hidden = true;
     document.body.classList.remove('travado');
@@ -1238,6 +1244,228 @@
     $('folha').hidden = true;
     $('lugarEstado').after($('estado'));
     $('lugarResultado').after($('resultado'));
+  }
+
+  // ---------- Player do perfil: assiste em tela cheia, desliza para o próximo, baixa pelos botões do lado ----------
+
+  let plAberto = false;
+  let plIndice = -1;
+  let plObs = null;
+  let plBaixando = '';             // botão que está baixando agora (anel de progresso)
+  let plTimerAviso = 0;
+  const plSlides = new Map();      // id → <div> do vídeo na lista
+  const plFontes = new Map();      // id → Promise<caminho do arquivo para assistir>
+
+  // Arquivo para assistir: o TikTok só entrega o vídeo para o celular (não toca direto na tela), então baixa
+  // para a pasta temporária a versão mais leve (a de baixar é outra, na qualidade escolhida).
+  function plFonte(v) {
+    let p = plFontes.get(v.id);
+    if (!p) {
+      p = preparar(v).then((r) => {
+        const hd = T.enderecosHD(r.info);
+        const urls = hd.length ? hd : T.enderecosVideo(r.info);
+        if (!urls.length) throw new Error('sem vídeo');
+        return nat.baixar({ urls, nome: 'ver_' + v.id + '.mp4', id: 'ver' + v.id });
+      }).then((x) => x.caminho);
+      plFontes.set(v.id, p);
+      p.catch(() => plFontes.delete(v.id));
+    }
+    return p;
+  }
+
+  function plNovoSlide(v) {
+    const d = document.createElement('div');
+    d.className = 'pl-slide';
+    d.dataset.id = v.id;
+    if (v.capa) {
+      const img = document.createElement('img');
+      img.className = 'pl-slide__capa';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => img.remove();
+      img.src = v.capa;
+      d.append(img);
+    }
+    d.addEventListener('click', () => {
+      const vid = d.querySelector('video');
+      if (!vid) return;
+      if (vid.paused) vid.play().catch(() => {}); else vid.pause();
+    });
+    plSlides.set(v.id, d);
+    $('plFeed').append(d);
+    if (plObs) plObs.observe(d);
+    plConta();
+    return d;
+  }
+
+  function abrirPlayer(v) {
+    fecharFolha();
+    const feed = $('plFeed');
+    feed.textContent = '';
+    plSlides.clear();
+    $('player').hidden = false;
+    plAberto = true;
+    plIndice = -1;
+    plAviso('');
+    if (plObs) plObs.disconnect();
+    plObs = new IntersectionObserver((es) => {
+      for (const e of es) if (e.isIntersecting) {
+        const i = perfilLista.findIndex((x) => x.id === e.target.dataset.id);
+        if (i >= 0 && i !== plIndice) plAtivar(i);
+      }
+    }, { root: feed, threshold: 0.6 });
+    perfilLista.forEach(plNovoSlide);
+    const i = Math.max(0, perfilLista.indexOf(v));
+    feed.scrollTop = i * feed.clientHeight;
+    plAtivar(i);
+  }
+
+  function fecharPlayer() {
+    if (!plAberto) return;
+    plAberto = false;
+    if (plObs) { plObs.disconnect(); plObs = null; }
+    $('plFeed').querySelectorAll('video').forEach((x) => { x.pause(); x.removeAttribute('src'); x.load(); x.remove(); });
+    $('player').hidden = true;
+    if (!ocupado) escolhido = null;
+  }
+
+  function plConta() {
+    $('plConta').textContent = plIndice >= 0 ? (plIndice + 1) + ' de ' + perfilLista.length : '';
+  }
+
+  function plAtivar(i) {
+    plIndice = i;
+    const v = perfilLista[i];
+    if (!v) return;
+    plConta();
+    $('plAutor').textContent = '@' + perfilAtual;
+    $('plDesc').textContent = v.desc || '';
+    const d = lerCriadores()[perfilAtual] || {};
+    fotoCriador($('plFoto'), perfilAtual, d.avatar);
+    $('plTempo').style.width = '0';
+    // Só o vídeo da tela fica carregado (economiza memória); os outros voltam para a capa.
+    plSlides.forEach((s, id) => {
+      if (id === v.id) return;
+      const x = s.querySelector('video');
+      if (x) { x.pause(); x.removeAttribute('src'); x.load(); x.remove(); }
+      const c = s.querySelector('.pl-slide__carregando');
+      if (c) c.remove();
+    });
+    // Escolhe este vídeo para os botões de baixar (se nada estiver baixando).
+    if (!ocupado) {
+      info = null;
+      escolhido = { v, promessa: preparar(v) };
+      const meu = escolhido;
+      meu.promessa.then((r) => {
+        if (escolhido !== meu || ocupado) return;
+        info = r.info;
+        linkAtual = r.link;
+        plBotoes();
+      }).catch(() => {});
+    }
+    plBotoes();
+    if (v.tipo === 'photo') return;
+    const s = plSlides.get(v.id);
+    if (!s || s.querySelector('video')) { const x = s && s.querySelector('video'); if (x) x.play().catch(() => {}); return; }
+    const gira = document.createElement('span');
+    gira.className = 'pl-slide__carregando';
+    s.append(gira);
+    plFonte(v).then((caminho) => {
+      gira.remove();
+      if (!plAberto || perfilLista[plIndice] !== v || s.querySelector('video')) return;
+      const x = document.createElement('video');
+      x.playsInline = true;
+      x.loop = true;
+      x.preload = 'auto';
+      x.src = Cap.convertFileSrc(caminho);
+      x.addEventListener('timeupdate', () => { if (x.duration) $('plTempo').style.width = (x.currentTime / x.duration * 100) + '%'; });
+      const pausa = document.createElement('span');
+      pausa.className = 'pl-slide__pausa';
+      pausa.hidden = true;
+      pausa.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg>';
+      x.addEventListener('pause', () => { pausa.hidden = false; });
+      x.addEventListener('play', () => { pausa.hidden = true; });
+      s.append(x, pausa);
+      x.play().catch(() => {});
+      const prox = perfilLista[plIndice + 1];
+      if (prox && prox.tipo !== 'photo') plFonte(prox).catch(() => {}); // já deixa o próximo pronto
+    }).catch(() => {
+      gira.remove();
+      if (perfilLista[plIndice] === v) plAviso('Não consegui carregar este vídeo agora. Deslize para o próximo ou tente de novo.', 'erro');
+    });
+  }
+
+  // Botões do lado conforme o vídeo da tela: selo FHD/HD/SD como no cartão de baixar.
+  function plBotoes() {
+    const v = perfilLista[plIndice];
+    if (!v) return;
+    const meuInfo = info && escolhido && escolhido.v === v ? info : null;
+    const foto = v.tipo === 'photo' || (meuInfo && !meuInfo.versoes.length);
+    $('plVideo').hidden = foto;
+    $('plFotos').hidden = !foto;
+    $('plHD').hidden = foto || !meuInfo || !T.enderecosHD(meuInfo).length;
+    $('plAudio').hidden = !!meuInfo && !meuInfo.versoes.length && !meuInfo.musica;
+    let selo = 'HD', rot = 'HD';
+    if (meuInfo) {
+      let lado = T.melhorLado(meuInfo);
+      if (lado < 144) lado = 0;
+      if (meuInfo.fonte === 'tikwm') { selo = 'FHD'; rot = 'Original'; }
+      else if (lado >= 1080) { selo = 'FHD'; rot = 'Full HD'; }
+      else if (lado >= 720) { selo = 'HD'; rot = 'HD'; }
+      else if (lado) { selo = 'SD'; rot = 'Vídeo'; }
+    } else if (/^(\d+)p$/.test(v.qualidade || '')) {
+      const n = +v.qualidade.slice(0, -1);
+      selo = n >= 1080 ? 'FHD' : n >= 720 ? 'HD' : 'SD';
+      rot = n >= 1080 ? 'Full HD' : n >= 720 ? 'HD' : 'Vídeo';
+    }
+    $('plSelo').textContent = selo;
+    $('plRotVideo').textContent = rot;
+    plTravar(ocupado);
+  }
+
+  function plTravar(sim) {
+    ['plVideo', 'plHD', 'plFotos', 'plAudio'].forEach((k) => {
+      const b = $(k);
+      b.disabled = sim ? k !== plBaixando : (k === 'plFotos' && !info);
+      b.classList.toggle('baixando', sim && k === plBaixando);
+    });
+    if (!sim) {
+      plBaixando = '';
+      $('plCancelar').hidden = true;
+      if (escolhido && perfilLista[plIndice] && escolhido.v !== perfilLista[plIndice]) plAtivar(plIndice); // deslizou durante o download
+    }
+  }
+
+  function plAviso(txt, tipo) {
+    clearTimeout(plTimerAviso);
+    const a = $('plAviso');
+    if (!txt) { a.hidden = true; return; }
+    a.hidden = false;
+    a.className = 'player__aviso' + (tipo ? ' ' + tipo : '');
+    $('plAvisoTexto').textContent = txt;
+    $('plAbrir').hidden = true;
+    $('plCancelar').hidden = true;
+    if (tipo === 'erro') plTimerAviso = setTimeout(() => { a.hidden = true; }, 6000);
+  }
+
+  function plProgresso(txt, pct) {
+    plAviso(txt + (pct != null ? ' · ' + Math.round(pct) + '%' : ''));
+    $('plCancelar').hidden = false;
+    const b = plBaixando && $(plBaixando);
+    if (b) b.querySelector('i').style.setProperty('--p', (pct == null ? 25 : Math.max(3, Math.min(100, pct))) + '%');
+  }
+
+  function plSalvo(txt) {
+    plAviso(txt);
+    $('plAbrir').hidden = false;
+    plTimerAviso = setTimeout(() => { $('plAviso').hidden = true; }, 7000);
+  }
+
+  function plBaixar(botao, acao) {
+    if (ocupado) return;
+    plBaixando = botao;
+    acao();
   }
 
   // ---------- Abrir o TikTok ----------
@@ -1359,6 +1587,14 @@
     $('baixarVideoHD').addEventListener('click', () => baixarVideo('hd'));
     $('baixarAudio').addEventListener('click', baixarAudio);
     $('baixarFotos').addEventListener('click', baixarFotos);
+    $('plVoltar').addEventListener('click', fecharPlayer);
+    $('plPerfil').addEventListener('click', fecharPlayer);
+    $('plVideo').addEventListener('click', () => plBaixar('plVideo', () => baixarVideo('max')));
+    $('plHD').addEventListener('click', () => plBaixar('plHD', () => baixarVideo('hd')));
+    $('plAudio').addEventListener('click', () => plBaixar('plAudio', baixarAudio));
+    $('plFotos').addEventListener('click', () => plBaixar('plFotos', baixarFotos));
+    $('plCancelar').addEventListener('click', () => $('cancelar').click());
+    $('plAbrir').addEventListener('click', () => { if (ultimoPronto) abrir(ultimoPronto.uri, ultimoPronto.mime); });
     $('cancelar').addEventListener('click', () => {
       if (cancelarAtual) cancelarAtual();
       if (nat && tarefaId) nat.cancelar({ id: tarefaId });
@@ -1401,6 +1637,7 @@
         try { const r = await nat.fecharLogin(); if (r && r.fechou) return; } catch (e) {}
         if (!$('menu').hidden) fecharMenu();
         else if (!$('tutorial').hidden) fecharTutorial();
+        else if (plAberto) fecharPlayer();
         else if (!$('folha').hidden) fecharFolha();
         else if (!$('perfil').hidden) fecharPerfil();
         else if (document.body.classList.contains('em-downloads')) irPara('inicio');
