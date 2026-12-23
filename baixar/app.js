@@ -684,7 +684,7 @@
     if (!nat) return;
     perfilAtual = autor;
     perfilLista = [];
-    perfilMax = 60;
+    perfilMax = 5000; // todos os vídeos do perfil (o navegador escondido vai rolando até o fim)
     itensGrade.clear();
     $('grade').textContent = '';
     const d = lerCriadores()[autor] || {};
@@ -744,10 +744,10 @@
       if (perfilLista.length) estadoPerfil(perfilLista.length + ' vídeos — procurando mais…', true);
     });
     try {
-      // Limite de 65 s: se o navegador escondido travar, a tela não fica carregando para sempre.
+      // Limite de 4 min e 20 s: se o navegador escondido travar, a tela não fica carregando para sempre.
       const r = await Promise.race([
         nat.perfilVideos({ usuario: autor, max: perfilMax, id: pedido }),
-        new Promise((ok) => setTimeout(() => ok({ itens: [] }), 65000))
+        new Promise((ok) => setTimeout(() => ok({ itens: [] }), 260000))
       ]);
       if (perfilPedido !== pedido) return;
       T.juntarVideosPerfil(perfilLista, r.itens, autor);
@@ -758,9 +758,10 @@
         $('maisVideos').textContent = 'Procurar vídeos mais antigos';
         $('maisVideos').hidden = false;
       } else if (perfilLista.length) {
-        estadoPerfil(perfilLista.length + ' vídeos. Toque num vídeo para baixar.');
-        $('maisVideos').textContent = 'Carregar mais vídeos';
-        $('maisVideos').hidden = perfilLista.length < perfilMax;
+        // r.fim = o TikTok respondeu que não tem mais vídeos; sem isso, deixa procurar de novo.
+        estadoPerfil(perfilLista.length + ' vídeos' + (r.fim ? ' — são todos do perfil.' : '.') + ' Toque num vídeo para baixar.');
+        $('maisVideos').textContent = 'Procurar mais vídeos';
+        $('maisVideos').hidden = !!r.fim;
       } else {
         estadoPerfil('O TikTok não mostrou os vídeos agora. Tente de novo daqui a pouco.');
         $('maisVideos').textContent = 'Tentar de novo';

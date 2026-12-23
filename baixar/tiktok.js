@@ -245,6 +245,7 @@
       if (!n || !n.id) continue;
       if (dono && n.url && !String(n.url).toLowerCase().includes('/@' + dono + '/')) continue;
       const v = porId.get(n.id);
+      if (n.views && /^\d+$/.test(String(n.views))) n.views = contagem(n.views); // número cru da lista do TikTok → "1,2 mi"
       if (v) { for (const k of ['capa', 'views', 'desc', 'qualidade']) if (n[k] && !v[k]) v[k] = n[k]; }
       else { const novo = { id: n.id, url: n.url, tipo: n.tipo || 'video', capa: n.capa || '', views: n.views || '', desc: n.desc || '', qualidade: n.qualidade || '' }; porId.set(n.id, novo); lista.push(novo); }
     }

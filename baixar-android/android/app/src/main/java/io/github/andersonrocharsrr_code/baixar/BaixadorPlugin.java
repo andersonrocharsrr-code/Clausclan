@@ -41,6 +41,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONArray;
+import org.json.JSONObject;
 import org.json.JSONTokener;
 
 import java.io.ByteArrayOutputStream;
@@ -565,14 +566,50 @@ public class BaixadorPlugin extends Plugin {
 
     // ---------- Vídeos de um perfil ----------
 
-    /** Lê os vídeos que aparecem na página do perfil (links, capas e visualizações) e rola para carregar mais. */
+    /**
+     * Lê os vídeos do perfil. Escuta a lista que a própria página pede ao TikTok (item_list: número, capa,
+     * visualizações, foto) e junta com os links que aparecem na tela; depois rola até o fim (às vezes sobe um
+     * pouco e desce de novo, para a página perceber que precisa carregar mais) e fecha a janela de "Entrar".
+     * Devolve {itens, fim, api}; "fim" = o TikTok respondeu que não tem mais vídeos.
+     * __USUARIO__ é trocado pelo perfil. Com window.__svSoGancho=1 só instala a escuta.
+     */
     private static final String SCRIPT_PERFIL =
-        "(function(){var out=[],vistos={};" +
-        "document.querySelectorAll('a[href*=\"/video/\"],a[href*=\"/photo/\"]').forEach(function(a){" +
-        "var m=a.href.match(/\\/(video|photo)\\/(\\d+)/);if(!m||vistos[m[2]])return;vistos[m[2]]=1;" +
-        "var img=a.querySelector('img');var v=a.querySelector('[data-e2e=\"video-views\"]');" +
-        "out.push({id:m[2],url:a.href.split('?')[0],tipo:m[1],capa:img?(img.currentSrc||img.src||''):'',views:v?v.textContent:''});});" +
-        "window.scrollBy(0,2500);return JSON.stringify(out);})()";
+        "(function(){\n" +
+        "var sv=window.__sv;\n" +
+        "if(!sv){\n" +
+        "sv=window.__sv={itens:{},ordem:[],fim:false,api:0};\n" +
+        "var pega=function(j){try{\n" +
+        "var l=j&&j.itemList;if(j&&j.hasMore===false)sv.fim=true;if(!l)return;sv.api++;\n" +
+        "l.forEach(function(it){var id=it&&it.id;if(!id||sv.itens[id])return;var ip=it.imagePost;var vd=it.video||{};\n" +
+        "var cap=vd.cover||vd.originCover||vd.dynamicCover||'';\n" +
+        "if(!cap&&ip&&ip.cover&&ip.cover.imageURL&&ip.cover.imageURL.urlList)cap=ip.cover.imageURL.urlList[0]||'';\n" +
+        "var dono=(it.author&&it.author.uniqueId)||'__USUARIO__';\n" +
+        "sv.itens[id]={id:String(id),url:'https://www.tiktok.com/@'+dono+'/'+(ip?'photo':'video')+'/'+id,tipo:ip?'photo':'video',capa:cap,views:it.stats&&it.stats.playCount!=null?String(it.stats.playCount):'',desc:it.desc||''};\n" +
+        "sv.ordem.push(String(id));});\n" +
+        "}catch(e){}};\n" +
+        "var lista=function(u){return /\\/api\\/(post|creator)\\/item_list|\\/api\\/post\\/item/.test(String(u||''));};\n" +
+        "if(window.fetch){var f=window.fetch;window.fetch=function(a,b){var p=f.apply(this,arguments);try{var u=a&&a.url?a.url:a;if(lista(u))p.then(function(r){try{r.clone().json().then(pega,function(){});}catch(e){}},function(){});}catch(e){}return p;};}\n" +
+        "var X=XMLHttpRequest.prototype,o=X.open,s=X.send;\n" +
+        "X.open=function(m,u){this.__svu=u;return o.apply(this,arguments);};\n" +
+        "X.send=function(){var x=this;try{if(lista(x.__svu))x.addEventListener('load',function(){try{pega(JSON.parse(x.responseText));}catch(e){}});}catch(e){}return s.apply(this,arguments);};\n" +
+        "}\n" +
+        "if(window.__svSoGancho)return '';\n" +
+        "var out=[],vistos={},tela={};\n" +
+        "document.querySelectorAll('a[href*=\"/video/\"],a[href*=\"/photo/\"]').forEach(function(a){\n" +
+        "var m=a.href.match(/\\/(video|photo)\\/(\\d+)/);if(!m||tela[m[2]])return;\n" +
+        "var img=a.querySelector('img');var v=a.querySelector('[data-e2e=\"video-views\"]');var api=sv.itens[m[2]];\n" +
+        "tela[m[2]]={id:m[2],url:a.href.split('?')[0],tipo:m[1],capa:(img&&(img.currentSrc||img.src))||(api&&api.capa)||'',views:(v&&v.textContent)||(api&&api.views)||'',desc:(api&&api.desc)||''};\n" +
+        "if(!api){vistos[m[2]]=1;out.push(tela[m[2]]);}});\n" +
+        "sv.ordem.forEach(function(id){if(vistos[id])return;vistos[id]=1;var t=tela[id],a=sv.itens[id];\n" +
+        "out.push(t?{id:id,url:t.url,tipo:t.tipo,capa:a.capa||t.capa,views:t.views||a.views,desc:a.desc}:a);});\n" +
+        "try{var fx=document.querySelector('[data-e2e=\"modal-close-inner-button\"],[data-e2e=\"modal-close-button\"]');if(fx)fx.click();}catch(e){}\n" +
+        "sv.passo=(sv.passo||0)+1;\n" +
+        "if(sv.passo%3===0){window.scrollBy(0,-1500);}\n" +
+        "else{var its=document.querySelectorAll('[data-e2e=\"user-post-item\"],a[href*=\"/video/\"],a[href*=\"/photo/\"]');\n" +
+        "if(its.length){try{its[its.length-1].scrollIntoView({block:'end'});}catch(e){}}\n" +
+        "window.scrollTo(0,Math.max(document.body?document.body.scrollHeight:0,document.documentElement.scrollHeight));}\n" +
+        "return JSON.stringify({itens:out,fim:sv.fim,api:sv.api});\n" +
+        "})()\n";
 
     private WebView navPerfil = null;
 
@@ -584,9 +621,11 @@ public class BaixadorPlugin extends Plugin {
     @PluginMethod
     public void perfilVideos(PluginCall call) {
         String usuario = call.getString("usuario", "").replaceAll("[^\\w.\\-]", "");
-        int max = call.getInt("max", 60);
+        int max = call.getInt("max", 5000);
         String id = call.getString("id", "");
         if (usuario.isEmpty()) { call.reject("Sem perfil"); return; }
+        String script = SCRIPT_PERFIL.replace("__USUARIO__", usuario);
+        String gancho = "window.__svSoGancho=1;" + script + ";window.__svSoGancho=0;";
         getActivity().runOnUiThread(() -> {
             fecharNavPerfil();
             WebView w = new WebView(getContext());
@@ -605,6 +644,10 @@ public class BaixadorPlugin extends Plugin {
                     String sc = r.getUrl().getScheme();
                     return sc == null || !(sc.equals("https") || sc.equals("http"));
                 }
+                @Override
+                public void onPageCommitVisible(WebView v, String url) { v.evaluateJavascript(gancho, null); }
+                @Override
+                public void onPageFinished(WebView v, String url) { v.evaluateJavascript(gancho, null); }
             });
             ViewGroup raiz = getActivity().findViewById(android.R.id.content);
             raiz.addView(w, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -615,29 +658,38 @@ public class BaixadorPlugin extends Plugin {
             int[] parado = { 0 };
             boolean[] feito = { false };
             JSArray[] ultimos = { new JSArray() };
-            // Garantia: em 55 s termina de qualquer jeito (se a página travar, não fica carregando para sempre).
+            // Garantia: em 4 min e 10 s termina de qualquer jeito (perfil enorme ou página travada).
             h.postDelayed(() -> {
                 if (feito[0]) return;
                 feito[0] = true;
                 if (navPerfil == w) fecharNavPerfil();
                 JSObject r = new JSObject();
                 r.put("itens", ultimos[0]);
+                r.put("fim", false);
                 call.resolve(r);
-            }, 55000);
+            }, 250000);
+            // A escuta precisa entrar antes de a página pedir a lista: instala várias vezes no começo.
+            for (int i = 1; i <= 24; i++) h.postDelayed(() -> { if (navPerfil == w && !feito[0]) w.evaluateJavascript(gancho, null); }, i * 250L);
             Runnable passo = new Runnable() {
                 @Override
                 public void run() {
                     if (feito[0]) return;
                     if (navPerfil != w) { feito[0] = true; call.reject("cancelado", "CANCELADO"); return; }
-                    w.evaluateJavascript(SCRIPT_PERFIL, valor -> {
+                    w.evaluateJavascript(script, valor -> {
                         if (feito[0]) return;
                         JSArray itens = new JSArray();
+                        boolean acabou = false;
                         try {
                             Object t = new JSONTokener(valor).nextValue();
-                            if (t instanceof String) itens = new JSArray(new JSONArray((String) t).toString());
+                            if (t instanceof String && !((String) t).isEmpty()) {
+                                JSONObject o = new JSONObject((String) t);
+                                JSONArray l = o.optJSONArray("itens");
+                                if (l != null) itens = new JSArray(l.toString());
+                                acabou = o.optBoolean("fim", false);
+                            }
                         } catch (Exception ignored) {}
                         int n = itens.length();
-                        ultimos[0] = itens;
+                        if (n > 0 || ultimos[0].length() == 0) ultimos[0] = itens;
                         if (n == ultimo[0]) parado[0]++; else parado[0] = 0;
                         ultimo[0] = n;
                         JSObject p = new JSObject();
@@ -645,12 +697,16 @@ public class BaixadorPlugin extends Plugin {
                         p.put("itens", itens);
                         notifyListeners("perfilItens", p);
                         long passou = System.currentTimeMillis() - inicio;
-                        boolean fim = n >= max || (n > 0 && parado[0] >= 4) || (n == 0 && parado[0] >= 14) || passou > 50000;
+                        // Termina quando: chegou no limite; o TikTok disse que acabou; a lista parou de crescer
+                        // por 15 s; nada apareceu em 21 s; ou passou de 4 min.
+                        boolean fim = n >= max || (acabou && parado[0] >= 2) || (n > 0 && parado[0] >= 10)
+                            || (n == 0 && parado[0] >= 14) || passou > 240000;
                         if (fim) {
                             feito[0] = true;
                             fecharNavPerfil();
                             JSObject r = new JSObject();
-                            r.put("itens", itens);
+                            r.put("itens", ultimos[0]);
+                            r.put("fim", acabou);
                             call.resolve(r);
                         } else {
                             h.postDelayed(this, 1500);
