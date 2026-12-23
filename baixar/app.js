@@ -969,6 +969,8 @@
     perfilLista = [];
     perfilDiag = {};
     reservaDiag = '';
+    $('verificarTT').hidden = true;
+    $('avisoVerificar').hidden = true;
     $('perfilDiag').textContent = '';
     perfilMostrar = PASSO_GRADE;
     perfilMax = 5000; // todos os vídeos do perfil (o navegador escondido vai rolando até o fim)
@@ -1044,8 +1046,14 @@
   // Linha pequena com o que aconteceu na busca (para o Anderson mandar print quando não carregar tudo).
   let perfilDiag = {};
   let reservaDiag = '';
+  // O TikTok pediu verificação ao navegador escondido: só a pessoa resolve (arrastar a peça).
+  function pedirVerificacao() {
+    $('verificarTT').hidden = false;
+    $('avisoVerificar').hidden = false;
+  }
   function mostrarDiag(d) {
     if (d) perfilDiag = d;
+    if (d && d.verificacao && !(d.respostas > 0)) pedirVerificacao();
     const g = perfilDiag || {};
     const partes = [];
     if (g.lista) partes.push('lista ' + g.lista);
@@ -1642,6 +1650,11 @@
     $('fecharMenu').addEventListener('click', fecharMenu);
     $('menuFundo').addEventListener('click', fecharMenu);
     $('voltarPerfil').addEventListener('click', fecharPerfil);
+    $('verificarTT').addEventListener('click', () => {
+      if (!perfilAtual) return;
+      try { nat.pararPerfil(); } catch (e) {}
+      nat.verificarTikTok({ usuario: perfilAtual });
+    });
     $('maisVideos').addEventListener('click', () => {
       if (perfilLista.length >= perfilMax) perfilMax += 60;
       carregarVideosPerfil();
@@ -1693,6 +1706,13 @@
     // Conta do Instagram (para Reels que só abrem com login).
     $('igChip').addEventListener('click', () => { if (igLogado) { if (confirm('Sair da conta do Instagram neste app?')) nat.sairInstagram(); } else nat.entrarInstagram(); });
     nat.addListener('instagram', (r) => mostrarContaIG(!!(r && r.logado)));
+    // Fechou a tela da verificação do TikTok: busca os vídeos do perfil de novo.
+    nat.addListener('verificacao', () => {
+      if ($('perfil').hidden || !perfilAtual) return;
+      $('verificarTT').hidden = true;
+      $('avisoVerificar').hidden = true;
+      carregarVideosPerfil();
+    });
     if (nat.statusInstagram) nat.statusInstagram().then((r) => mostrarContaIG(!!(r && r.logado))).catch(() => {});
     // Número da versão no rodapé (para saber se o APK novo já foi instalado).
     if (appCap && appCap.getInfo) appCap.getInfo().then((i) => { $('versao').textContent = 'Salva Vídeo · versão ' + (i.build || i.version); }).catch(() => {});

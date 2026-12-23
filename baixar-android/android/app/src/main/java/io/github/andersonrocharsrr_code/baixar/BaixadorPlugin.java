@@ -956,8 +956,26 @@ public class BaixadorPlugin extends Plugin {
      */
     @PluginMethod
     public void entrarInstagram(PluginCall call) {
+        abrirTela(call, "https://www.instagram.com/accounts/login/", "Entre na sua conta do Instagram", "Fechar", UA_CELULAR, "instagram");
+    }
+
+    /**
+     * O TikTok às vezes mostra uma verificação (arrastar a peça) para o navegador escondido que lê o perfil, e
+     * aí a lista vem vazia. Abre a mesma página por cima do app para a PESSOA resolver; depois de "Pronto" o app
+     * busca de novo (os cookies ficam no navegador do app, igual ao login do Instagram).
+     */
+    @PluginMethod
+    public void verificarTikTok(PluginCall call) {
+        String usuario = call.getString("usuario", "").replaceAll("[^\\w.\\-]", "");
+        abrirTela(call, "https://www.tiktok.com/@" + usuario, "Resolva a verificação do TikTok", "Pronto", UA, "tiktok");
+    }
+
+    private String tipoTela = "";
+
+    private void abrirTela(PluginCall call, String url, String textoTitulo, String textoBotao, String ua, String tipo) {
         getActivity().runOnUiThread(() -> {
             if (telaLogin != null) { call.resolve(); return; }
+            tipoTela = tipo;
             LinearLayout tela = new LinearLayout(getContext());
             tela.setOrientation(LinearLayout.VERTICAL);
             tela.setBackgroundColor(Color.parseColor("#0B0D14"));
@@ -970,12 +988,12 @@ public class BaixadorPlugin extends Plugin {
             int p = (int) (12 * getContext().getResources().getDisplayMetrics().density);
             barra.setPadding(p, p, p, p);
             TextView titulo = new TextView(getContext());
-            titulo.setText("Entre na sua conta do Instagram");
+            titulo.setText(textoTitulo);
             titulo.setTextColor(Color.WHITE);
             titulo.setTextSize(16);
             barra.addView(titulo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             Button fechar = new Button(getContext());
-            fechar.setText("Fechar");
+            fechar.setText(textoBotao);
             fechar.setOnClickListener(v -> fecharTelaLogin());
             barra.addView(fechar);
             tela.addView(barra, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -984,7 +1002,9 @@ public class BaixadorPlugin extends Plugin {
             WebSettings s = w.getSettings();
             s.setJavaScriptEnabled(true);
             s.setDomStorageEnabled(true);
-            s.setUserAgentString(UA_CELULAR);
+            s.setUserAgentString(ua);
+            s.setBuiltInZoomControls(true);
+            s.setDisplayZoomControls(false);
             w.setWebViewClient(new WebViewClient() {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -995,7 +1015,7 @@ public class BaixadorPlugin extends Plugin {
                 @Override
                 public void onPageFinished(WebView v, String u) {
                     android.webkit.CookieManager.getInstance().flush();
-                    avisarLogin();
+                    if ("instagram".equals(tipoTela)) avisarLogin();
                 }
             });
             tela.addView(w, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -1003,7 +1023,7 @@ public class BaixadorPlugin extends Plugin {
             raiz.addView(tela, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             telaLogin = tela;
             navLogin = w;
-            w.loadUrl("https://www.instagram.com/accounts/login/");
+            w.loadUrl(url);
             call.resolve();
         });
     }
@@ -1019,7 +1039,9 @@ public class BaixadorPlugin extends Plugin {
         telaLogin = null;
         navLogin = null;
         android.webkit.CookieManager.getInstance().flush();
-        avisarLogin();
+        if ("tiktok".equals(tipoTela)) notifyListeners("verificacao", new JSObject());
+        else avisarLogin();
+        tipoTela = "";
     }
 
     /** Fecha a tela de login, se estiver aberta (o botão voltar do Android chama isto primeiro). */
