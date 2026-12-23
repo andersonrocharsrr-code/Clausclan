@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=69">
+  <link rel="stylesheet" href="style.css?v=70">
   <!-- Garante ícones do tamanho certo mesmo antes do CSS carregar. -->
   <style>.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}</style>
   <!-- Abertura e tela de início do Nexa Money: ficam aqui para aparecer na hora, antes do resto da página. -->
@@ -414,6 +414,19 @@
           <div><span><svg class="ic"><use href="#i-wallet"/></svg>Saldo</span><strong id="flowBal">R$ 0,00</strong></div>
         </div>
       </article>
+
+      <!-- Quem ainda não lançou nada vê este convite no lugar dos números zerados (some no primeiro lançamento). -->
+      <section class="nx-empty" id="emptyStart" hidden aria-label="Primeiros passos">
+        <div class="nx-empty__art"><svg viewBox="0 0 100 100" width="58" height="58" aria-hidden="true"><use href="#nx-logo"/></svg></div>
+        <h3>Vamos começar?</h3>
+        <p>Lance seu primeiro gasto e o Nexa Money monta o resumo do mês, os gráficos e quanto você ainda pode gastar por dia.</p>
+        <button type="button" class="nx-empty__btn" id="emptyAdd"><svg class="ic"><use href="#i-plus"/></svg>Lançar o primeiro gasto</button>
+        <div class="nx-empty__tips">
+          <button type="button" class="nx-empty__tip" data-empty="type"><b><svg class="ic"><use href="#i-sparkle"/></svg></b><span>Digite do seu jeito: <strong>mercado 89,90</strong></span></button>
+          <button type="button" class="nx-empty__tip" data-empty="mic"><b><svg class="ic"><use href="#i-mic"/></svg></b><span>Ou toque no microfone e fale o gasto</span></button>
+          <button type="button" class="nx-empty__tip" data-empty="scan"><b><svg class="ic"><use href="#i-scan"/></svg></b><span>Ou fotografe o cupom fiscal</span></button>
+        </div>
+      </section>
 
       <div class="stats" data-block="stats">
         <article class="stat"><span class="stat__ic"><svg class="ic"><use href="#i-activity"/></svg></span><span class="label">Média por dia</span><strong id="statAvg">—</strong></article>
@@ -1172,7 +1185,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="brands.js?v=69"></script>
-  <script src="app.js?v=69"></script>
+  <script src="brands.js?v=70"></script>
+  <script src="app.js?v=70"></script>
 </body>
 </html>
