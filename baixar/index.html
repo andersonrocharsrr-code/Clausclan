@@ -7,18 +7,19 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
   <div id="fundo" class="fundo" aria-hidden="true"><img id="fundoImg" alt=""></div>
 
   <header class="topo">
-    <img class="topo__logo" src="icon.svg" alt="">
-    <div>
+    <button id="abrirMenu" class="menu-btn" type="button" aria-label="Menu">☰</button>
+    <div class="topo__nome">
       <h1>Salva Vídeo</h1>
-      <p class="topo__sub">TikTok e Instagram em HD, sem marca</p>
+      <p class="topo__sub">TikTok e Instagram</p>
     </div>
+    <button id="igChip" class="ig-chip" type="button" hidden></button>
   </header>
 
   <div class="redes-topo">
@@ -40,8 +41,6 @@
         </div>
         <button id="colar" class="btn btn--verm" type="button">Baixar</button>
       </div>
-      <p class="dica">Copie o link no TikTok ou no Instagram e toque em <b>Baixar</b>. Também dá para usar <b>Compartilhar → Salva Vídeo</b>.</p>
-      <p id="igConta" class="conta-ig" hidden><span class="marca m-ig"></span><span id="igTexto"></span> <button id="igEntrar" class="link-btn" type="button">Entrar no Instagram</button></p>
     </section>
 
     <span id="lugarEstado" hidden></span>
@@ -117,6 +116,29 @@
     <button id="maisVideos" class="btn btn--sec perfil__mais" type="button" hidden>Carregar mais vídeos</button>
   </section>
 
+  <!-- Menu ☰ (lateral): como baixar; depois, outras informações -->
+  <div id="menu" class="menu" hidden>
+    <div class="menu__fundo" id="menuFundo"></div>
+    <nav class="menu__caixa" aria-label="Menu">
+      <div class="menu__topo">
+        <img src="icon.svg" alt="" class="menu__logo">
+        <b>Salva Vídeo</b>
+        <button id="fecharMenu" class="menu__x" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <section class="menu__secao">
+        <h2>Como baixar</h2>
+        <ol>
+          <li>No <b>TikTok</b> ou no <b>Instagram</b>, abra o vídeo e toque em <b>Compartilhar → Copiar link</b>.</li>
+          <li>Volte ao Salva Vídeo e toque em <b>Baixar</b>: o app cola o link e reconhece sozinho de onde é.</li>
+          <li>Ou, direto no TikTok/Instagram: <b>Compartilhar → Salva Vídeo</b>.</li>
+          <li>Escolha <b>Vídeo HD</b> (sem marca d'água), <b>Áudio MP3</b> ou, em post de fotos, <b>Fotos</b>.</li>
+          <li>Os arquivos vão para a galeria: <b>Filmes</b>, <b>Música</b> e <b>Imagens › Salva Vídeo</b>.</li>
+        </ol>
+        <p>Alguns Reels do Instagram só abrem com login: toque em <b>Entrar no Instagram</b>, lá em cima, e entre na sua conta uma vez (na página do próprio Instagram).</p>
+      </section>
+    </nav>
+  </div>
+
   <div id="folha" class="folha" hidden>
     <div class="folha__fundo" id="folhaFundo"></div>
     <div class="folha__caixa" role="dialog" aria-label="Baixar vídeo">
@@ -131,6 +153,6 @@
   <script src="tiktok.js?v=7"></script>
   <script src="montar-video.js?v=2"></script>
   <script src="instagram.js?v=4"></script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>

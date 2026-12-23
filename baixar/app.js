@@ -168,7 +168,7 @@
       }
     }
     if (!achou) {
-      if (login) throw new Error(igLogado ? 'O Instagram pediu login de novo. Toque em "Entrar no Instagram" aqui embaixo e confira se a conta está conectada.' : 'O Instagram pediu login para mostrar este vídeo. Toque em "Entrar no Instagram" aqui embaixo, entre na sua conta uma vez e tente de novo.');
+      if (login) throw new Error(igLogado ? 'O Instagram pediu login de novo. Toque em "Entrar no Instagram" lá em cima e confira se a conta está conectada.' : 'O Instagram pediu login para mostrar este vídeo. Toque em "Entrar no Instagram" lá em cima, entre na sua conta uma vez e tente de novo.');
       if (semRede) throw new Error('Sem internet ou o Instagram não respondeu. Tente de novo.');
       throw new Error('O Instagram não mostrou este vídeo. Ele pode ser de perfil privado ou ter saído do ar.');
     }
@@ -176,7 +176,7 @@
     // baixar a foto calado.
     if (achou.foto && !achou.musica && (achou.fotos || []).length <= 1) {
       achou.aviso = login || !igLogado
-        ? 'Só achei a capa deste post. Se for um Reels (vídeo), o Instagram só mostra para quem está logado: toque em "Entrar no Instagram" aqui embaixo, entre na sua conta uma vez e tente de novo.'
+        ? 'Só achei a capa deste post. Se for um Reels (vídeo), o Instagram só mostra para quem está logado: toque em "Entrar no Instagram" lá em cima, entre na sua conta uma vez e tente de novo.'
         : 'Só achei a capa deste post. Se for um vídeo, tente de novo daqui a pouco.';
     }
     return { info: achou, link: 'https://www.instagram.com/p/' + cod + '/' };
@@ -911,14 +911,19 @@
     window.open('https://www.instagram.com/', '_blank');
   }
 
+  // ---------- Menu ☰ ----------
+
+  function abrirMenu() { $('menu').hidden = false; document.body.classList.add('travado'); }
+  function fecharMenu() { $('menu').hidden = true; if ($('perfil').hidden) document.body.classList.remove('travado'); }
+
   // ---------- Conta do Instagram ----------
 
   let igLogado = false;
   function mostrarContaIG(logado) {
     igLogado = logado;
-    $('igConta').hidden = false;
-    $('igTexto').textContent = logado ? 'Instagram: conta conectada ✓' : 'Alguns Reels só abrem com login.';
-    $('igEntrar').textContent = logado ? 'Sair' : 'Entrar no Instagram';
+    $('igChip').hidden = false;
+    $('igChip').textContent = logado ? 'Instagram conectado' : 'Entrar no Instagram';
+    $('igChip').classList.toggle('fora', !logado);
   }
 
   // ---------- Colar / compartilhar ----------
@@ -963,6 +968,9 @@
     $('link').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); buscar($('link').value); } });
     $('limpar').addEventListener('click', () => { porLink(''); $('link').focus(); });
     $('abrirTikTok').addEventListener('click', abrirTikTok);
+    $('abrirMenu').addEventListener('click', abrirMenu);
+    $('fecharMenu').addEventListener('click', fecharMenu);
+    $('menuFundo').addEventListener('click', fecharMenu);
     $('voltarPerfil').addEventListener('click', fecharPerfil);
     $('maisVideos').addEventListener('click', () => {
       if (perfilLista.length >= perfilMax) perfilMax += 60;
@@ -999,7 +1007,7 @@
 
     if (!nat) return;
     // Conta do Instagram (para Reels que só abrem com login).
-    $('igEntrar').addEventListener('click', () => { if (igLogado) { if (confirm('Sair da conta do Instagram neste app?')) nat.sairInstagram(); } else nat.entrarInstagram(); });
+    $('igChip').addEventListener('click', () => { if (igLogado) { if (confirm('Sair da conta do Instagram neste app?')) nat.sairInstagram(); } else nat.entrarInstagram(); });
     nat.addListener('instagram', (r) => mostrarContaIG(!!(r && r.logado)));
     if (nat.statusInstagram) nat.statusInstagram().then((r) => mostrarContaIG(!!(r && r.logado))).catch(() => {});
     // Número da versão no rodapé (para saber se o APK novo já foi instalado).
@@ -1023,7 +1031,8 @@
       appCap.addListener('backButton', async () => {
         // Tela de login do Instagram aberta: o voltar fecha ela primeiro.
         try { const r = await nat.fecharLogin(); if (r && r.fechou) return; } catch (e) {}
-        if (!$('folha').hidden) fecharFolha();
+        if (!$('menu').hidden) fecharMenu();
+        else if (!$('folha').hidden) fecharFolha();
         else if (!$('perfil').hidden) fecharPerfil();
         else appCap.exitApp();
       });
