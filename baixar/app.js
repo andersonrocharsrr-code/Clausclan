@@ -761,7 +761,7 @@
     ul.textContent = '';
     const emGrade = abaAtual !== 'audio';
     ul.classList.toggle('lista--grade', emGrade);
-    $('vazio').textContent = abaAtual === 'audio' ? 'Nenhuma música baixada ainda.' : abaAtual === 'foto' ? 'Nenhuma foto baixada ainda.' : 'Nenhum vídeo baixado ainda.';
+    $('vazio').textContent = abaAtual === 'audio' ? 'Nenhum áudio baixado ainda.' : abaAtual === 'foto' ? 'Nenhuma foto baixada ainda.' : 'Nenhum vídeo baixado ainda.';
     $('vazio').hidden = h.length > 0;
     $('limparHist').hidden = todos.length === 0;
     if (emGrade) { h.forEach((it) => ul.append(quadroHistorico(it))); return; }
