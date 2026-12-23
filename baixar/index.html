@@ -7,9 +7,12 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
+  <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
+  <div id="fundo" class="fundo" aria-hidden="true"><img id="fundoImg" alt=""></div>
+
   <header class="topo">
     <img class="topo__logo" src="icon.svg" alt="">
     <div>
@@ -18,32 +21,27 @@
     </div>
   </header>
 
+  <div class="redes-topo">
+    <button id="abrirTikTok" class="btn btn--pri" type="button">TikTok</button>
+    <button id="abrirInstagram" class="btn btn--ig" type="button">Instagram</button>
+  </div>
+
   <main>
     <div id="soNoApp" class="aviso" hidden>
       Este app funciona no celular Android.
       <a href="https://github.com/andersonrocharsrr-code/Clausclan/releases/download/baixar/baixar.apk">Baixar o APK</a>
     </div>
 
-    <section class="cartao">
-      <label class="rotulo" for="link">Link do vídeo</label>
-      <div class="linha-link">
-        <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="Cole o link do TikTok ou do Instagram">
-        <button id="limpar" class="btn-x" type="button" aria-label="Apagar o link" hidden>✕</button>
-      </div>
-      <div class="botoes">
+    <section class="cartao cartao--link">
+      <div class="linha-baixar">
+        <div class="linha-link">
+          <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="🔗 Cole o link do vídeo" aria-label="Link do vídeo">
+          <button id="limpar" class="btn-x" type="button" aria-label="Apagar o link" hidden>✕</button>
+        </div>
         <button id="colar" class="btn btn--verm" type="button">Baixar</button>
       </div>
-      <div class="botoes">
-        <button id="abrirTikTok" class="btn btn--pri" type="button">Abrir TikTok</button>
-        <button id="abrirInstagram" class="btn btn--ig" type="button">Abrir Instagram</button>
-      </div>
-      <p class="dica">Copie o link no TikTok ou no Instagram e toque em <b>Baixar</b> — o app reconhece sozinho de onde é. Também dá para usar <b>Compartilhar → Salva Vídeo</b>.</p>
+      <p class="dica">Copie o link no TikTok ou no Instagram e toque em <b>Baixar</b>. Também dá para usar <b>Compartilhar → Salva Vídeo</b>.</p>
       <p id="igConta" class="conta-ig" hidden><span class="marca m-ig"></span><span id="igTexto"></span> <button id="igEntrar" class="link-btn" type="button">Entrar no Instagram</button></p>
-    </section>
-
-    <section id="criadores" class="cartao criadores" hidden>
-      <h2 class="criadores__titulo">Criadores recentes</h2>
-      <div id="listaCriadores" class="criadores__lista"></div>
     </section>
 
     <span id="lugarEstado" hidden></span>
@@ -54,12 +52,13 @@
       <div class="video__topo">
         <img id="capa" class="video__capa" alt="">
         <div class="video__info">
+          <span id="rede" class="tag-rede"></span>
           <p id="autor" class="video__autor"></p>
           <p id="desc" class="video__desc"></p>
           <p id="detalhes" class="video__det"></p>
         </div>
       </div>
-      <div class="botoes botoes--col">
+      <div class="botoes botoes--grade">
         <button id="baixarVideo" class="btn btn--pri btn--grande" type="button">
           <span class="btn__ic">⬇</span><span><b id="rotVideo">Vídeo HD</b><small id="qualVideo">sem marca d'água</small></span>
         </button>
@@ -81,6 +80,11 @@
         <span id="prontoTexto"></span>
         <button id="abrirPronto" class="btn btn--sec btn--peq" type="button">▶ Abrir</button>
       </div>
+    </section>
+
+    <section id="criadores" class="cartao criadores" hidden>
+      <h2 class="criadores__titulo">Criadores recentes</h2>
+      <div id="listaCriadores" class="criadores__lista"></div>
     </section>
 
     <section class="historico">
@@ -127,6 +131,6 @@
   <script src="tiktok.js?v=7"></script>
   <script src="montar-video.js?v=2"></script>
   <script src="instagram.js?v=4"></script>
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>

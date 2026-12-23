@@ -76,6 +76,7 @@
     porLink(link);
     escolhido = null;
     $('resultado').hidden = true;
+    mostrarFundo('');
     $('pronto').hidden = true;
     info = null;
     travar(true);
@@ -181,8 +182,24 @@
     return { info: achou, link: 'https://www.instagram.com/p/' + cod + '/' };
   }
 
+  // Capa do vídeo, desfocada, no fundo do topo (só na tela principal).
+  function mostrarFundo(capa) {
+    if (capa) {
+      $('fundoImg').onerror = () => document.body.classList.remove('com-fundo');
+      $('fundoImg').src = capa;
+      document.body.classList.add('com-fundo');
+    }
+    else document.body.classList.remove('com-fundo');
+  }
+  function mostrarRede(rede) {
+    $('rede').textContent = rede === 'instagram' ? 'Instagram' : 'TikTok';
+    $('rede').className = 'tag-rede' + (rede === 'instagram' ? ' ig' : '');
+  }
+
   function mostrarVideo() {
     $('resultado').hidden = false;
+    mostrarRede(info.rede);
+    mostrarFundo(info.capa);
     $('capa').onerror = () => { $('capa').onerror = null; $('capa').src = 'icon.svg'; };
     $('capa').src = info.capa || 'icon.svg';
     $('autor').textContent = info.autor ? '@' + info.autor : (info.nome || 'TikTok');
@@ -829,6 +846,7 @@
     $('resultado').hidden = false;
     $('capa').src = v.capa || 'icon.svg';
     $('autor').textContent = '@' + perfilAtual;
+    mostrarRede('tiktok');
     $('desc').textContent = v.desc || '';
     const q = v.qualidade ? v.qualidade.replace(/^(\d+)p$/, (m, n) => (+n >= 1080 ? n + 'p Full HD' : +n >= 720 ? n + 'p HD' : m)) : 'HD';
     $('detalhes').textContent = q + (v.views ? ' · ▶ ' + v.views : '');
