@@ -107,8 +107,8 @@
     const d = r.data;
     const abs = (u) => (!u ? '' : /^https?:/.test(u) ? u : 'https://www.tikwm.com' + u);
     const versoes = [];
-    if (d.hdplay) versoes.push({ urls: [abs(d.hdplay)], altura: 1, largura: 0, bitrate: 2, codec: '', tamanho: +d.hd_size || 0, nome: 'hd' });
-    if (d.play) versoes.push({ urls: [abs(d.play)], altura: 0, largura: 0, bitrate: 1, codec: '', tamanho: +d.size || 0, nome: 'play' });
+    if (d.hdplay) versoes.push({ urls: [abs(d.hdplay)], altura: 1, largura: 0, semMedida: true, bitrate: 2, codec: '', tamanho: +d.hd_size || 0, nome: 'hd' });
+    if (d.play) versoes.push({ urls: [abs(d.play)], altura: 0, largura: 0, semMedida: true, bitrate: 1, codec: '', tamanho: +d.size || 0, nome: 'play' });
     const a = d.author || {};
     const mi = d.music_info || {};
     return {
@@ -131,7 +131,7 @@
   function qualidade(info) {
     const v = info && info.versoes && info.versoes[0];
     if (!v) return '';
-    if (info.fonte === 'tikwm') return 'HD';
+    if (info.fonte === 'tikwm') return v.nome === 'hd' ? 'Alta qualidade' : 'HD';
     const lado = Math.min(v.altura || 0, v.largura || v.altura || 0) || v.altura;
     if (!lado) return '';
     if (lado >= 1080) return lado + 'p Full HD';
@@ -148,7 +148,8 @@
   }
 
   // Lado menor da versão (1080 num vídeo 1080x1920; serve para vídeo em pé ou deitado).
-  function lado(v) { return Math.min(v.altura || 0, v.largura || v.altura || 0) || v.altura || 0; }
+  // O tikwm não informa a resolução (altura 1/0 só servem para a ordem): lado desconhecido = 0.
+  function lado(v) { if (v.semMedida) return 0; return Math.min(v.altura || 0, v.largura || v.altura || 0) || v.altura || 0; }
 
   // Melhor qualidade disponível (lado menor da melhor versão).
   function melhorLado(info) { return info.versoes.reduce((m, v) => Math.max(m, lado(v)), 0); }
@@ -159,6 +160,15 @@
     const lista = [];
     for (const v of info.versoes) if (lado(v) && lado(v) <= maxLado) for (const u of v.urls) if (!vistos.has(u)) { vistos.add(u); lista.push(u); }
     return lista;
+  }
+
+  // Endereços do botão HD (arquivo menor): no tikwm, o "play" normal; no TikTok, as versões até 720p.
+  function enderecosHD(info) {
+    if (info.fonte === 'tikwm') {
+      const v = info.versoes.find((x) => x.nome === 'play');
+      return v && info.versoes.length > 1 ? v.urls.slice() : [];
+    }
+    return melhorLado(info) >= 1080 ? enderecosAte(info, 1079) : [];
   }
 
   // Para o MP3: o som da melhor versão. As versões menores do TikTok vêm com o som em 33 kbps; as maiores
@@ -241,7 +251,7 @@
     return lista;
   }
 
-  const API = { lado, melhorLado, enderecosAte, lerEmbedPerfil, contagem, lerPerfil, juntarVideosPerfil, extrairLink, idDoLink, ehFoto, lerPagina, lerTikwm, qualidade, enderecosVideo, enderecosAudio, nomeArquivo };
+  const API = { lado, melhorLado, enderecosAte, enderecosHD, lerEmbedPerfil, contagem, lerPerfil, juntarVideosPerfil, extrairLink, idDoLink, ehFoto, lerPagina, lerTikwm, qualidade, enderecosVideo, enderecosAudio, nomeArquivo };
   if (typeof module === 'object' && module.exports) module.exports = API;
   raiz.TikTok = API;
 })(typeof window !== 'undefined' ? window : globalThis);

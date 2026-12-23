@@ -215,17 +215,25 @@
     // Post de fotos com música: o botão de vídeo monta o vídeo do jeito do post (fotos passando + música).
     const montavel = podeMontar(info);
     // Opções: Full HD (1080p, se o vídeo tiver) e HD (720p, arquivo menor); senão, uma só com a qualidade que houver.
-    const melhor = T.melhorLado(info);
-    const temHD = melhor >= 1080 && T.enderecosAte(info, 1079).length > 0;
-    const seloVideo = montavel ? 'VÍD' : melhor >= 1080 ? 'FHD' : melhor >= 720 || !melhor ? 'HD' : 'SD';
-    $('selo1').textContent = seloVideo;
-    $('rotVideo').textContent = montavel ? 'Vídeo' : melhor >= 1080 ? 'Full HD' : melhor >= 720 || !melhor ? 'HD' : 'Vídeo';
-    $('qualVideo').textContent = montavel ? 'fotos + música' : melhor ? melhor + 'p' : 'sem marca';
+    let melhor = T.melhorLado(info);
+    if (melhor < 144) melhor = 0; // medida que não é resolução de verdade: trata como desconhecida
+    const reserva = info.fonte === 'tikwm'; // veio pelo serviço reserva: sem resolução, mas com o arquivo original
+    const altaReserva = reserva && info.versoes.some((v) => v.nome === 'hd');
+    const temHD = T.enderecosHD(info).length > 0;
+    let selo, rot, sub;
+    if (montavel) { selo = 'VÍD'; rot = 'Vídeo'; sub = 'fotos + música'; }
+    else if (altaReserva) { selo = 'FHD'; rot = 'Original'; sub = 'alta qualidade'; }
+    else if (melhor >= 1080) { selo = 'FHD'; rot = 'Full HD'; sub = melhor + 'p'; }
+    else if (melhor >= 720 || !melhor) { selo = 'HD'; rot = 'HD'; sub = melhor ? melhor + 'p' : 'sem marca'; }
+    else { selo = 'SD'; rot = 'Vídeo'; sub = melhor + 'p'; }
+    $('selo1').textContent = selo;
+    $('rotVideo').textContent = rot;
+    $('qualVideo').textContent = sub;
     $('baixarVideo').hidden = !info.versoes.length && !montavel;
     $('baixarVideoHD').hidden = !temHD;
     if (temHD) {
       const hd = info.versoes.filter((v) => T.lado(v) && T.lado(v) <= 1079).reduce((m, v) => Math.max(m, T.lado(v)), 0);
-      $('qualVideoHD').textContent = hd + 'p';
+      $('qualVideoHD').textContent = hd ? hd + 'p' : 'arquivo menor';
     }
     $('baixarFotos').hidden = nFotos === 0;
     $('rotFotos').textContent = 'Baixar fotos';
@@ -292,7 +300,7 @@
         mostrarProgresso('Baixando vídeo e som…', null);
         tmp = await nat.juntarDash({ video: v0.urls[0], audio: v0.audio || '', nome, id: tarefaId });
       } else {
-        const enderecos = modo === 'hd' ? (i) => { const l = T.enderecosAte(i, 1079); return l.length ? l : T.enderecosVideo(i); } : T.enderecosVideo;
+        const enderecos = modo === 'hd' ? (i) => { const l = T.enderecosHD(i); return l.length ? l : T.enderecosVideo(i); } : T.enderecosVideo;
         tmp = await baixarTemp(enderecos, nome, 'Baixando vídeo…', 100, 0);
       }
       tmp = await volumeDoApp(tmp, nome);
