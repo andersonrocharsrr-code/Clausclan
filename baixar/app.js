@@ -914,7 +914,17 @@
   // ---------- Menu ☰ ----------
 
   function abrirMenu() { $('menu').hidden = false; document.body.classList.add('travado'); }
-  function fecharMenu() { $('menu').hidden = true; if ($('perfil').hidden) document.body.classList.remove('travado'); }
+  function fecharMenu() { $('menu').hidden = true; if ($('perfil').hidden && $('tutorial').hidden) document.body.classList.remove('travado'); }
+
+  // Tutorial "Como baixar" (abas TikTok / Instagram).
+  function abrirTutorial() { $('tutorial').hidden = false; $('tutorial').scrollTop = 0; document.body.classList.add('travado'); }
+  function fecharTutorial() { $('tutorial').hidden = true; if ($('perfil').hidden) document.body.classList.remove('travado'); }
+  function abaTutorial(rede) {
+    $('tutoTT').classList.toggle('on', rede === 'tt');
+    $('tutoIG').classList.toggle('on', rede === 'ig');
+    $('tutoPassosTT').hidden = rede !== 'tt';
+    $('tutoPassosIG').hidden = rede !== 'ig';
+  }
 
   // ---------- Conta do Instagram ----------
 
@@ -969,6 +979,12 @@
     $('limpar').addEventListener('click', () => { porLink(''); $('link').focus(); });
     $('abrirTikTok').addEventListener('click', abrirTikTok);
     $('abrirMenu').addEventListener('click', abrirMenu);
+    $('itemComoBaixar').addEventListener('click', () => { fecharMenu(); abrirTutorial(); });
+    $('voltarTutorial').addEventListener('click', fecharTutorial);
+    $('tutoTT').addEventListener('click', () => abaTutorial('tt'));
+    $('tutoIG').addEventListener('click', () => abaTutorial('ig'));
+    $('tutoAbrirTT').addEventListener('click', abrirTikTok);
+    $('tutoAbrirIG').addEventListener('click', abrirInstagram);
     $('fecharMenu').addEventListener('click', fecharMenu);
     $('menuFundo').addEventListener('click', fecharMenu);
     $('voltarPerfil').addEventListener('click', fecharPerfil);
@@ -1032,6 +1048,7 @@
         // Tela de login do Instagram aberta: o voltar fecha ela primeiro.
         try { const r = await nat.fecharLogin(); if (r && r.fechou) return; } catch (e) {}
         if (!$('menu').hidden) fecharMenu();
+        else if (!$('tutorial').hidden) fecharTutorial();
         else if (!$('folha').hidden) fecharFolha();
         else if (!$('perfil').hidden) fecharPerfil();
         else appCap.exitApp();

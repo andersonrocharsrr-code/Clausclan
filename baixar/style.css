@@ -268,3 +268,33 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .menu__secao li { margin-bottom: 8px; color: #cfd3e3; font-size: 14px; line-height: 1.45; }
 .menu__secao p { margin: 6px 0 0; color: var(--fraco); font-size: 13px; line-height: 1.45; }
 .topo__nome h1, .topo__nome .topo__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Menu: itens ---------- */
+.menu__item { display: flex; align-items: center; gap: 12px; width: 100%; background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 14px; color: var(--texto); font-size: 16px; font-weight: 600; text-align: left; }
+.menu__item:active { background: #1d2235; }
+.menu__ic { width: 30px; height: 30px; border-radius: 50%; background: rgba(139,92,246,.25); color: #c4b5fd; display: grid; place-items: center; font-weight: 800; }
+.menu__item span:nth-child(2) { flex: 1; }
+.menu__seta { color: var(--fraco); font-size: 22px; }
+
+/* ---------- Tutorial "Como baixar" ---------- */
+.tutorial { z-index: 45; }
+.tuto { max-width: 520px; margin: 0 auto; padding: 0 18px 30px; text-align: center; }
+.seg-tuto { display: flex; background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 4px; margin: 4px 0 8px; }
+.seg-tuto button { flex: 1; border: 0; background: none; color: var(--fraco); font-weight: 700; font-size: 15px; padding: 10px; border-radius: 10px; }
+.seg-tuto .on { background: var(--pri); color: #fff; }
+#tutoIG.on { background: linear-gradient(90deg, #f58529, #dd2a7b 55%, #8134af); }
+.tuto__passo { font-size: 17px; line-height: 1.45; margin: 20px 0 10px; }
+.tuto__passo em { font-style: normal; color: #fb7185; }
+.tuto__svg { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; }
+.tuto__bt { margin: 22px auto 0; width: 100%; max-width: 340px; background: var(--cartao); border: 1px solid var(--borda); color: var(--texto); padding: 16px; border-radius: 16px; }
+.tuto__bt--ig { border-color: rgba(221,42,123,.5); }
+.tuto__nota { color: var(--fraco); font-size: 13px; margin-top: 18px; }
+.tuto__pulso { transform-origin: center; transform-box: fill-box; animation: pulso 1.6s ease-out infinite; }
+.tuto__pulso--2 { animation-delay: .8s; }
+.tuto__dedo { animation: toque 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.tuto__dedo--2 { animation-delay: .8s; }
+.tuto__sobe { animation: sobe-folha 3.2s ease-out infinite; }
+@keyframes pulso { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+@keyframes toque { 0%, 100% { transform: translate(8px, 10px); opacity: .6; } 45%, 60% { transform: translate(0, 0); opacity: 1; } }
+@keyframes sobe-folha { 0% { transform: translateY(40px); opacity: 0; } 18%, 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tuto__pulso, .tuto__dedo, .tuto__sobe { animation: none; } }
