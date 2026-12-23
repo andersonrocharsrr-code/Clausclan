@@ -76,6 +76,7 @@
     porLink(link);
     escolhido = null;
     $('resultado').hidden = true;
+    mostrarFundo('');
     $('pronto').hidden = true;
     info = null;
     travar(true);
@@ -167,7 +168,7 @@
       }
     }
     if (!achou) {
-      if (login) throw new Error(igLogado ? 'O Instagram pediu login de novo. Toque em "Entrar no Instagram" aqui embaixo e confira se a conta está conectada.' : 'O Instagram pediu login para mostrar este vídeo. Toque em "Entrar no Instagram" aqui embaixo, entre na sua conta uma vez e tente de novo.');
+      if (login) throw new Error(igLogado ? 'O Instagram pediu login de novo. Toque em "Entrar no Instagram" lá em cima e confira se a conta está conectada.' : 'O Instagram pediu login para mostrar este vídeo. Toque em "Entrar no Instagram" lá em cima, entre na sua conta uma vez e tente de novo.');
       if (semRede) throw new Error('Sem internet ou o Instagram não respondeu. Tente de novo.');
       throw new Error('O Instagram não mostrou este vídeo. Ele pode ser de perfil privado ou ter saído do ar.');
     }
@@ -175,14 +176,30 @@
     // baixar a foto calado.
     if (achou.foto && !achou.musica && (achou.fotos || []).length <= 1) {
       achou.aviso = login || !igLogado
-        ? 'Só achei a capa deste post. Se for um Reels (vídeo), o Instagram só mostra para quem está logado: toque em "Entrar no Instagram" aqui embaixo, entre na sua conta uma vez e tente de novo.'
+        ? 'Só achei a capa deste post. Se for um Reels (vídeo), o Instagram só mostra para quem está logado: toque em "Entrar no Instagram" lá em cima, entre na sua conta uma vez e tente de novo.'
         : 'Só achei a capa deste post. Se for um vídeo, tente de novo daqui a pouco.';
     }
     return { info: achou, link: 'https://www.instagram.com/p/' + cod + '/' };
   }
 
+  // Capa do vídeo, desfocada, no fundo do topo (só na tela principal).
+  function mostrarFundo(capa) {
+    if (capa) {
+      $('fundoImg').onerror = () => document.body.classList.remove('com-fundo');
+      $('fundoImg').src = capa;
+      document.body.classList.add('com-fundo');
+    }
+    else document.body.classList.remove('com-fundo');
+  }
+  function mostrarRede(rede) {
+    $('rede').textContent = rede === 'instagram' ? 'Instagram' : 'TikTok';
+    $('rede').className = 'tag-rede' + (rede === 'instagram' ? ' ig' : '');
+  }
+
   function mostrarVideo() {
     $('resultado').hidden = false;
+    mostrarRede(info.rede);
+    mostrarFundo(info.capa);
     $('capa').onerror = () => { $('capa').onerror = null; $('capa').src = 'icon.svg'; };
     $('capa').src = info.capa || 'icon.svg';
     $('autor').textContent = info.autor ? '@' + info.autor : (info.nome || 'TikTok');
@@ -412,13 +429,13 @@
   // Se não der (celular sem o recurso), salva o arquivo como veio.
   async function volumeDoApp(tmp, nome) {
     try {
-      mostrarProgresso('Ajustando o volume…', null);
+      // Sem aviso na tela: o ajuste do volume é feito em silêncio (fica só o progresso do download).
       const blob = await (await fetch(Cap.convertFileSrc(tmp.caminho))).blob();
       const vol = await import('./volume.js');
       const m = await vol.medir(await blob.arrayBuffer());
       const g = vol.ganhoDb(m, info.loudness);
       if (!g) return tmp;
-      const novo = await vol.aplicarGanho(blob, g, (p) => mostrarProgresso('Ajustando o volume… ' + Math.round(p * 100) + '%', p * 100));
+      const novo = await vol.aplicarGanho(blob, g);
       const bytes = new Uint8Array(await novo.arrayBuffer());
       const PEDACO = 768 * 1024;
       let caminho = null;
@@ -453,10 +470,7 @@
     try {
       const vol = await import('./volume.js');
       const g = vol.ganhoDb(vol.medirCanais(canais), info.loudness);
-      if (g) {
-        const f = Math.pow(10, g / 20);
-        for (const d of canais) for (let i = 0; i < d.length; i++) { const v = d[i] * f; d[i] = v > 1 ? 1 : v < -1 ? -1 : v; }
-      }
+      if (g) vol.criarLimitador(audio.sampleRate)(canais, Math.pow(10, g / 20));
     } catch (e) { console.warn('Volume do MP3 não ajustado', e); }
     const partes = await new Promise((ok, falha) => {
       const w = new Worker('mp3-worker.js');
@@ -832,6 +846,7 @@
     $('resultado').hidden = false;
     $('capa').src = v.capa || 'icon.svg';
     $('autor').textContent = '@' + perfilAtual;
+    mostrarRede('tiktok');
     $('desc').textContent = v.desc || '';
     const q = v.qualidade ? v.qualidade.replace(/^(\d+)p$/, (m, n) => (+n >= 1080 ? n + 'p Full HD' : +n >= 720 ? n + 'p HD' : m)) : 'HD';
     $('detalhes').textContent = q + (v.views ? ' · ▶ ' + v.views : '');
@@ -896,14 +911,29 @@
     window.open('https://www.instagram.com/', '_blank');
   }
 
+  // ---------- Menu ☰ ----------
+
+  function abrirMenu() { $('menu').hidden = false; document.body.classList.add('travado'); }
+  function fecharMenu() { $('menu').hidden = true; if ($('perfil').hidden && $('tutorial').hidden) document.body.classList.remove('travado'); }
+
+  // Tutorial "Como baixar" (abas TikTok / Instagram).
+  function abrirTutorial() { $('tutorial').hidden = false; $('tutorial').scrollTop = 0; document.body.classList.add('travado'); }
+  function fecharTutorial() { $('tutorial').hidden = true; if ($('perfil').hidden) document.body.classList.remove('travado'); }
+  function abaTutorial(rede) {
+    $('tutoTT').classList.toggle('on', rede === 'tt');
+    $('tutoIG').classList.toggle('on', rede === 'ig');
+    $('tutoPassosTT').hidden = rede !== 'tt';
+    $('tutoPassosIG').hidden = rede !== 'ig';
+  }
+
   // ---------- Conta do Instagram ----------
 
   let igLogado = false;
   function mostrarContaIG(logado) {
     igLogado = logado;
-    $('igConta').hidden = false;
-    $('igTexto').textContent = logado ? 'Instagram: conta conectada ✓' : 'Alguns Reels só abrem com login.';
-    $('igEntrar').textContent = logado ? 'Sair' : 'Entrar no Instagram';
+    $('igChip').hidden = false;
+    $('igChip').textContent = logado ? 'Instagram conectado' : 'Entrar no Instagram';
+    $('igChip').classList.toggle('fora', !logado);
   }
 
   // ---------- Colar / compartilhar ----------
@@ -948,6 +978,15 @@
     $('link').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); buscar($('link').value); } });
     $('limpar').addEventListener('click', () => { porLink(''); $('link').focus(); });
     $('abrirTikTok').addEventListener('click', abrirTikTok);
+    $('abrirMenu').addEventListener('click', abrirMenu);
+    $('itemComoBaixar').addEventListener('click', () => { fecharMenu(); abrirTutorial(); });
+    $('voltarTutorial').addEventListener('click', fecharTutorial);
+    $('tutoTT').addEventListener('click', () => abaTutorial('tt'));
+    $('tutoIG').addEventListener('click', () => abaTutorial('ig'));
+    $('tutoAbrirTT').addEventListener('click', abrirTikTok);
+    $('tutoAbrirIG').addEventListener('click', abrirInstagram);
+    $('fecharMenu').addEventListener('click', fecharMenu);
+    $('menuFundo').addEventListener('click', fecharMenu);
     $('voltarPerfil').addEventListener('click', fecharPerfil);
     $('maisVideos').addEventListener('click', () => {
       if (perfilLista.length >= perfilMax) perfilMax += 60;
@@ -984,7 +1023,7 @@
 
     if (!nat) return;
     // Conta do Instagram (para Reels que só abrem com login).
-    $('igEntrar').addEventListener('click', () => { if (igLogado) { if (confirm('Sair da conta do Instagram neste app?')) nat.sairInstagram(); } else nat.entrarInstagram(); });
+    $('igChip').addEventListener('click', () => { if (igLogado) { if (confirm('Sair da conta do Instagram neste app?')) nat.sairInstagram(); } else nat.entrarInstagram(); });
     nat.addListener('instagram', (r) => mostrarContaIG(!!(r && r.logado)));
     if (nat.statusInstagram) nat.statusInstagram().then((r) => mostrarContaIG(!!(r && r.logado))).catch(() => {});
     // Número da versão no rodapé (para saber se o APK novo já foi instalado).
@@ -1008,7 +1047,9 @@
       appCap.addListener('backButton', async () => {
         // Tela de login do Instagram aberta: o voltar fecha ela primeiro.
         try { const r = await nat.fecharLogin(); if (r && r.fechou) return; } catch (e) {}
-        if (!$('folha').hidden) fecharFolha();
+        if (!$('menu').hidden) fecharMenu();
+        else if (!$('tutorial').hidden) fecharTutorial();
+        else if (!$('folha').hidden) fecharFolha();
         else if (!$('perfil').hidden) fecharPerfil();
         else appCap.exitApp();
       });

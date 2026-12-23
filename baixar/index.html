@@ -7,16 +7,25 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
+  <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
+  <div id="fundo" class="fundo" aria-hidden="true"><img id="fundoImg" alt=""></div>
+
   <header class="topo">
-    <img class="topo__logo" src="icon.svg" alt="">
-    <div>
+    <button id="abrirMenu" class="menu-btn" type="button" aria-label="Menu">☰</button>
+    <div class="topo__nome">
       <h1>Salva Vídeo</h1>
-      <p class="topo__sub">TikTok e Instagram em HD, sem marca</p>
+      <p class="topo__sub">TikTok e Instagram</p>
     </div>
+    <button id="igChip" class="ig-chip" type="button" hidden></button>
   </header>
+
+  <div class="redes-topo">
+    <button id="abrirTikTok" class="btn btn--pri" type="button">TikTok</button>
+    <button id="abrirInstagram" class="btn btn--ig" type="button">Instagram</button>
+  </div>
 
   <main>
     <div id="soNoApp" class="aviso" hidden>
@@ -24,26 +33,14 @@
       <a href="https://github.com/andersonrocharsrr-code/Clausclan/releases/download/baixar/baixar.apk">Baixar o APK</a>
     </div>
 
-    <section class="cartao">
-      <label class="rotulo" for="link">Link do vídeo</label>
-      <div class="linha-link">
-        <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="Cole o link do TikTok ou do Instagram">
-        <button id="limpar" class="btn-x" type="button" aria-label="Apagar o link" hidden>✕</button>
-      </div>
-      <div class="botoes">
+    <section class="cartao cartao--link">
+      <div class="linha-baixar">
+        <div class="linha-link">
+          <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="🔗 Cole o link do vídeo" aria-label="Link do vídeo">
+          <button id="limpar" class="btn-x" type="button" aria-label="Apagar o link" hidden>✕</button>
+        </div>
         <button id="colar" class="btn btn--verm" type="button">Baixar</button>
       </div>
-      <div class="botoes">
-        <button id="abrirTikTok" class="btn btn--pri" type="button">Abrir TikTok</button>
-        <button id="abrirInstagram" class="btn btn--ig" type="button">Abrir Instagram</button>
-      </div>
-      <p class="dica">Copie o link no TikTok ou no Instagram e toque em <b>Baixar</b> — o app reconhece sozinho de onde é. Também dá para usar <b>Compartilhar → Salva Vídeo</b>.</p>
-      <p id="igConta" class="conta-ig" hidden><span class="marca m-ig"></span><span id="igTexto"></span> <button id="igEntrar" class="link-btn" type="button">Entrar no Instagram</button></p>
-    </section>
-
-    <section id="criadores" class="cartao criadores" hidden>
-      <h2 class="criadores__titulo">Criadores recentes</h2>
-      <div id="listaCriadores" class="criadores__lista"></div>
     </section>
 
     <span id="lugarEstado" hidden></span>
@@ -54,12 +51,13 @@
       <div class="video__topo">
         <img id="capa" class="video__capa" alt="">
         <div class="video__info">
+          <span id="rede" class="tag-rede"></span>
           <p id="autor" class="video__autor"></p>
           <p id="desc" class="video__desc"></p>
           <p id="detalhes" class="video__det"></p>
         </div>
       </div>
-      <div class="botoes botoes--col">
+      <div class="botoes botoes--grade">
         <button id="baixarVideo" class="btn btn--pri btn--grande" type="button">
           <span class="btn__ic">⬇</span><span><b id="rotVideo">Vídeo HD</b><small id="qualVideo">sem marca d'água</small></span>
         </button>
@@ -81,6 +79,11 @@
         <span id="prontoTexto"></span>
         <button id="abrirPronto" class="btn btn--sec btn--peq" type="button">▶ Abrir</button>
       </div>
+    </section>
+
+    <section id="criadores" class="cartao criadores" hidden>
+      <h2 class="criadores__titulo">Criadores recentes</h2>
+      <div id="listaCriadores" class="criadores__lista"></div>
     </section>
 
     <section class="historico">
@@ -113,6 +116,101 @@
     <button id="maisVideos" class="btn btn--sec perfil__mais" type="button" hidden>Carregar mais vídeos</button>
   </section>
 
+  <!-- Tutorial "Como baixar" (aberto pelo menu ☰): desenhos próprios, animados -->
+  <section id="tutorial" class="perfil tutorial" hidden aria-label="Como baixar">
+    <header class="perfil__topo">
+      <button id="voltarTutorial" class="perfil__voltar" type="button" aria-label="Voltar">‹</button>
+      <div class="perfil__nomes"><b>Como baixar</b></div>
+    </header>
+    <div class="tuto">
+      <div class="seg-tuto" role="tablist">
+        <button id="tutoTT" class="on" type="button" role="tab">TikTok</button>
+        <button id="tutoIG" type="button" role="tab">Instagram</button>
+      </div>
+      <div id="tutoPassosTT">
+        <p class="tuto__passo">1. Abra o TikTok e toque em <em>"Compartilhar"</em> no vídeo</p>
+        <div class="tuto__tela">
+          <img src="tutorial/tiktok.jpg" alt="Vídeo aberto no TikTok">
+          <svg viewBox="0 0 600 543" class="tuto__sobre" aria-hidden="true">
+            <circle class="tuto__pulso" cx="553" cy="302" r="36" fill="none" stroke="#fff" stroke-width="5"/>
+            <circle class="tuto__dedo" cx="566" cy="324" r="17" fill="#ffffffcc"/>
+          </svg>
+        </div>
+        <p class="tuto__passo">2. Toque em <em>"Copiar link"</em> e depois abra o <em>"Salva Vídeo"</em></p>
+        <div class="tuto__tela">
+          <img src="tutorial/tiktok.jpg" alt="Menu Compartilhar do TikTok com Copiar Link">
+          <svg viewBox="0 0 600 543" class="tuto__sobre" aria-hidden="true" font-family="system-ui">
+            <rect width="600" height="543" fill="#000" opacity=".55"/>
+            <g class="tuto__sobe">
+              <rect x="0" y="184" width="600" height="40" rx="22" fill="#fff"/>
+              <rect x="270" y="192" width="60" height="6" rx="3" fill="#d4d6de"/>
+              <image href="tutorial/compartilhar.jpg" x="0" y="201" width="600" height="342" preserveAspectRatio="none"/>
+            </g>
+            <circle class="tuto__pulso tuto__pulso--2" cx="64" cy="281" r="46" fill="none" stroke="#2563eb" stroke-width="5"/>
+            <circle class="tuto__dedo tuto__dedo--2" cx="80" cy="302" r="17" fill="#0b0d14aa"/>
+          </svg>
+        </div>
+        <p class="tuto__passo">3. Toque em <em>"Baixar"</em>: o app cola o link e mostra o vídeo</p>
+        <button id="tutoAbrirTT" class="btn tuto__bt" type="button">Abrir TikTok e copiar link</button>
+      </div>
+      <div id="tutoPassosIG" hidden>
+        <p class="tuto__passo">1. Abra o Instagram e toque em <em>"Compartilhar"</em> (o aviãozinho) no Reels</p>
+        <svg viewBox="0 0 300 250" class="tuto__svg" role="img" aria-label="Vídeo com o botão Compartilhar em destaque">
+  <defs><linearGradient id="gig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4c3a7a"/><stop offset="1" stop-color="#1b2338"/></linearGradient>
+  <clipPath id="cig"><rect x="40" y="6" width="220" height="238" rx="18"/></clipPath></defs>
+  <g clip-path="url(#cig)">
+    <rect x="40" y="6" width="220" height="238" fill="url(#gig)"/>
+    <circle cx="150" cy="80" r="46" fill="#f59e0b" opacity=".25"/>
+    <g fill="#0b0d14" opacity=".75"><circle cx="110" cy="112" r="14"/><rect x="96" y="128" width="28" height="60" rx="12"/><circle cx="160" cy="104" r="15"/><rect x="145" y="121" width="30" height="66" rx="12"/></g>
+    <rect x="54" y="192" width="120" height="8" rx="4" fill="#fff" opacity=".85"/><rect x="54" y="206" width="90" height="6" rx="3" fill="#fff" opacity=".5"/>
+    <g transform="translate(-28 0)">
+    <g fill="#fff" opacity=".9"><path d="M254 74 c-6 -8 -18 -2 -10 8 l10 10 l10 -10 c8 -10 -4 -16 -10 -8z"/><rect x="244" y="110" width="20" height="16" rx="5"/></g>
+    <path d="M248 164 l34 -12 l-12 32 l-5 -13 z M265 171 l17 -19" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <rect x="40" y="224" width="220" height="20" fill="#000" opacity=".55"/>
+  </g>
+  <circle class="tuto__pulso" cx="238" cy="166" r="24" fill="none" stroke="#fff" stroke-width="3"/>
+  <circle class="tuto__dedo" cx="246" cy="180" r="11" fill="#ffffffcc"/>
+</svg>
+        <p class="tuto__passo">2. Toque em <em>"Copiar link"</em> e depois abra o <em>"Salva Vídeo"</em></p>
+        <svg viewBox="0 0 300 250" class="tuto__svg" role="img" aria-label="Menu de compartilhar com Copiar link em destaque">
+  <rect x="40" y="6" width="220" height="238" rx="18" fill="#2a2f45"/>
+  <rect x="40" y="96" width="220" height="148" rx="18" fill="#f3f4f8" class="tuto__sobe"/>
+  <g class="tuto__sobe">
+    <rect x="130" y="104" width="40" height="5" rx="3" fill="#c9ccd6"/>
+    <text x="150" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#2a2f45" font-family="system-ui">Compartilhar</text>
+    <g font-size="8.5" fill="#55597a" font-family="system-ui" text-anchor="middle">
+      <circle cx="68" cy="160" r="17" fill="#3b82f6"/><g fill="none" stroke="#fff" stroke-width="2.6"><rect x="58" y="154" width="13" height="8" rx="4" transform="rotate(-40 64 158)"/><rect x="65" y="158" width="13" height="8" rx="4" transform="rotate(-40 72 162)"/></g>
+      <text x="68" y="192">Copiar link</text>
+      <circle cx="122" cy="160" r="17" fill="#22c55e"/><text x="122" y="192">Mensagem</text>
+      <circle cx="176" cy="160" r="17" fill="#f97316"/><text x="176" y="192">SMS</text>
+      <circle cx="230" cy="160" r="17" fill="#a78bfa"/><text x="230" y="192">Mais</text>
+      <rect x="60" y="208" width="180" height="22" rx="11" fill="#e4e6ee"/><text x="150" y="223">Salva Vídeo também aparece aqui</text>
+    </g>
+  </g>
+  <circle class="tuto__pulso tuto__pulso--2" cx="68" cy="160" r="24" fill="none" stroke="#3b82f6" stroke-width="3"/>
+  <circle class="tuto__dedo tuto__dedo--2" cx="78" cy="172" r="11" fill="#0b0d14aa"/>
+</svg>
+        <p class="tuto__passo">3. Toque em <em>"Baixar"</em>. Se o vídeo pedir login, toque em <em>"Entrar no Instagram"</em> lá em cima</p>
+        <button id="tutoAbrirIG" class="btn tuto__bt tuto__bt--ig" type="button">Abrir Instagram e copiar link</button>
+      </div>
+      <p class="tuto__nota">Os arquivos vão para a galeria: Filmes, Música e Imagens › Salva Vídeo.</p>
+    </div>
+  </section>
+
+  <!-- Menu ☰ (lateral): como baixar; depois, outras informações -->
+  <div id="menu" class="menu" hidden>
+    <div class="menu__fundo" id="menuFundo"></div>
+    <nav class="menu__caixa" aria-label="Menu">
+      <div class="menu__topo">
+        <img src="icon.svg" alt="" class="menu__logo">
+        <b>Salva Vídeo</b>
+        <button id="fecharMenu" class="menu__x" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <button id="itemComoBaixar" class="menu__item" type="button"><span class="menu__ic">?</span><span>Como baixar</span><span class="menu__seta">›</span></button>
+    </nav>
+  </div>
+
   <div id="folha" class="folha" hidden>
     <div class="folha__fundo" id="folhaFundo"></div>
     <div class="folha__caixa" role="dialog" aria-label="Baixar vídeo">
@@ -127,6 +225,6 @@
   <script src="tiktok.js?v=7"></script>
   <script src="montar-video.js?v=2"></script>
   <script src="instagram.js?v=4"></script>
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>
