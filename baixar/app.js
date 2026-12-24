@@ -1571,8 +1571,29 @@
 
   // ---------- Menu ☰ ----------
 
-  function abrirMenu() { $('menu').hidden = false; document.body.classList.add('travado'); }
-  function fecharMenu() { $('menu').hidden = true; if ($('perfil').hidden && $('tutorial').hidden) document.body.classList.remove('travado'); }
+  // O menu desliza para dentro e para fora (as classes ligam a transição do CSS).
+  let menuSaida = null;
+  function abrirMenu() {
+    const m = $('menu');
+    clearTimeout(menuSaida);
+    m.classList.remove('menu--saindo');
+    m.hidden = false;
+    document.body.classList.add('travado');
+    void m.offsetWidth; // começa da posição fechada antes de deslizar
+    m.classList.add('menu--aberto');
+  }
+  function fecharMenu() {
+    const m = $('menu');
+    if (m.hidden || !m.classList.contains('menu--aberto')) return;
+    m.classList.add('menu--saindo');
+    m.classList.remove('menu--aberto');
+    clearTimeout(menuSaida);
+    menuSaida = setTimeout(() => {
+      m.hidden = true;
+      m.classList.remove('menu--saindo');
+      if ($('perfil').hidden && $('tutorial').hidden) document.body.classList.remove('travado');
+    }, 280);
+  }
 
   // Tutorial "Como baixar" (abas TikTok / Instagram).
   function abrirTutorial() { $('tutorial').hidden = false; $('tutorial').scrollTop = 0; document.body.classList.add('travado'); }
