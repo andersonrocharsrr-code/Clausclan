@@ -7,7 +7,7 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
   <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
@@ -110,6 +110,19 @@
     </section>
     <p id="versao" class="versao"></p>
   </main>
+
+  <!-- Barra flutuante do áudio que está tocando (some na lista de áudios, onde o cartão já mostra) -->
+  <div id="miniSom" class="mini-som" aria-label="Áudio tocando">
+    <button id="miniInfo" class="mini-som__info" type="button" aria-label="Ver a lista de áudios">
+      <span class="mini-som__arte"><img id="miniCapa" alt=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5v3M6.5 7.5v9M10 4.5v15M13.5 8v8M17 6v12M20.5 10v4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+      <span class="mini-som__txt"><b id="miniTitulo"></b><small id="miniAutor"></small></span>
+    </button>
+    <button id="miniAnt" class="mini-som__bt" type="button" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 5.5v13L9 12z" fill="currentColor"/></svg></button>
+    <button id="miniPlay" class="mini-som__bt mini-som__play" type="button" aria-label="Pausar"></button>
+    <button id="miniProx" class="mini-som__bt" type="button" aria-label="Próximo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 5.5v13L15 12z" fill="currentColor"/></svg></button>
+    <button id="miniFechar" class="mini-som__bt mini-som__x" type="button" aria-label="Parar e fechar">✕</button>
+    <i class="mini-som__prog" aria-hidden="true"></i>
+  </div>
 
   <!-- Barra de baixo: Início e Downloads -->
   <nav class="barra" aria-label="Telas">
@@ -281,6 +294,6 @@
   <script src="tiktok.js?v=12"></script>
   <script src="montar-video.js?v=3"></script>
   <script src="instagram.js?v=4"></script>
-  <script src="app.js?v=44"></script>
+  <script src="app.js?v=45"></script>
 </body>
 </html>
