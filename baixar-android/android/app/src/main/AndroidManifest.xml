@@ -52,7 +52,6 @@
     <!-- Tocar o áudio do histórico com o app fechado, com o controle na notificação. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Só Android 9 ou mais antigo: gravar o vídeo/MP3 na memória do celular.
          Do Android 10 em diante o app grava na galeria sem pedir nada. -->

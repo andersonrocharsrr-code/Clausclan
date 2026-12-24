@@ -1,8 +1,6 @@
 package io.github.andersonrocharsrr_code.baixar;
 
-import android.Manifest;
 import android.content.ComponentName;
-import android.os.Build;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,10 +16,7 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.io.File;
 import java.util.ArrayList;
@@ -32,10 +27,7 @@ import org.json.JSONObject;
  * Ponte entre a tela (app.js) e o TocadorService. A tela manda a fila de áudios do histórico e os comandos;
  * o plugin avisa a tela (evento "estado") do que está tocando, inclusive quando o comando veio da notificação.
  */
-@CapacitorPlugin(
-    name = "Tocador",
-    permissions = { @Permission(alias = "notificacoes", strings = { Manifest.permission.POST_NOTIFICATIONS }) }
-)
+@CapacitorPlugin(name = "Tocador")
 public class TocadorPlugin extends Plugin {
 
     private ListenableFuture<MediaController> futuro;
@@ -109,40 +101,8 @@ public class TocadorPlugin extends Plugin {
         return Uri.parse(s);
     }
 
-    /** Ondas (alturas 0..1) de um áudio, calculadas pela tela a partir do som; aparecem na notificação. */
-    @PluginMethod
-    public void ondas(PluginCall call) {
-        guardarOnda(call.getString("id", ""), call.getArray("picos"));
-        call.resolve();
-    }
-
-    private static void guardarOnda(String id, org.json.JSONArray picos) {
-        if (id == null || id.isEmpty() || picos == null || picos.length() == 0) return;
-        float[] v = new float[picos.length()];
-        for (int i = 0; i < v.length; i++) v[i] = (float) picos.optDouble(i, 0.3);
-        TocadorService.ONDAS.put(id, v);
-    }
-
-    // Android 13+: a notificação desenhada pelo app precisa da permissão de notificações (pede uma vez só).
     @PluginMethod
     public void tocar(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notificacoes") != PermissionState.GRANTED) {
-            android.content.SharedPreferences pr = getContext().getSharedPreferences("baixador", android.content.Context.MODE_PRIVATE);
-            if (!pr.getBoolean("pediuNotif", false)) {
-                pr.edit().putBoolean("pediuNotif", true).apply();
-                requestPermissionForAlias("notificacoes", call, "depoisDaPermissao");
-                return;
-            }
-        }
-        fazerTocar(call);
-    }
-
-    @PermissionCallback
-    private void depoisDaPermissao(PluginCall call) {
-        fazerTocar(call); // toca de qualquer jeito; sem a permissão só não aparece a notificação
-    }
-
-    private void fazerTocar(PluginCall call) {
         JSArray lista = call.getArray("lista");
         int indice = call.getInt("indice", 0);
         List<MediaItem> itens = new ArrayList<>();
@@ -153,9 +113,6 @@ public class TocadorPlugin extends Plugin {
                     .setTitle(o.optString("titulo", "Áudio"))
                     .setArtist(o.optString("autor", ""))
                     .setAlbumTitle("Salva Vídeo");
-                String idItem = o.optString("id", String.valueOf(i));
-                org.json.JSONArray onda = o.optJSONArray("onda");
-                if (onda != null) guardarOnda(idItem, onda);
                 String capa = o.optString("capa", "");
                 if (capa.startsWith("data:")) {
                     int v = capa.indexOf(',');

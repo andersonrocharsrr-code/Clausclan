@@ -847,11 +847,14 @@
       const fim = (v) => { if (!feito) { feito = true; ok(v); } };
       img.onload = () => {
         try {
-          const L = 320, c = document.createElement('canvas');
-          c.width = L; c.height = L;
-          const e = Math.max(L / img.naturalWidth, L / img.naturalHeight);
-          c.getContext('2d').drawImage(img, (L - img.naturalWidth * e) / 2, (L - img.naturalHeight * e) / 2, img.naturalWidth * e, img.naturalHeight * e);
-          fim(c.toDataURL('image/jpeg', 0.82));
+          // Inteira e em boa resolução: o tocador do celular usa a capa de fundo do cartão.
+          const e = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * e); c.height = Math.round(img.naturalHeight * e);
+          const g = c.getContext('2d');
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(img, 0, 0, c.width, c.height);
+          fim(c.toDataURL('image/jpeg', 0.88));
         } catch (x) { fim(/^https?:/.test(img.src) ? img.src : ''); }
       };
       img.onerror = () => { if (!it.temCapa) fim(''); };
@@ -870,8 +873,7 @@
     if (tocNat) {
       try {
         const capas = await Promise.all(fila.map(capaParaNotificacao));
-        const ondas = lerOndas();
-        await tocNat.tocar({ indice: ind, lista: fila.map((x, k) => ({ id: String(x.quando), uri: x.uri, titulo: tituloDoAudio(x), autor: x.autor ? '@' + x.autor : 'Salva Vídeo', capa: capas[k], onda: ondas[x.quando] || null })) });
+        await tocNat.tocar({ indice: ind, lista: fila.map((x, k) => ({ id: String(x.quando), uri: x.uri, titulo: tituloDoAudio(x), autor: x.autor ? '@' + x.autor : 'Salva Vídeo', capa: capas[k] })) });
       } catch (e) { estado('Não consegui tocar aqui. Toque no meio do cartão para abrir no celular.', 'erro'); som.q = 0; somMudou(); }
     } else {
       audioWeb.src = Cap && Cap.convertFileSrc ? Cap.convertFileSrc(it.uri) : it.uri;
@@ -891,7 +893,6 @@
         if (lerOndas()[x.quando]) continue;
         let picos = null;
         try { picos = await calcularOnda(x); } catch (e) { continue; }
-        if (tocNat) tocNat.ondas({ id: String(x.quando), picos }).catch(() => {});
         const li = document.querySelector('.audio-item[data-q="' + x.quando + '"] .audio-cartao__onda');
         if (li) { const d = ondaDoAudio(x.quando, picos); li.innerHTML = d + '<span class="audio-cartao__cheia">' + d + '</span>'; }
       }
