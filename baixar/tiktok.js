@@ -95,7 +95,9 @@
         largura: +im.imageWidth || 0,
         altura: +im.imageHeight || 0
       })).filter((f) => f.urls.length),
-      versoes: ordenar(versoes),
+      // Post de fotos: o "vídeo" que o TikTok entrega é só a música (o celular diz "formato não compatível" se
+      // salvar como .mp4). Sem versões de vídeo, o app monta o vídeo de verdade: fotos passando + música.
+      versoes: fotos.length ? [] : ordenar(versoes),
       musica: mus.playUrl ? { url: mus.playUrl, titulo: mus.title || '', autor: mus.authorName || '' } : null
     };
   }
@@ -122,7 +124,7 @@
       duracao: +d.duration || 0,
       foto: Array.isArray(d.images) && d.images.length > 0,
       fotos: (Array.isArray(d.images) ? d.images : []).filter(Boolean).map((u) => ({ urls: [abs(u)], largura: 0, altura: 0 })),
-      versoes: ordenar(versoes),
+      versoes: Array.isArray(d.images) && d.images.length ? [] : ordenar(versoes), // post de fotos: "play" é só a música
       musica: d.music ? { url: abs(d.music), titulo: mi.title || '', autor: mi.author || '' } : null
     };
   }
