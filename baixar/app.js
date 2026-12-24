@@ -665,6 +665,37 @@
     desenharCriadores();
   }
 
+  // Vídeos salvos pelo "Baixar rápido" do Compartilhar (sem abrir o app): entram no Histórico, com a capa do post.
+  async function puxarRapidos() {
+    if (!nat || !nat.rapidos) return;
+    let lista = [];
+    try { lista = (await nat.rapidos()).lista || []; } catch (e) { return; }
+    lista.sort((a, b) => a.quando - b.quando);
+    for (const it of lista) {
+      if (!it || !it.uri) continue;
+      if (it.autor) guardarCriador(it.autor, { nome: it.nome, avatar: it.avatar });
+      guardarHistorico({
+        tipo: 'mp4', uri: it.uri, mime: 'video/mp4', rede: 'tiktok', id: it.id, autor: it.autor || '', nome: it.nome || '',
+        desc: it.desc || '', quando: it.quando, tamanho: it.tamanho || 0, qtd: 0, capa: it.capa || '', avatar: it.avatar || ''
+      });
+    }
+    for (const it of lista) {
+      if (!it || !it.uri || !it.capa) continue;
+      try {
+        const c = await nat.baixar({ urls: [it.capa], nome: 'capa_' + (it.id || 'x') + '.jpg', id: 'c' + it.quando });
+        const mini = await miniatura(c.caminho, 'foto');
+        if (!mini) continue;
+        await capaBD('gravar', String(it.quando), mini);
+        const h = lerHistorico();
+        const x = h.find((y) => y.quando === it.quando && y.uri === it.uri);
+        if (!x) continue;
+        x.temCapa = true;
+        try { localStorage.setItem(HIST, JSON.stringify(h)); } catch (e) {}
+        desenharHistorico();
+      } catch (e) {}
+    }
+  }
+
   // ---------- Barra de baixo: Início / Downloads ----------
   function irPara(tela) {
     const dl = tela === 'downloads';
@@ -1842,7 +1873,7 @@
       desenharCriadores();
     });
 
-    if (!nat) return;
+    if (!nat) { $('chaveRapido').closest('label').hidden = true; return; }
     // Conta do Instagram (para Reels que só abrem com login).
     $('igChip').addEventListener('click', () => { if (igLogado) { if (confirm('Sair da conta do Instagram neste app?')) nat.sairInstagram(); } else nat.entrarInstagram(); });
     nat.addListener('instagram', (r) => mostrarContaIG(!!(r && r.logado)));
@@ -1857,6 +1888,14 @@
     // Número da versão no rodapé (para saber se o APK novo já foi instalado).
     if (appCap && appCap.getInfo) appCap.getInfo().then((i) => { $('versao').textContent = 'Salva Vídeo · versão ' + (i.build || i.version); }).catch(() => {});
     try { nat.limparCache(); } catch (e) {}
+    puxarRapidos();
+    // Download rápido (menu): ligado, o Compartilhar do TikTok baixa direto, sem abrir o app.
+    if (nat.rapidoLigado) {
+      nat.rapidoLigado().then((r) => { $('chaveRapido').checked = !!(r && r.ligado); }).catch(() => {});
+      $('chaveRapido').addEventListener('change', (e) => { nat.ligarRapido({ ligado: e.target.checked }).catch(() => {}); });
+    } else {
+      $('chaveRapido').closest('label').hidden = true;
+    }
     // Link que veio pelo "Compartilhar" do TikTok.
     nat.addListener('link', (r) => { if (r && r.texto) { const l = linkDe(r.texto) || r.texto; marcarColado(l); porLink(l); buscar(l); } });
     let veio = null;
@@ -1870,7 +1909,7 @@
       colarAutomatico();
     }
     if (appCap) {
-      appCap.addListener('resume', () => setTimeout(colarAutomatico, 300));
+      appCap.addListener('resume', () => { setTimeout(colarAutomatico, 300); puxarRapidos(); });
       // Botão voltar do Android: fecha a folha, depois o perfil; na tela principal, sai do app.
       appCap.addListener('backButton', async () => {
         // Tela de login do Instagram aberta: o voltar fecha ela primeiro.

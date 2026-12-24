@@ -119,6 +119,34 @@ public class BaixadorPlugin extends Plugin {
         return t == null ? null : t.toString();
     }
 
+    /** Chave "Download rápido" do menu: ligada, o Compartilhar baixa direto sem abrir o app (RapidoActivity). */
+    @PluginMethod
+    public void rapidoLigado(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ligado", prefs().getBoolean(RapidoActivity.PREF_LIGADO, false));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void ligarRapido(PluginCall call) {
+        prefs().edit().putBoolean(RapidoActivity.PREF_LIGADO, Boolean.TRUE.equals(call.getBoolean("ligado", false))).apply();
+        call.resolve();
+    }
+
+    /** Vídeos salvos pelo "Baixar rápido" (sem abrir o app) desde a última vez: o app põe no Histórico. */
+    @PluginMethod
+    public void rapidos(PluginCall call) {
+        android.content.SharedPreferences p = prefs();
+        String l;
+        synchronized (RapidoService.class) {
+            l = p.getString(RapidoService.PREF_FEITOS, "[]");
+            p.edit().remove(RapidoService.PREF_FEITOS).apply();
+        }
+        JSObject r = new JSObject();
+        try { r.put("lista", new JSONArray(l)); } catch (Exception e) { r.put("lista", new JSONArray()); }
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void linkCompartilhado(PluginCall call) {
         JSObject r = new JSObject();
@@ -1162,7 +1190,7 @@ public class BaixadorPlugin extends Plugin {
             File[] fs = getContext().getCacheDir().listFiles();
             if (fs != null) for (File f : fs) {
                 String n = f.getName();
-                if (f.isFile() && (n.endsWith(".mp4") || n.endsWith(".mp3") || n.endsWith(".m4a"))) f.delete();
+                if (f.isFile() && !n.startsWith("rapido_") && (n.endsWith(".mp4") || n.endsWith(".mp3") || n.endsWith(".m4a"))) f.delete();
             }
             call.resolve();
         });
