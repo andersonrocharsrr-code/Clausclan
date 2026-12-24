@@ -186,7 +186,23 @@ public class BaixadorPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("ligado", prefs().getBoolean(RapidoActivity.PREF_LIGADO, false));
         r.put("sobrepor", BolhaService.podeSobrepor(getContext()));
+        r.put("uso", BolhaService.temAcessoUso(getContext()));
         call.resolve(r);
+    }
+
+    /** Abre a tela do Android "Acesso ao uso": o ícone precisa saber quando o TikTok está na tela. */
+    @PluginMethod
+    public void pedirUso(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            Intent i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        }
+        call.resolve();
     }
 
     @PluginMethod
@@ -198,6 +214,7 @@ public class BaixadorPlugin extends Plugin {
         else getContext().stopService(new Intent(getContext(), BolhaService.class));
         JSObject r = new JSObject();
         r.put("sobrepor", BolhaService.podeSobrepor(getContext()));
+        r.put("uso", BolhaService.temAcessoUso(getContext()));
         r.put("bolha", bolha);
         call.resolve(r);
     }

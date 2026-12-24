@@ -1920,16 +1920,25 @@
     puxarRapidos();
     // Download rápido (menu): ligado, o Compartilhar do TikTok baixa direto, sem abrir o app.
     if (nat.rapidoLigado) {
-      const avisoPermissao = (r) => { $('avisoRapido').hidden = !$('chaveRapido').checked || !r || r.sobrepor !== false; };
+      // Falta permissão: primeiro "Aparecer sobre outros apps", depois "Acesso ao uso" (saber quando o TikTok está na tela).
+      let falta = '';
+      const avisoPermissao = (r) => {
+        falta = !$('chaveRapido').checked || !r ? '' : r.sobrepor === false ? 'sobrepor' : r.uso === false ? 'uso' : '';
+        $('avisoRapido').hidden = !falta;
+        $('avisoRapidoTexto').innerHTML = falta === 'uso'
+          ? 'Para a bolinha aparecer só no TikTok, permita <b>"Acesso ao uso"</b> para o Salva Vídeo.'
+          : 'Para a bolinha aparecer por cima do TikTok, permita <b>"Aparecer sobre outros apps"</b>.';
+      };
+      const pedirPermissao = () => { (falta === 'uso' ? nat.pedirUso() : nat.pedirSobrepor()).catch(() => {}); };
       nat.rapidoLigado().then((r) => { $('chaveRapido').checked = !!(r && r.ligado); avisoPermissao(r); }).catch(() => {});
       $('chaveRapido').addEventListener('change', async (e) => {
         try {
           const r = await nat.ligarRapido({ ligado: e.target.checked });
           avisoPermissao(r);
-          if (e.target.checked && r && r.sobrepor === false && nat.pedirSobrepor) nat.pedirSobrepor().catch(() => {});
+          if (e.target.checked && falta) pedirPermissao();
         } catch (err) {}
       });
-      $('permitirRapido').addEventListener('click', () => { nat.pedirSobrepor().catch(() => {}); });
+      $('permitirRapido').addEventListener('click', pedirPermissao);
       // Voltou da tela de permissão do Android: liga o ícone.
       if (appCap) appCap.addListener('resume', () => {
         if ($('chaveRapido').checked) nat.ligarRapido({ ligado: true }).then(avisoPermissao).catch(() => {});
