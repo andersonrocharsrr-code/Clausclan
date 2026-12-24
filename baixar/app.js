@@ -674,6 +674,7 @@
     $('navDownloads').classList.toggle('barra__bt--on', dl);
     if (dl) { $('navInicio').removeAttribute('aria-current'); $('navDownloads').setAttribute('aria-current', 'page'); $('navNovo').hidden = true; desenharHistorico(); }
     else { $('navDownloads').removeAttribute('aria-current'); $('navInicio').setAttribute('aria-current', 'page'); }
+    desenharMini();
     window.scrollTo(0, 0);
   }
 
@@ -752,37 +753,144 @@
     return '<svg viewBox="0 0 158 24" preserveAspectRatio="none" aria-hidden="true">' + barras + '</svg>';
   }
 
-  // Tocador de áudio dentro do app (botão de play do cartão). Um por vez.
-  const tocador = new Audio();
-  let tocandoQ = 0;
+  // ---------- Tocador de áudio do histórico ----------
+  // No celular usa o tocador nativo (plugin "Tocador"): segue tocando com o app fechado e aparece na notificação e
+  // na tela de bloqueio com capa, nome, voltar, pausar e próximo (como Spotify). No navegador (testes): <audio>.
+  // A fila são os áudios do histórico, na ordem da lista.
+  const tocNat = plugin('Tocador');
+  const audioWeb = tocNat ? null : new Audio();
+  const som = { q: 0, tocando: false, pos: 0, dur: 0 };
   const ICONE_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
   const ICONE_PAUSA = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.3" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.3" fill="currentColor"/></svg>';
+  const audiosDoHistorico = () => lerHistorico().filter((it) => tipoDe(it) === 'audio' && it.uri);
+  const tituloDoAudio = (it) => (it.desc ? it.desc : 'Som do vídeo' + (it.autor ? ' de @' + it.autor : ''));
+  const minSeg = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+
   function marcarAudio() {
     document.querySelectorAll('.audio-item').forEach((li) => {
-      const meu = Number(li.dataset.q) === tocandoQ;
-      const tocando = meu && !tocador.paused;
+      const meu = Number(li.dataset.q) === som.q;
+      const tocando = meu && som.tocando;
       li.classList.toggle('audio-item--tocando', tocando);
       li.classList.toggle('audio-item--ativo', meu);
       const bt = li.querySelector('.audio-cartao__play');
       bt.innerHTML = tocando ? ICONE_PAUSA : ICONE_PLAY;
       bt.setAttribute('aria-label', tocando ? 'Pausar' : 'Tocar aqui no app');
-      const p = meu && tocador.duration ? (tocador.currentTime / tocador.duration) * 100 : 0;
+      const p = meu && som.dur ? (som.pos / som.dur) * 100 : 0;
       li.style.setProperty('--prog', p.toFixed(2) + '%');
       const tempo = li.querySelector('.audio-cartao__tempo');
-      if (tempo) tempo.textContent = meu && tocador.duration ? minSeg(tocador.currentTime) + ' / ' + minSeg(tocador.duration) : '';
+      if (tempo) tempo.textContent = meu && som.dur ? minSeg(som.pos) + ' / ' + minSeg(som.dur) : '';
     });
   }
-  const minSeg = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-  ['play', 'pause', 'timeupdate', 'ended', 'loadedmetadata'].forEach((e) => tocador.addEventListener(e, marcarAudio));
-  tocador.addEventListener('ended', () => { tocador.currentTime = 0; marcarAudio(); });
-  tocador.addEventListener('error', () => { if (tocandoQ) estado('Não consegui tocar aqui. Toque no meio do cartão para abrir no celular.', 'erro'); tocandoQ = 0; marcarAudio(); });
-  function pararAudio() { tocador.pause(); tocandoQ = 0; marcarAudio(); }
-  function tocarAudio(it) {
-    if (tocandoQ === it.quando) { if (tocador.paused) tocador.play().catch(() => {}); else tocador.pause(); return; }
-    tocandoQ = it.quando;
-    tocador.src = Cap && Cap.convertFileSrc ? Cap.convertFileSrc(it.uri) : it.uri;
-    tocador.play().catch(() => {});
-    marcarAudio();
+
+  // Barra flutuante (embaixo, acima da barra de telas): aparece quando há áudio e a lista de áudios não está na tela.
+  let miniQ = -1;
+  function desenharMini() {
+    const bar = $('miniSom');
+    if (!bar) return;
+    const listaNaTela = !$('telaDownloads').hidden && abaAtual === 'audio';
+    const it = som.q ? audiosDoHistorico().find((x) => x.quando === som.q) : null;
+    const mostrar = !!it && !listaNaTela;
+    bar.classList.toggle('mini-som--on', mostrar);
+    document.body.classList.toggle('com-mini', mostrar);
+    if (!it) { miniQ = -1; return; }
+    if (miniQ !== it.quando) {
+      miniQ = it.quando;
+      $('miniTitulo').textContent = tituloDoAudio(it);
+      $('miniAutor').textContent = it.autor ? '@' + it.autor : 'Salva Vídeo';
+      const img = $('miniCapa');
+      img.hidden = !(it.mini || it.capa || it.temCapa);
+      img.removeAttribute('src');
+      if (it.mini || it.capa) img.src = it.mini || it.capa;
+      porCapa(img, it);
+    }
+    $('miniPlay').innerHTML = som.tocando ? ICONE_PAUSA : ICONE_PLAY;
+    $('miniPlay').setAttribute('aria-label', som.tocando ? 'Pausar' : 'Tocar');
+    bar.style.setProperty('--prog', (som.dur ? (som.pos / som.dur) * 100 : 0).toFixed(2) + '%');
+  }
+
+  function somMudou() { marcarAudio(); desenharMini(); }
+
+  // Capa pequena (data URL) para a notificação: a do histórico fica guardada no aparelho (IndexedDB).
+  function capaParaNotificacao(it) {
+    return new Promise((ok) => {
+      if (!(it.mini || it.capa || it.temCapa)) { ok(''); return; }
+      const img = new Image();
+      let feito = false;
+      const fim = (v) => { if (!feito) { feito = true; ok(v); } };
+      img.onload = () => {
+        try {
+          // Inteira e em boa resolução: o tocador do celular usa a capa de fundo do cartão.
+          const e = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * e); c.height = Math.round(img.naturalHeight * e);
+          const g = c.getContext('2d');
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(img, 0, 0, c.width, c.height);
+          fim(c.toDataURL('image/jpeg', 0.88));
+        } catch (x) { fim(/^https?:/.test(img.src) ? img.src : ''); }
+      };
+      img.onerror = () => { if (!it.temCapa) fim(''); };
+      if (it.mini || it.capa) img.src = it.mini || it.capa;
+      porCapa(img, it);
+      setTimeout(() => fim(''), 1500);
+    });
+  }
+
+  async function tocarAudio(it) {
+    if (som.q === it.quando) { alternarAudio(); return; }
+    const fila = audiosDoHistorico();
+    const ind = Math.max(0, fila.findIndex((x) => x.quando === it.quando));
+    som.q = it.quando; som.tocando = true; som.pos = 0; som.dur = 0;
+    somMudou();
+    if (tocNat) {
+      try {
+        const capas = await Promise.all(fila.map(capaParaNotificacao));
+        await tocNat.tocar({ indice: ind, lista: fila.map((x, k) => ({ id: String(x.quando), uri: x.uri, titulo: tituloDoAudio(x), autor: x.autor ? '@' + x.autor : 'Salva Vídeo', capa: capas[k] })) });
+      } catch (e) { estado('Não consegui tocar aqui. Toque no meio do cartão para abrir no celular.', 'erro'); som.q = 0; somMudou(); }
+    } else {
+      audioWeb.src = Cap && Cap.convertFileSrc ? Cap.convertFileSrc(it.uri) : it.uri;
+      audioWeb.play().catch(() => {});
+    }
+  }
+
+  function alternarAudio() {
+    if (!som.q) return;
+    if (tocNat) { som.tocando = !som.tocando; somMudou(); tocNat.alternar().catch(() => {}); return; }
+    if (audioWeb.paused) audioWeb.play().catch(() => {}); else audioWeb.pause();
+  }
+  function pularAudio(passo) {
+    if (!som.q) return;
+    if (tocNat) { (passo > 0 ? tocNat.proximo() : tocNat.anterior()).catch(() => {}); return; }
+    if (passo < 0 && audioWeb.currentTime > 3) { audioWeb.currentTime = 0; return; }
+    const fila = audiosDoHistorico();
+    const k = fila.findIndex((x) => x.quando === som.q) + passo;
+    if (k >= 0 && k < fila.length) { som.q = 0; tocarAudio(fila[k]); } else if (passo < 0) audioWeb.currentTime = 0;
+  }
+  function pararAudio() {
+    if (tocNat) tocNat.parar().catch(() => {}); else { audioWeb.pause(); audioWeb.removeAttribute('src'); }
+    som.q = 0; som.tocando = false; som.pos = som.dur = 0;
+    somMudou();
+  }
+
+  if (tocNat) {
+    const doNativo = (e) => {
+      if (!e || !e.ativo) { som.q = 0; som.tocando = false; som.pos = som.dur = 0; }
+      else { som.q = Number(e.id) || 0; som.tocando = !!e.tocando && !e.fim; som.pos = e.posicao || 0; som.dur = e.duracao || 0; }
+      somMudou();
+    };
+    tocNat.addListener('estado', doNativo);
+    // Ao abrir o app de novo: pode estar tocando (pela notificação) desde antes.
+    tocNat.estado().then(doNativo).catch(() => {});
+    if (appCap && appCap.addListener) appCap.addListener('resume', () => tocNat.estado().then(doNativo).catch(() => {}));
+  } else {
+    const doWeb = () => { som.tocando = !audioWeb.paused; som.pos = audioWeb.currentTime || 0; som.dur = audioWeb.duration || 0; somMudou(); };
+    ['play', 'pause', 'timeupdate', 'loadedmetadata'].forEach((e) => audioWeb.addEventListener(e, doWeb));
+    audioWeb.addEventListener('ended', () => {
+      const fila = audiosDoHistorico();
+      const k = fila.findIndex((x) => x.quando === som.q) + 1;
+      if (k > 0 && k < fila.length) { som.q = 0; tocarAudio(fila[k]); } else { audioWeb.currentTime = 0; doWeb(); }
+    });
+    audioWeb.addEventListener('error', () => { if (som.q && audioWeb.getAttribute('src')) estado('Não consegui tocar aqui. Toque no meio do cartão para abrir no celular.', 'erro'); som.q = 0; somMudou(); });
   }
 
   // Cartão do áudio: capa, título, ondinha (enche conforme toca), informações. Meio abre no celular; play toca aqui.
@@ -843,6 +951,7 @@
 
 
   function desenharHistorico() {
+    desenharMini();
     const todos = lerHistorico();
     const h = todos.filter((it) => tipoDe(it) === abaAtual);
     for (const [aba, id, n] of [['video', 'abaVideos', 'nVideos'], ['foto', 'abaFotos', 'nFotos'], ['audio', 'abaAudios', 'nAudios']]) {
@@ -1710,6 +1819,12 @@
       if (nat && tarefaId) nat.cancelar({ id: tarefaId });
     });
     $('abrirPronto').addEventListener('click', () => ultimoPronto && abrir(ultimoPronto.uri, ultimoPronto.mime));
+    // Barra flutuante do áudio: tocar no meio leva para a lista de áudios.
+    $('miniPlay').addEventListener('click', alternarAudio);
+    $('miniAnt').addEventListener('click', () => pularAudio(-1));
+    $('miniProx').addEventListener('click', () => pularAudio(1));
+    $('miniFechar').addEventListener('click', pararAudio);
+    $('miniInfo').addEventListener('click', () => { abaAtual = 'audio'; irPara('downloads'); });
     $('limparHist').addEventListener('click', () => {
       if (!confirm('Limpar a lista? Os arquivos continuam na galeria.')) return;
       try { localStorage.removeItem(HIST); } catch (e) {}

@@ -27,6 +27,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Tocador de áudio do histórico: continua tocando com o app fechado e mostra o controle na notificação. -->
+        <service
+            android:name=".TocadorService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -39,6 +49,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Tocar o áudio do histórico com o app fechado, com o controle na notificação. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Só Android 9 ou mais antigo: gravar o vídeo/MP3 na memória do celular.
          Do Android 10 em diante o app grava na galeria sem pedir nada. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
