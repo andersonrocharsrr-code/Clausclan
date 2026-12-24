@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
@@ -95,12 +96,72 @@ public class BaixadorPlugin extends Plugin {
 
     @Override
     public void load() {
-        linkPendente = textoDoIntent(getActivity().getIntent());
+        Intent i = getActivity().getIntent();
+        bolhaPendente = i != null && i.getBooleanExtra("bolha", false);
+        if (bolhaPendente) i.removeExtra("bolha");
+        linkPendente = textoDoIntent(i);
+        if (prefs().getBoolean(RapidoActivity.PREF_LIGADO, false)) iniciarBolha();
+    }
+
+    private boolean bolhaPendente = false;
+
+    // Ícone flutuante some enquanto o app está na tela e volta quando sai.
+    @Override
+    protected void handleOnResume() { super.handleOnResume(); BolhaService.appVisivel(true); }
+
+    @Override
+    protected void handleOnPause() { super.handleOnPause(); BolhaService.appVisivel(false); }
+
+    private boolean iniciarBolha() {
+        if (!BolhaService.podeSobrepor(getContext())) return false;
+        Intent s = new Intent(getContext(), BolhaService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(s); else getContext().startService(s);
+        } catch (Exception e) { return false; }
+        BolhaService.appVisivel(true);
+        return true;
+    }
+
+    /** Aberto pelo toque no ícone flutuante (desde a última vez que perguntou). */
+    @PluginMethod
+    public void veioDaBolha(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("sim", bolhaPendente);
+        bolhaPendente = false;
+        call.resolve(r);
+    }
+
+    /** Volta para o app de antes (TikTok) depois de baixar pelo ícone flutuante. */
+    @PluginMethod
+    public void voltar(PluginCall call) {
+        getActivity().runOnUiThread(() -> getActivity().moveTaskToBack(true));
+        call.resolve();
+    }
+
+    /** Abre a tela do Android "Aparecer sobre outros apps" para o ícone flutuante poder aparecer. */
+    @PluginMethod
+    public void pedirSobrepor(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        }
+        call.resolve();
     }
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
+        if (intent != null && intent.getBooleanExtra("bolha", false)) {
+            intent.removeExtra("bolha");
+            bolhaPendente = false;
+            notifyListeners("bolha", new JSObject(), true);
+            return;
+        }
         String t = textoDoIntent(intent);
         if (t != null) {
             linkPendente = null;
@@ -124,13 +185,21 @@ public class BaixadorPlugin extends Plugin {
     public void rapidoLigado(PluginCall call) {
         JSObject r = new JSObject();
         r.put("ligado", prefs().getBoolean(RapidoActivity.PREF_LIGADO, false));
+        r.put("sobrepor", BolhaService.podeSobrepor(getContext()));
         call.resolve(r);
     }
 
     @PluginMethod
     public void ligarRapido(PluginCall call) {
-        prefs().edit().putBoolean(RapidoActivity.PREF_LIGADO, Boolean.TRUE.equals(call.getBoolean("ligado", false))).apply();
-        call.resolve();
+        boolean ligado = Boolean.TRUE.equals(call.getBoolean("ligado", false));
+        prefs().edit().putBoolean(RapidoActivity.PREF_LIGADO, ligado).apply();
+        boolean bolha = false;
+        if (ligado) bolha = iniciarBolha();
+        else getContext().stopService(new Intent(getContext(), BolhaService.class));
+        JSObject r = new JSObject();
+        r.put("sobrepor", BolhaService.podeSobrepor(getContext()));
+        r.put("bolha", bolha);
+        call.resolve(r);
     }
 
     /** Vídeos salvos pelo "Baixar rápido" (sem abrir o app) desde a última vez: o app põe no Histórico. */

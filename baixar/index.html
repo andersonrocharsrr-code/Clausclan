@@ -7,7 +7,7 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
   <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
@@ -250,9 +250,13 @@
       <button id="itemComoBaixar" class="menu__item" type="button"><span class="menu__ic">?</span><span>Como baixar</span><span class="menu__seta">›</span></button>
       <label class="menu__item menu__item--chave" for="chaveRapido">
         <span class="menu__ic">⚡</span>
-        <span>Download rápido<small>No Compartilhar do TikTok, baixa direto sem abrir o app</small></span>
+        <span>Download rápido<small>Ícone flutuante: copie o link no TikTok e toque nele</small></span>
         <input id="chaveRapido" type="checkbox" class="chave" role="switch">
       </label>
+      <div id="avisoRapido" class="menu__aviso" hidden>
+        <span>Para o ícone aparecer por cima do TikTok, permita <b>"Aparecer sobre outros apps"</b>.</span>
+        <button id="permitirRapido" class="btn btn--peq" type="button">Permitir</button>
+      </div>
     </nav>
   </div>
 
@@ -299,6 +303,6 @@
   <script src="tiktok.js?v=12"></script>
   <script src="montar-video.js?v=3"></script>
   <script src="instagram.js?v=4"></script>
-  <script src="app.js?v=51"></script>
+  <script src="app.js?v=52"></script>
 </body>
 </html>
