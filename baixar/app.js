@@ -740,14 +740,42 @@
     return bt;
   }
 
-  // Ondinha decorativa do cartão de áudio (alturas tiradas do número do vídeo: cada áudio tem a sua).
-  function ondaDoAudio(semente) {
+  // Ondas de cada áudio: o relevo de verdade do som (calculado uma vez quando toca e guardado no aparelho).
+  const ONDAS = 'baixar.ondas';
+  const lerOndas = () => { try { return JSON.parse(localStorage.getItem(ONDAS)) || {}; } catch (e) { return {}; } };
+  async function calcularOnda(it) {
+    const ja = lerOndas()[it.quando];
+    if (ja) return ja;
+    const dados = await (await fetch(Cap && Cap.convertFileSrc ? Cap.convertFileSrc(it.uri) : it.uri)).arrayBuffer();
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ac = new Ctx();
+    let buf;
+    try { buf = await new Promise((ok, falha) => ac.decodeAudioData(dados, ok, falha)); } finally { try { ac.close(); } catch (e) {} }
+    const N = 48, ch = buf.getChannelData(0), passo = Math.max(1, Math.floor(ch.length / N));
+    const picos = [];
+    for (let i = 0; i < N; i++) {
+      let soma = 0, n = 0;
+      for (let j = i * passo; j < Math.min(ch.length, (i + 1) * passo); j += 8) { soma += ch[j] * ch[j]; n++; }
+      picos.push(Math.sqrt(soma / Math.max(1, n)));
+    }
+    const mx = Math.max(...picos) || 1;
+    const v = picos.map((p) => Math.round(Math.max(0.12, p / mx) * 100) / 100);
+    const todas = lerOndas();
+    todas[it.quando] = v;
+    const vivos = new Set(lerHistorico().map((x) => String(x.quando)));
+    for (const k of Object.keys(todas)) if (!vivos.has(k)) delete todas[k];
+    try { localStorage.setItem(ONDAS, JSON.stringify(todas)); } catch (e) {}
+    return v;
+  }
+
+  // Desenho das ondas do cartão: o relevo do som se já foi calculado; senão, alturas tiradas do número do vídeo.
+  function ondaDoAudio(semente, picos) {
     let x = 0;
     for (const c of String(semente || 'audio')) x = (x * 31 + c.charCodeAt(0)) >>> 0;
     let barras = '';
     for (let i = 0; i < 32; i++) {
       x = (x * 1103515245 + 12345) >>> 0;
-      const h = 4 + ((x >>> 16) % 17) * (0.55 + 0.45 * Math.sin(i / 4));
+      const h = picos && picos.length ? 3 + 18 * picos[Math.floor(i * picos.length / 32)] : 4 + ((x >>> 16) % 17) * (0.55 + 0.45 * Math.sin(i / 4));
       barras += '<rect x="' + (i * 5) + '" y="' + (12 - h / 2).toFixed(1) + '" width="3" height="' + Math.max(3, h).toFixed(1) + '" rx="1.5"/>';
     }
     return '<svg viewBox="0 0 158 24" preserveAspectRatio="none" aria-hidden="true">' + barras + '</svg>';
@@ -842,12 +870,32 @@
     if (tocNat) {
       try {
         const capas = await Promise.all(fila.map(capaParaNotificacao));
-        await tocNat.tocar({ indice: ind, lista: fila.map((x, k) => ({ id: String(x.quando), uri: x.uri, titulo: tituloDoAudio(x), autor: x.autor ? '@' + x.autor : 'Salva Vídeo', capa: capas[k] })) });
+        const ondas = lerOndas();
+        await tocNat.tocar({ indice: ind, lista: fila.map((x, k) => ({ id: String(x.quando), uri: x.uri, titulo: tituloDoAudio(x), autor: x.autor ? '@' + x.autor : 'Salva Vídeo', capa: capas[k], onda: ondas[x.quando] || null })) });
       } catch (e) { estado('Não consegui tocar aqui. Toque no meio do cartão para abrir no celular.', 'erro'); som.q = 0; somMudou(); }
-      return;
+    } else {
+      audioWeb.src = Cap && Cap.convertFileSrc ? Cap.convertFileSrc(it.uri) : it.uri;
+      audioWeb.play().catch(() => {});
     }
-    audioWeb.src = Cap && Cap.convertFileSrc ? Cap.convertFileSrc(it.uri) : it.uri;
-    audioWeb.play().catch(() => {});
+    calcularOndasDaFila(fila, ind);
+  }
+
+  // Calcula (em segundo plano) o relevo dos áudios que ainda não têm: o que toca agora primeiro.
+  let calculandoOndas = false;
+  async function calcularOndasDaFila(fila, ind) {
+    if (calculandoOndas) return;
+    calculandoOndas = true;
+    try {
+      const ordem = [fila[ind], ...fila.slice(ind + 1), ...fila.slice(0, ind)].filter(Boolean);
+      for (const x of ordem) {
+        if (lerOndas()[x.quando]) continue;
+        let picos = null;
+        try { picos = await calcularOnda(x); } catch (e) { continue; }
+        if (tocNat) tocNat.ondas({ id: String(x.quando), picos }).catch(() => {});
+        const li = document.querySelector('.audio-item[data-q="' + x.quando + '"] .audio-cartao__onda');
+        if (li) { const d = ondaDoAudio(x.quando, picos); li.innerHTML = d + '<span class="audio-cartao__cheia">' + d + '</span>'; }
+      }
+    } finally { calculandoOndas = false; }
   }
   function alternarAudio() {
     if (!som.q) return;
@@ -919,7 +967,7 @@
     titulo.textContent = it.desc ? it.desc : 'Som do vídeo' + (it.autor ? ' de @' + it.autor : '');
     const onda = document.createElement('span');
     onda.className = 'audio-cartao__onda';
-    const desenho = ondaDoAudio(it.id || it.quando);
+    const desenho = ondaDoAudio(it.id || it.quando, lerOndas()[it.quando]);
     onda.innerHTML = desenho + '<span class="audio-cartao__cheia">' + desenho + '</span>';
     const info = document.createElement('small');
     const d = new Date(it.quando);
