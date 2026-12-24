@@ -612,6 +612,8 @@
 
   function concluir(tipo, r, mime, tamanho, qtd, local) {
     ultimoPronto = { uri: r.uri, mime };
+    // Aberto pelo ícone flutuante: mostra o "✓ Salvo" um instante e volta sozinho para o TikTok.
+    if (modoBolha) setTimeout(() => { if (modoBolha && !ocupado) fecharFolha(); }, 1600);
     const pasta = tipo === 'mp4' ? 'Filmes › Salva Vídeo' : tipo === 'foto' ? 'Imagens › Salva Vídeo' : 'Música › Salva Vídeo';
     $('prontoTexto').textContent = '✓ Salvo em ' + pasta;
     $('pronto').hidden = false;
@@ -1471,6 +1473,33 @@
     $('folha').hidden = true;
     $('lugarEstado').after($('estado'));
     $('lugarResultado').after($('resultado'));
+    if (modoBolha) {
+      modoBolha = false;
+      if (!ocupado && nat && nat.voltar) nat.voltar().catch(() => {}); // de volta ao TikTok
+    }
+  }
+
+  // ---------- Ícone flutuante (Download rápido): copiou o link no TikTok e tocou no ícone ----------
+  // O app abre com a aba pequena de opções (Full HD, HD, MP3, fotos) já com o link copiado.
+  let modoBolha = false;
+  async function abrirPelaBolha() {
+    modoBolha = true;
+    if (!$('menu').hidden) fecharMenu();
+    if (!$('tutorial').hidden) fecharTutorial();
+    $('folhaCorpo').append($('estado'), $('resultado'));
+    $('folha').hidden = false;
+    if (ocupado) return; // ainda baixando o anterior: mostra o progresso dele
+    $('pronto').hidden = true;
+    await new Promise((ok) => setTimeout(ok, 250)); // o Android só entrega o que foi copiado com o app já na frente
+    const link = linkDe(await lerAreaTransferencia());
+    if (!link) {
+      $('resultado').hidden = true;
+      estado('Copie o link no TikTok (Compartilhar → Copiar link) e toque no ícone de novo.', 'erro');
+      return;
+    }
+    marcarColado(link);
+    if (info && linkDe($('link').value) === link) { estado(''); mostrarVideo(); return; }
+    buscar(link);
   }
 
   // ---------- Player do perfil: assiste em tela cheia, desliza para o próximo, baixa pelos botões do lado ----------
@@ -1780,7 +1809,7 @@
 
   // Ao voltar para o app com um link do TikTok copiado, cola e busca sozinho.
   async function colarAutomatico() {
-    if (ocupado || !$('perfil').hidden) return;
+    if (ocupado || modoBolha || !$('perfil').hidden) return;
     const t = await lerAreaTransferencia();
     const link = linkDe(t);
     if (!link || link === ultimoColado) return;
@@ -1891,8 +1920,21 @@
     puxarRapidos();
     // Download rápido (menu): ligado, o Compartilhar do TikTok baixa direto, sem abrir o app.
     if (nat.rapidoLigado) {
-      nat.rapidoLigado().then((r) => { $('chaveRapido').checked = !!(r && r.ligado); }).catch(() => {});
-      $('chaveRapido').addEventListener('change', (e) => { nat.ligarRapido({ ligado: e.target.checked }).catch(() => {}); });
+      const avisoPermissao = (r) => { $('avisoRapido').hidden = !$('chaveRapido').checked || !r || r.sobrepor !== false; };
+      nat.rapidoLigado().then((r) => { $('chaveRapido').checked = !!(r && r.ligado); avisoPermissao(r); }).catch(() => {});
+      $('chaveRapido').addEventListener('change', async (e) => {
+        try {
+          const r = await nat.ligarRapido({ ligado: e.target.checked });
+          avisoPermissao(r);
+          if (e.target.checked && r && r.sobrepor === false && nat.pedirSobrepor) nat.pedirSobrepor().catch(() => {});
+        } catch (err) {}
+      });
+      $('permitirRapido').addEventListener('click', () => { nat.pedirSobrepor().catch(() => {}); });
+      // Voltou da tela de permissão do Android: liga o ícone.
+      if (appCap) appCap.addListener('resume', () => {
+        if ($('chaveRapido').checked) nat.ligarRapido({ ligado: true }).then(avisoPermissao).catch(() => {});
+      });
+      nat.addListener('bolha', () => abrirPelaBolha());
     } else {
       $('chaveRapido').closest('label').hidden = true;
     }
@@ -1900,7 +1942,11 @@
     nat.addListener('link', (r) => { if (r && r.texto) { const l = linkDe(r.texto) || r.texto; marcarColado(l); porLink(l); buscar(l); } });
     let veio = null;
     try { veio = (await nat.linkCompartilhado()).texto; } catch (e) {}
-    if (veio) {
+    let daBolha = false;
+    try { daBolha = !!(nat.veioDaBolha && (await nat.veioDaBolha()).sim); } catch (e) {}
+    if (daBolha) {
+      abrirPelaBolha();
+    } else if (veio) {
       const l = linkDe(veio) || veio;
       porLink(l);
       // Mesmo link de antes (ex.: app reaberto): só mostra na caixa, sem procurar de novo.
