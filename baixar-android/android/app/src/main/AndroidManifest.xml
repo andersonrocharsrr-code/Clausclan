@@ -19,13 +19,30 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Aparece no "Compartilhar" do TikTok: o link chega direto no app. -->
+        </activity>
+
+        <!-- "Salva Vídeo" no Compartilhar (tela invisível que fecha na hora): abre o app com o link, ou, com o
+             "Download rápido" ligado no menu, baixa em segundo plano sem abrir o app. -->
+        <activity
+            android:name=".RapidoActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Faz o download do "Baixar rápido", com o progresso na notificação. -->
+        <service
+            android:name=".RapidoService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
 
         <!-- Tocador de áudio do histórico: continua tocando com o app fechado e mostra o controle na notificação. -->
         <service
@@ -53,6 +70,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- "Baixar rápido": download em segundo plano e o progresso na notificação. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Só Android 9 ou mais antigo: gravar o vídeo/MP3 na memória do celular.
          Do Android 10 em diante o app grava na galeria sem pedir nada. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />

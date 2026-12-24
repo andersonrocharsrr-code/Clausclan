@@ -7,7 +7,7 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=34">
 </head>
 <body>
   <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
@@ -248,6 +248,11 @@
         <button id="fecharMenu" class="menu__x" type="button" aria-label="Fechar">✕</button>
       </div>
       <button id="itemComoBaixar" class="menu__item" type="button"><span class="menu__ic">?</span><span>Como baixar</span><span class="menu__seta">›</span></button>
+      <label class="menu__item menu__item--chave" for="chaveRapido">
+        <span class="menu__ic">⚡</span>
+        <span>Download rápido<small>No Compartilhar do TikTok, baixa direto sem abrir o app</small></span>
+        <input id="chaveRapido" type="checkbox" class="chave" role="switch">
+      </label>
     </nav>
   </div>
 
@@ -294,6 +299,6 @@
   <script src="tiktok.js?v=12"></script>
   <script src="montar-video.js?v=3"></script>
   <script src="instagram.js?v=4"></script>
-  <script src="app.js?v=50"></script>
+  <script src="app.js?v=51"></script>
 </body>
 </html>
