@@ -254,10 +254,15 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 
 /* ---------- Menu lateral ---------- */
 .menu { position: fixed; inset: 0; z-index: 40; }
-.menu__fundo { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.menu__fundo { position: absolute; inset: 0; background: rgba(0,0,0,.55); opacity: 0; transition: opacity .32s ease; }
 .menu__caixa { position: absolute; left: 0; top: 0; bottom: 0; width: min(84%, 360px); background: var(--bg); border-right: 1px solid var(--borda);
-  padding: max(16px, env(safe-area-inset-top)) 18px 24px; overflow-y: auto; animation: entra .2s ease-out; }
-@keyframes entra { from { transform: translateX(-30%); opacity: .4; } to { transform: none; opacity: 1; } }
+  padding: max(16px, env(safe-area-inset-top)) 18px 24px; overflow-y: auto;
+  /* Entra e sai deslizando pela esquerda (suave: começa rápido e desacelera no fim). */
+  transform: translateX(-102%); transition: transform .34s cubic-bezier(.22,.8,.25,1); will-change: transform; }
+.menu--aberto .menu__fundo { opacity: 1; }
+.menu--aberto .menu__caixa { transform: none; }
+.menu--saindo .menu__caixa { transition-timing-function: cubic-bezier(.55,0,.75,.3); transition-duration: .26s; }
+.menu--saindo .menu__fundo { transition-duration: .26s; }
 .menu__topo { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .menu__logo { width: 36px; height: 36px; border-radius: 10px; }
 .menu__topo b { flex: 1; font-size: 18px; }
