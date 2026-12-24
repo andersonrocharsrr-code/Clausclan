@@ -782,14 +782,22 @@
     });
   }
 
-  // Barra flutuante (embaixo, acima da barra de telas): aparece quando há áudio e a lista de áudios não está na tela.
+  // Barra flutuante (embaixo, acima da barra de telas): aparece fora da lista de áudios quando o áudio está tocando.
+  // Pausado continua aparecendo só se foi pausado fora da lista (na própria barra, em Vídeo/Foto/Início);
+  // se foi pausado na lista de áudios, a barra não aparece nas outras telas.
   let miniQ = -1;
+  let eraTocando = false;
+  let pausaNaLista = false;
+  const listaDeAudiosNaTela = () => !$('telaDownloads').hidden && abaAtual === 'audio';
   function desenharMini() {
     const bar = $('miniSom');
     if (!bar) return;
-    const listaNaTela = !$('telaDownloads').hidden && abaAtual === 'audio';
+    const listaNaTela = listaDeAudiosNaTela();
+    if (som.tocando) pausaNaLista = false;
+    else if (eraTocando) pausaNaLista = listaNaTela;
+    eraTocando = som.tocando;
     const it = som.q ? audiosDoHistorico().find((x) => x.quando === som.q) : null;
-    const mostrar = !!it && !listaNaTela;
+    const mostrar = !!it && !listaNaTela && (som.tocando || !pausaNaLista);
     bar.classList.toggle('mini-som--on', mostrar);
     document.body.classList.toggle('com-mini', mostrar);
     if (!it) { miniQ = -1; return; }
