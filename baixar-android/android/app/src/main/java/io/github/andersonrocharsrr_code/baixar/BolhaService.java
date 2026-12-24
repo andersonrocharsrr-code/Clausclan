@@ -233,12 +233,11 @@ public class BolhaService extends Service {
         TextView x = new TextView(this);
         x.setText("✕");
         x.setTextColor(0xFFFFFFFF);
-        x.setTextSize(11);
+        // Só o X, sem círculo em volta; a sombra deixa ele visível em cima de vídeo claro.
+        x.setTextSize(15);
+        x.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         x.setGravity(Gravity.CENTER);
-        GradientDrawable fx = circulo(0xFF1F2333, 0xFF1F2333);
-        fx.setStroke(dp(1.5f), 0x99FFFFFF);
-        x.setBackground(fx);
-        x.setElevation(dp(8));
+        x.setShadowLayer(dp(3), 0, 0, 0xCC000000);
         x.setContentDescription("Fechar");
         x.setOnClickListener(v -> { fechado = true; atualizar(); });
         xis = x;
