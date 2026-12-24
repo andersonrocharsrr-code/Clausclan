@@ -1,7 +1,8 @@
 /* Salva Vídeo — monta um vídeo a partir de um post de fotos: as fotos passam uma de cada vez (com fundo
    desfocado da própria foto, como no TikTok/Instagram) e a música toca por baixo.
-   Usa só o navegador do celular: desenha num <canvas> e grava com o MediaRecorder. A gravação leva o
-   mesmo tempo do vídeo (um vídeo de 20 s leva uns 20 s para ficar pronto). */
+   Jeito principal: converte direto para MP4 (WebCodecs + mediabunny), com cada quadro marcado no tempo certo,
+   do começo ao fim da música — o vídeo tem exatamente a duração da música e fica pronto mais rápido.
+   Reserva (celular sem WebCodecs): desenha num <canvas> e grava com o MediaRecorder em tempo real. */
 (function (raiz) {
   'use strict';
 
@@ -14,6 +15,7 @@
       ['video/webm;codecs=vp8,opus', 'webm'],
       ['video/webm', 'webm']
     ];
+    if (typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined') return { tipo: 'video/mp4', ext: 'mp4' };
     if (typeof MediaRecorder === 'undefined') return null;
     for (const [tipo, ext] of opcoes) if (MediaRecorder.isTypeSupported(tipo)) return { tipo, ext };
     return null;
@@ -47,9 +49,71 @@
    * audio: AudioBuffer da música; duracao: segundos; aoProgresso(0..1); devolve { blob, ext, tipo }.
    * cancelar(): o objeto devolvido em "controle" permite parar no meio.
    */
-  function montar({ imagens, audio, duracao, largura = 720, altura = 1280, aoProgresso, controle }) {
+  // Converte para MP4 quadro a quadro. Antes a gravação era da tela de montagem em tempo real, e o Android
+  // parava de gravar quadros quando a foto não mudava: a galeria mostrava 3 s e a música seguia tocando.
+  const FPS = 15;
+  async function montarMp4({ imagens, audio, duracao, largura, altura, aoProgresso, controle }) {
+    const mb = await import('./vendor/mediabunny.min.mjs');
+    const bitrate = 2500000;
+    if (!(await mb.canEncodeVideo('avc', { width: largura, height: altura, bitrate }))) throw new Error('sem codificador de vídeo');
+    let codecAudio = null;
+    if (audio) {
+      const op = { numberOfChannels: Math.min(2, audio.numberOfChannels), sampleRate: audio.sampleRate, bitrate: 160000 };
+      codecAudio = (await mb.canEncodeAudio('aac', op)) ? 'aac' : (await mb.canEncodeAudio('opus', op)) ? 'opus' : null;
+      if (!codecAudio) throw new Error('sem codificador de som');
+    }
+    let parar = false;
+    if (controle) controle.cancelar = () => { parar = true; };
+    const cancelado = () => Object.assign(new Error('cancelado'), { code: 'CANCELADO' });
+    const canvas = document.createElement('canvas');
+    canvas.width = largura;
+    canvas.height = altura;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const alvo = new mb.BufferTarget();
+    const saida = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: alvo });
+    try {
+      const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 2 });
+      saida.addVideoTrack(video, { frameRate: FPS });
+      let som = null;
+      if (codecAudio) { som = new mb.AudioBufferSource({ codec: codecAudio, bitrate: 160000 }); saida.addAudioTrack(som); }
+      await saida.start();
+      if (som) { await som.add(audio); som.close(); }
+      const nq = Math.max(1, Math.round(duracao * FPS));
+      let ultima = -1;
+      for (let k = 0; k < nq; k++) {
+        if (parar) throw cancelado();
+        const t = k / FPS;
+        // Cada foto fica 3,5 s e a sequência recomeça até a música acabar (como o post passa no app).
+        const i = Math.floor(t / SEG_POR_FOTO) % imagens.length;
+        if (i !== ultima) { desenhar(ctx, imagens[i], largura, altura); ultima = i; }
+        await video.add(t, 1 / FPS);
+        if (aoProgresso && k % 15 === 0) aoProgresso(k / nq);
+      }
+      video.close();
+      await saida.finalize();
+      if (aoProgresso) aoProgresso(1);
+      return { blob: new Blob([alvo.buffer], { type: 'video/mp4' }), ext: 'mp4', tipo: 'video/mp4' };
+    } catch (e) {
+      try { if (saida.state !== 'finalized' && saida.state !== 'canceled') await saida.cancel(); } catch (x) {}
+      throw e;
+    }
+  }
+
+  async function montar(op) {
+    const o = Object.assign({ largura: 720, altura: 1280 }, op);
+    if (!o.imagens || !o.imagens.length) throw new Error('post sem fotos');
+    if (typeof VideoEncoder !== 'undefined') {
+      try { return await montarMp4(o); } catch (e) {
+        if (e && e.code === 'CANCELADO') throw e;
+        // Sem WebCodecs que funcione: cai na gravação em tempo real.
+      }
+    }
+    return gravarTempoReal(o);
+  }
+
+  function gravarTempoReal({ imagens, audio, duracao, largura = 720, altura = 1280, aoProgresso, controle }) {
     const fmt = formato();
-    if (!fmt) return Promise.reject(new Error('este celular não grava vídeo pelo app'));
+    if (!fmt || typeof MediaRecorder === 'undefined') return Promise.reject(new Error('este celular não grava vídeo pelo app'));
     if (!imagens || !imagens.length) return Promise.reject(new Error('post sem fotos'));
     const canvas = document.createElement('canvas');
     canvas.width = largura;
@@ -99,6 +163,9 @@
         // Cada foto fica 3,5 s e a sequência recomeça até a música acabar (como o post passa no app).
         const i = Math.floor(t / SEG_POR_FOTO) % imagens.length;
         desenhar(ctx, imagens[i], largura, altura);
+        // Um ponto que muda a cada quadro: sem isso o Android para de gravar quadros quando a foto não muda.
+        ctx.fillStyle = (Math.floor(t * 30) % 2) ? '#010101' : '#000';
+        ctx.fillRect(0, altura - 1, 1, 1);
         if (aoProgresso) aoProgresso(Math.min(1, t / duracao));
         if (t >= duracao) fim();
       }, 1000 / 30);
