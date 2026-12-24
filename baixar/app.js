@@ -242,7 +242,7 @@
     $('baixarFotos').hidden = nFotos === 0;
     $('rotFotos').textContent = 'Baixar fotos';
     $('subFotos').textContent = nFotos === 1 ? '1 foto' : nFotos + ' fotos';
-    $('subAudio').textContent = info.versoes.length ? 'MP3' : 'música MP3';
+    $('subAudio').textContent = info.versoes.length ? 'MP3 320 kbps' : 'música MP3';
     $('baixarAudio').hidden = !info.versoes.length && !info.musica; // post sem música: some, em vez de ficar apagado
     if (info.foto && info.versoes.length === 0) {
       estado(montavel ? 'Post de fotos: baixe o vídeo com a música, as fotos ou só o MP3.'
@@ -477,7 +477,7 @@
     }
   }
 
-  // Baixa o vídeo de melhor som, tira o som e converte em MP3 192 kbps aqui no celular.
+  // Baixa o vídeo de melhor som, tira o som e converte em MP3 320 kbps (a maior qualidade do MP3) aqui no celular.
   async function mp3DoVideo(nome, enderecos) {
     const tmp = await baixarTemp(enderecos || T.enderecosAudio, 'som_' + (info.id || 'video') + '.mp4', 'Baixando…', 50, 0);
     mostrarProgresso('Separando o som…', 52);
@@ -510,7 +510,7 @@
         else if (m.erro) { w.terminate(); falha(new Error(m.erro)); }
       };
       w.onerror = (e) => { w.terminate(); falha(new Error(e.message || 'erro na conversão')); };
-      w.postMessage({ canais, taxa: audio.sampleRate, kbps: 192 });
+      w.postMessage({ canais, taxa: audio.sampleRate, kbps: 320 });
     }).finally(() => { cancelarAtual = null; });
 
     // Grava o MP3 em pedaços (o caminho até a parte nativa é por texto).
