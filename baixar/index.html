@@ -7,7 +7,7 @@
   <meta name="description" content="Baixa vídeos do TikTok em HD sem marca d'água e o áudio em MP3.">
   <meta name="theme-color" content="#0b0d14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
   <!-- Capa do vídeo encontrado, desfocada, no fundo do topo da tela -->
@@ -166,6 +166,7 @@
       <div class="seg-tuto" role="tablist">
         <button id="tutoTT" class="on" type="button" role="tab">TikTok</button>
         <button id="tutoIG" type="button" role="tab">Instagram</button>
+        <button id="tutoRapido" type="button" role="tab">⚡ Rápido</button>
       </div>
       <div id="tutoPassosTT">
         <p class="tuto__passo">1. Abra o TikTok e toque em <em>"Compartilhar"</em> no vídeo</p>
@@ -234,6 +235,74 @@
         <p class="tuto__passo">3. Toque em <em>"Baixar"</em>. Se o vídeo pedir login, toque em <em>"Entrar no Instagram"</em> lá em cima</p>
         <button id="tutoAbrirIG" class="btn tuto__bt tuto__bt--ig" type="button">Abrir Instagram e copiar link</button>
       </div>
+      <div id="tutoPassosRapido" hidden>
+        <p class="tuto__passo">1. No Salva Vídeo, abra o menu <em>☰</em> e ligue <em>"Download rápido"</em></p>
+        <svg viewBox="0 0 300 250" class="tuto__svg" role="img" aria-label="Menu do app com a chave Download rápido ligada">
+  <rect x="40" y="6" width="220" height="238" rx="18" fill="#0b0d14" stroke="#262b3d"/>
+  <g font-family="system-ui">
+    <rect x="56" y="24" width="26" height="26" rx="7" fill="#151927" stroke="#2a3045"/><g transform="translate(59 27) scale(.85)"><path fill="#fff" d="M11,3h2v9.17l3.59,-3.58L18,10l-6,6 -6,-6 1.41,-1.41L11,12.17z"/><path fill="#fff" d="M4,18h16v2H4z"/></g>
+    <text x="92" y="43" font-size="14" font-weight="700" fill="#fff">Salva Vídeo</text>
+    <rect x="54" y="66" width="192" height="40" rx="11" fill="#151927" stroke="#262b3d"/>
+    <circle cx="74" cy="86" r="10" fill="#3b2a63"/><text x="74" y="90" font-size="11" font-weight="800" fill="#c4b5fd" text-anchor="middle">?</text>
+    <text x="92" y="90" font-size="12" font-weight="700" fill="#e5e7eb">Como baixar</text>
+    <rect x="54" y="116" width="192" height="58" rx="11" fill="#151927" stroke="#262b3d"/>
+    <circle cx="74" cy="145" r="10" fill="#3b2a63"/><text x="74" y="149" font-size="11" text-anchor="middle">⚡</text>
+    <text x="92" y="140" font-size="12" font-weight="700" fill="#e5e7eb">Download rápido</text>
+    <text x="92" y="156" font-size="8.5" fill="#8b90a6">baixa direto pelo</text><text x="92" y="166" font-size="8.5" fill="#8b90a6">Compartilhar</text>
+    <rect x="196" y="135" width="38" height="22" rx="11" fill="#8b5cf6"/><circle cx="223" cy="146" r="8" fill="#fff"/>
+  </g>
+  <circle class="tuto__pulso" cx="215" cy="146" r="22" fill="none" stroke="#fff" stroke-width="3"/>
+  <circle class="tuto__dedo" cx="224" cy="160" r="11" fill="#ffffffcc"/>
+</svg>
+        <p class="tuto__passo">2. No TikTok, toque na setinha de <em>"Compartilhar"</em></p>
+        <div class="tuto__tela">
+          <img src="tutorial/rapido-1.jpg" alt="Vídeo no TikTok com a setinha de Compartilhar">
+          <svg viewBox="0 0 640 469" class="tuto__sobre" aria-hidden="true">
+            <circle class="tuto__pulso" cx="589" cy="137" r="44" fill="none" stroke="#fff" stroke-width="5"/>
+            <circle class="tuto__dedo" cx="600" cy="160" r="18" fill="#ffffffcc"/>
+          </svg>
+        </div>
+        <p class="tuto__passo">3. Arraste a fileira de apps até o fim e toque em <em>"Mais"</em></p>
+        <div class="tuto__tela">
+          <img src="tutorial/rapido-2.jpg" alt="Fileira de apps do Compartilhar do TikTok com o botão Mais">
+          <svg viewBox="0 0 640 329" class="tuto__sobre" aria-hidden="true">
+            <circle class="tuto__pulso tuto__pulso--2" cx="571" cy="78" r="48" fill="none" stroke="#e11d48" stroke-width="5"/>
+            <circle class="tuto__dedo tuto__dedo--2" cx="584" cy="100" r="18" fill="#0b0d14aa"/>
+          </svg>
+        </div>
+        <p class="tuto__passo">4. Toque em <em>"Mais"</em> de novo e escolha <em>"Salva Vídeo"</em>. Dica: segure o dedo nele e toque em <em>"Fixar"</em> para ele aparecer sempre aqui</p>
+        <div class="tuto__tela">
+          <img src="tutorial/rapido-3.jpg" alt="Compartilhar link do celular com o botão Mais">
+          <svg viewBox="0 0 640 442" class="tuto__sobre" aria-hidden="true">
+            <circle class="tuto__pulso" cx="537" cy="304" r="48" fill="none" stroke="#fff" stroke-width="5"/>
+            <circle class="tuto__dedo" cx="550" cy="326" r="18" fill="#ffffffcc"/>
+          </svg>
+        </div>
+        <p class="tuto__passo">5. Pronto: o app <em>não abre</em>. Você continua no TikTok e acompanha pela notificação até <em>"✓ Vídeo salvo"</em></p>
+        <svg viewBox="0 0 300 250" class="tuto__svg" role="img" aria-label="Notificação do vídeo baixando e do vídeo salvo">
+  <rect x="40" y="6" width="220" height="238" rx="18" fill="#3b2a1e"/>
+  <rect x="40" y="6" width="220" height="238" rx="18" fill="#000" opacity=".35"/>
+  <g font-family="system-ui">
+    <g class="tuto__sobe">
+      <rect x="52" y="30" width="196" height="62" rx="14" fill="#1f2230"/>
+      <circle cx="72" cy="52" r="10" fill="#e11d48"/><g transform="translate(64.5 44.5) scale(.62)"><path fill="#fff" d="M11,3h2v9.17l3.59,-3.58L18,10l-6,6 -6,-6 1.41,-1.41L11,12.17z"/><path fill="#fff" d="M4,18h16v2H4z"/></g>
+      <text x="90" y="50" font-size="10" font-weight="700" fill="#fff">Baixando vídeo de @criador</text>
+      <text x="90" y="64" font-size="9" fill="#9ca0b4">64%</text>
+      <rect x="64" y="74" width="172" height="5" rx="3" fill="#3a3f55"/><rect x="64" y="74" width="110" height="5" rx="3" fill="#8b5cf6"/>
+    </g>
+    <g class="tuto__sobe" style="animation-delay:.6s">
+      <rect x="52" y="104" width="196" height="52" rx="14" fill="#1f2230"/>
+      <circle cx="72" cy="126" r="10" fill="#22c55e"/><text x="72" y="130" font-size="11" fill="#fff" text-anchor="middle">✓</text>
+      <text x="90" y="124" font-size="10" font-weight="700" fill="#fff">Vídeo salvo de @criador</text>
+      <text x="90" y="139" font-size="9" fill="#9ca0b4">Filmes › Salva Vídeo · toque para ver</text>
+    </g>
+    <text x="150" y="190" font-size="10" fill="#e5e7eb" text-anchor="middle">Também aparece no Histórico</text>
+    <text x="150" y="205" font-size="10" fill="#e5e7eb" text-anchor="middle">quando você abrir o app</text>
+  </g>
+</svg>
+        <button id="tutoLigarRapido" class="btn tuto__bt tuto__bt--rapido" type="button">⚡ Ligar o Download rápido</button>
+        <p class="tuto__nota">Post de fotos e links do Instagram abrem o app normalmente, porque precisam das telas dele.</p>
+      </div>
       <p class="tuto__nota">Os arquivos vão para a galeria: Filmes, Música e Imagens › Salva Vídeo.</p>
     </div>
   </section>
@@ -244,19 +313,36 @@
     <nav class="menu__caixa" aria-label="Menu">
       <div class="menu__topo">
         <img src="icon.svg" alt="" class="menu__logo">
-        <b>Salva Vídeo</b>
-        <button id="fecharMenu" class="menu__x" type="button" aria-label="Fechar">✕</button>
+        <div class="menu__nome"><b>Salva Vídeo</b><small id="menuVersao">TikTok e Instagram</small></div>
+        <button id="fecharMenu" class="menu__x" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
-      <button id="itemComoBaixar" class="menu__item" type="button"><span class="menu__ic">?</span><span>Como baixar</span><span class="menu__seta">›</span></button>
-      <label class="menu__item menu__item--chave" for="chaveRapido">
-        <span class="menu__ic">⚡</span>
-        <span>Download rápido<small>Bolinha no TikTok: copie o link e toque nela</small></span>
-        <input id="chaveRapido" type="checkbox" class="chave" role="switch">
-      </label>
-      <div id="avisoRapido" class="menu__aviso" hidden>
-        <span id="avisoRapidoTexto">Para a bolinha aparecer por cima do TikTok, permita <b>"Aparecer sobre outros apps"</b>.</span>
-        <button id="permitirRapido" class="btn btn--peq" type="button">Permitir</button>
+
+      <div class="menu__grupo">
+        <label class="menu__linha menu__linha--chave" for="chaveRapido">
+          <span class="menu__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></svg></span>
+          <span class="menu__txt"><b>Download rápido</b><small><i class="menu__selo">Novo</i> Sem abrir o app</small></span>
+          <input id="chaveRapido" type="checkbox" class="chave" role="switch">
+        </label>
+        <button id="itemTutoRapido" class="menu__linha" type="button">
+          <span class="menu__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M10 8.5v5l4.5-2.5z" fill="currentColor"/><path d="M8 21h8"/></svg></span>
+          <span class="menu__txt"><b>Como usar</b><small>Passo a passo com imagens</small></span>
+          <svg class="menu__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
       </div>
+
+      <div class="menu__grupo">
+        <button id="itemComoBaixar" class="menu__linha" type="button">
+          <span class="menu__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></span>
+          <span class="menu__txt"><b>Como baixar</b><small>TikTok e Instagram</small></span>
+          <svg class="menu__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <div class="menu__linha menu__linha--info">
+          <span class="menu__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span>
+          <span class="menu__txt"><b>Onde ficam os arquivos</b><small>Galeria › Filmes, Música e Imagens › Salva Vídeo</small></span>
+        </div>
+      </div>
+
+      <p class="menu__rodape">Sem marca d'água · HD e MP3 320 kbps</p>
     </nav>
   </div>
 
@@ -303,6 +389,6 @@
   <script src="tiktok.js?v=12"></script>
   <script src="montar-video.js?v=3"></script>
   <script src="instagram.js?v=4"></script>
-  <script src="app.js?v=53"></script>
+  <script src="app.js?v=57"></script>
 </body>
 </html>
