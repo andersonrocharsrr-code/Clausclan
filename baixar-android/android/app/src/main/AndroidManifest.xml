@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -39,16 +38,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Ícone flutuante do "Download rápido" (por cima do TikTok). -->
-        <service
-            android:name=".BolhaService"
-            android:foregroundServiceType="specialUse"
-            android:exported="false">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Ícone flutuante para baixar o link copiado em outro app" />
-        </service>
-
         <!-- Faz o download do "Baixar rápido", com o progresso na notificação. -->
         <service
             android:name=".RapidoService"
@@ -84,11 +73,6 @@
     <!-- "Baixar rápido": download em segundo plano e o progresso na notificação. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Ícone flutuante do "Download rápido" por cima do TikTok. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- "Acesso ao uso": o ícone aparece só quando o TikTok está na tela (a pessoa permite nas configurações). -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- Só Android 9 ou mais antigo: gravar o vídeo/MP3 na memória do celular.
          Do Android 10 em diante o app grava na galeria sem pedir nada. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />

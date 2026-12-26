@@ -286,9 +286,6 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .chave { appearance: none; -webkit-appearance: none; flex: none; width: 50px; height: 30px; border-radius: 15px; background: #2a3045; position: relative; margin: 0; transition: background .2s ease; }
 .chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #c9cdda; transition: transform .2s ease, background .2s ease; }
 .chave:checked { background: #8b5cf6; }
-.menu__aviso { margin-top: 8px; display: flex; align-items: center; gap: 10px; background: rgba(225,29,72,.12); border: 1px solid rgba(225,29,72,.35); border-radius: 14px; padding: 12px 14px; color: #fecdd3; font-size: 13px; line-height: 1.4; }
-.menu__aviso span { flex: 1; }
-#permitirRapido { background: #e11d48; color: #fff; border: 0; box-shadow: none; opacity: 1; }
 .chave:checked::after { transform: translateX(20px); background: #fff; }
 
 /* ---------- Tutorial "Como baixar" ---------- */
@@ -298,6 +295,9 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .seg-tuto button { flex: 1; border: 0; background: none; color: var(--fraco); font-weight: 700; font-size: 15px; padding: 10px; border-radius: 10px; }
 .seg-tuto .on { background: var(--pri); color: #fff; }
 #tutoIG.on { background: linear-gradient(90deg, #f58529, #dd2a7b 55%, #8134af); }
+#tutoRapido.on { background: linear-gradient(90deg, #8b5cf6, #e11d48); }
+.tuto__bt--rapido { border-color: rgba(139,92,246,.6); font-weight: 700; }
+.tuto__bt--rapido:disabled { opacity: .7; }
 .tuto__passo { font-size: 17px; line-height: 1.45; margin: 20px 0 10px; }
 .tuto__passo em { font-style: normal; color: #fb7185; }
 .tuto__svg { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; }
