@@ -266,7 +266,7 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .menu__topo { display: flex; align-items: center; gap: 12px; padding: 4px 0 18px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; margin-bottom: 8px; }
 .menu__logo { width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 .menu__nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.menu__nome b { font-size: 18px; letter-spacing: -.01em; }
+.menu__nome b { font-size: 19px; font-weight: 600; }
 .menu__nome small { color: var(--fraco); font-size: 13px; }
 .menu__x { background: rgba(255,255,255,.06); border: 0; color: var(--fraco); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; padding: 0; }
 .menu__x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
@@ -285,17 +285,23 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .menu__linha:active:not(.menu__linha--info) { background: rgba(255,255,255,.05); }
 .menu__linha--info { cursor: default; }
 .menu__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.menu__txt b { font-size: 16.5px; font-weight: 500; white-space: nowrap; }
-.menu__txt small { color: var(--fraco); font-size: 13.5px; line-height: 1.35; }
+.menu__txt b { font-size: 17px; font-weight: 400; white-space: nowrap; }
+.menu__txt small { color: var(--fraco); font-size: 14px; font-weight: 400; line-height: 1.35; }
 .menu__ic { flex: none; width: 28px; height: 28px; display: grid; place-items: center; color: #eef0f6; }
 .menu__ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .menu__selo { display: inline-block; vertical-align: 1px; margin-right: 4px; font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; padding: 2px 6px; border-radius: 999px; background: linear-gradient(90deg, #8b5cf6, #e11d48); }
 .menu__seta { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--fraco); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .menu__rodape { margin: 26px 0 0; text-align: center; color: var(--fraco); font-size: 12px; opacity: .8; }
-.chave { appearance: none; -webkit-appearance: none; flex: none; width: 50px; height: 30px; border-radius: 15px; background: #2a3045; position: relative; margin: 0; transition: background .2s ease; }
-.chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #c9cdda; transition: transform .2s ease, background .2s ease; }
-.chave:checked { background: linear-gradient(90deg, #8b5cf6, #e11d48); }
-.chave:checked::after { transform: translateX(20px); background: #fff; }
+/* Chave liga/desliga no estilo do Android novo (modelo 3 escolhido pelo Anderson): desligada é só o contorno com
+   bolinha pequena; ligada, a trilha fica roxa e a bolinha cresce, branca, com um ✓. Ao apertar a bolinha aumenta. */
+.chave { appearance: none; -webkit-appearance: none; flex: none; width: 56px; height: 32px; border-radius: 16px; margin: 0; position: relative; cursor: pointer;
+  background: transparent; box-shadow: inset 0 0 0 2px #6b7190; transition: background .2s ease, box-shadow .2s ease; -webkit-tap-highlight-color: transparent; }
+.chave::after { content: ''; position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; border-radius: 50%; background: #6b7190 no-repeat center / 0 0;
+  transition: all .25s cubic-bezier(.2,0,0,1); }
+.chave:active::after { top: 2px; left: 2px; width: 28px; height: 28px; }
+.chave:checked { background: #8b5cf6; box-shadow: none; }
+.chave:checked::after { top: 4px; left: 28px; width: 24px; height: 24px; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' stroke='%238b5cf6' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-size: 16px 16px; }
+.chave:checked:active::after { top: 2px; left: 26px; width: 28px; height: 28px; }
 
 /* ---------- Tutorial "Como baixar" ---------- */
 .tutorial { z-index: 45; }
