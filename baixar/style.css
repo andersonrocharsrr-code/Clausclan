@@ -263,7 +263,7 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .menu--aberto .menu__caixa { transform: none; }
 .menu--saindo .menu__caixa { transition-timing-function: cubic-bezier(.55,0,.75,.3); transition-duration: .26s; }
 .menu--saindo .menu__fundo { transition-duration: .26s; }
-.menu__topo { display: flex; align-items: center; gap: 12px; padding: 4px 0 18px; margin-bottom: 6px; border-bottom: 1px solid var(--borda); }
+.menu__topo { display: flex; align-items: center; gap: 12px; padding: 4px 0 18px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; border-bottom: 1px solid var(--borda); }
 .menu__logo { width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 .menu__nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .menu__nome b { font-size: 18px; letter-spacing: -.01em; }
@@ -279,27 +279,24 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .topo__nome h1, .topo__nome .topo__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Menu: itens ---------- */
-.menu__rotulo { margin: 22px 4px 8px; color: var(--fraco); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.menu__grupo { background: var(--cartao); border: 1px solid var(--borda); border-radius: 18px; overflow: hidden; }
-.menu__linha { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 14px; background: none; border: 0; color: var(--texto); text-align: left; font: inherit; cursor: pointer; position: relative; }
-.menu__linha + .menu__linha::before { content: ''; position: absolute; top: 0; left: 64px; right: 0; height: 1px; background: var(--borda); }
-.menu__linha:active:not(.menu__linha--info) { background: rgba(255,255,255,.04); }
+/* Lista corrida (sem cartões): ícone de linha, título e detalhe em cinza; grupos separados por uma linha fina. */
+.menu__grupo { margin: 0 -18px; padding: 6px 0; }
+.menu__grupo + .menu__grupo { border-top: 1px solid var(--borda); }
+.menu__linha { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 68px; padding: 12px 22px; background: none; border: 0; color: var(--texto); text-align: left; font: inherit; cursor: pointer; position: relative; }
+.menu__linha + .menu__linha::before { content: ''; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--borda); }
+.menu__linha:active:not(.menu__linha--info) { background: rgba(255,255,255,.05); }
 .menu__linha--info { cursor: default; }
-.menu__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.menu__txt b { font-size: 15.5px; font-weight: 650; }
-.menu__txt small { color: var(--fraco); font-size: 12.5px; line-height: 1.35; }
-.menu__ic { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; }
-.menu__ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.menu__ic--roxo { background: rgba(139,92,246,.18); color: #c4b5fd; }
-.menu__ic--roxo svg { fill: currentColor; stroke: none; }
-.menu__ic--rosa { background: rgba(225,29,72,.16); color: #fda4af; }
-.menu__ic--azul { background: rgba(59,130,246,.16); color: #93c5fd; }
-.menu__ic--ambar { background: rgba(245,158,11,.15); color: #fcd34d; }
+.menu__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.menu__txt b { font-size: 16.5px; font-weight: 500; white-space: nowrap; }
+.menu__txt small { color: var(--fraco); font-size: 13.5px; line-height: 1.35; }
+.menu__ic { flex: none; width: 28px; height: 28px; display: grid; place-items: center; color: #eef0f6; }
+.menu__ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu__selo { display: inline-block; vertical-align: 1px; margin-right: 4px; font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; padding: 2px 6px; border-radius: 999px; background: linear-gradient(90deg, #8b5cf6, #e11d48); }
 .menu__seta { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--fraco); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .menu__rodape { margin: 26px 0 0; text-align: center; color: var(--fraco); font-size: 12px; opacity: .8; }
 .chave { appearance: none; -webkit-appearance: none; flex: none; width: 50px; height: 30px; border-radius: 15px; background: #2a3045; position: relative; margin: 0; transition: background .2s ease; }
 .chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #c9cdda; transition: transform .2s ease, background .2s ease; }
-.chave:checked { background: #8b5cf6; }
+.chave:checked { background: linear-gradient(90deg, #8b5cf6, #e11d48); }
 .chave:checked::after { transform: translateX(20px); background: #fff; }
 
 /* ---------- Tutorial "Como baixar" ---------- */
