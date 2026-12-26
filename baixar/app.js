@@ -1818,7 +1818,8 @@
     $('limpar').addEventListener('click', () => { porLink(''); $('link').focus(); });
     $('abrirTikTok').addEventListener('click', abrirTikTok);
     $('abrirMenu').addEventListener('click', abrirMenu);
-    $('itemComoBaixar').addEventListener('click', () => { fecharMenu(); abrirTutorial(); });
+    $('itemComoBaixar').addEventListener('click', () => { fecharMenu(); abrirTutorial(); if (!$('tutoPassosRapido').hidden) abaTutorial('tt'); });
+    $('itemTutoRapido').addEventListener('click', () => { fecharMenu(); abrirTutorial(); abaTutorial('rapido'); });
     $('voltarTutorial').addEventListener('click', fecharTutorial);
     $('tutoTT').addEventListener('click', () => abaTutorial('tt'));
     $('tutoIG').addEventListener('click', () => abaTutorial('ig'));
@@ -1905,7 +1906,7 @@
     });
     if (nat.statusInstagram) nat.statusInstagram().then((r) => mostrarContaIG(!!(r && r.logado))).catch(() => {});
     // Número da versão no rodapé (para saber se o APK novo já foi instalado).
-    if (appCap && appCap.getInfo) appCap.getInfo().then((i) => { $('versao').textContent = 'Salva Vídeo · versão ' + (i.build || i.version); }).catch(() => {});
+    if (appCap && appCap.getInfo) appCap.getInfo().then((i) => { $('versao').textContent = 'Salva Vídeo · versão ' + (i.build || i.version); $('menuVersao').textContent = 'Versão ' + (i.build || i.version); }).catch(() => {});
     try { nat.limparCache(); } catch (e) {}
     puxarRapidos();
     // Download rápido (menu): ligado, o Compartilhar do TikTok baixa direto, sem abrir o app.
