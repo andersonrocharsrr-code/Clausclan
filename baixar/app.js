@@ -671,6 +671,10 @@
     if (!nat || !nat.fontesSistema || !Cap || !Cap.convertFileSrc) return;
     let arquivos = [];
     try { arquivos = (await nat.fontesSistema()).arquivos || []; } catch (e) { return; }
+    // Prefere a "One UI" (a dos menus do Android, mais estreita) à "SamsungOne" antiga (mais larga) e à SECRoboto.
+    const familia = (a) => { const n = a.split('/').pop().toLowerCase(); return /oneui/.test(n) ? 0 : /samsungone/.test(n) ? 1 : 2; };
+    const melhor = Math.min(...arquivos.map(familia));
+    arquivos = arquivos.filter((a) => familia(a) === melhor);
     if (!arquivos.length) return;
     const pesos = [['thin', 100], ['extralight', 200], ['light', 300], ['regular', 400], ['medium', 500], ['semibold', 600], ['extrabold', 800], ['bold', 700], ['black', 900], ['heavy', 900]];
     const regras = [];

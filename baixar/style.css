@@ -266,7 +266,7 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .menu__topo { display: flex; align-items: center; gap: 12px; padding: 4px 0 18px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; margin-bottom: 8px; }
 .menu__logo { width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 .menu__nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.menu__nome b { font-size: 18px; letter-spacing: -.01em; }
+.menu__nome b { font-size: 19px; font-weight: 600; }
 .menu__nome small { color: var(--fraco); font-size: 13px; }
 .menu__x { background: rgba(255,255,255,.06); border: 0; color: var(--fraco); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; padding: 0; }
 .menu__x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
@@ -285,8 +285,8 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .menu__linha:active:not(.menu__linha--info) { background: rgba(255,255,255,.05); }
 .menu__linha--info { cursor: default; }
 .menu__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.menu__txt b { font-size: 16.5px; font-weight: 500; white-space: nowrap; }
-.menu__txt small { color: var(--fraco); font-size: 13.5px; line-height: 1.35; }
+.menu__txt b { font-size: 17px; font-weight: 400; white-space: nowrap; }
+.menu__txt small { color: var(--fraco); font-size: 14px; font-weight: 400; line-height: 1.35; }
 .menu__ic { flex: none; width: 28px; height: 28px; display: grid; place-items: center; color: #eef0f6; }
 .menu__ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .menu__selo { display: inline-block; vertical-align: 1px; margin-right: 4px; font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; padding: 2px 6px; border-radius: 999px; background: linear-gradient(90deg, #8b5cf6, #e11d48); }
