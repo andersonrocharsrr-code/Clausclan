@@ -292,16 +292,16 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .menu__selo { display: inline-block; vertical-align: 1px; margin-right: 4px; font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff; padding: 2px 6px; border-radius: 999px; background: linear-gradient(90deg, #8b5cf6, #e11d48); }
 .menu__seta { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--fraco); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .menu__rodape { margin: 26px 0 0; text-align: center; color: var(--fraco); font-size: 12px; opacity: .8; }
-/* Chave liga/desliga (Download rápido): bolinha com raio quando ligada, trilha em degradê com brilho,
-   desliza com um leve quique e estica ao apertar. */
-.chave { appearance: none; -webkit-appearance: none; flex: none; width: 54px; height: 32px; border-radius: 16px; margin: 0; position: relative; cursor: pointer;
-  background: #262b3d; box-shadow: inset 0 0 0 1.5px #343a52; transition: background .25s ease, box-shadow .25s ease; -webkit-tap-highlight-color: transparent; }
-.chave::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; background: #8d93aa no-repeat center / 0 0;
-  box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .32s cubic-bezier(.34,1.56,.64,1), width .18s ease, background-color .2s ease, background-size .25s ease; }
-.chave:active::after { width: 30px; }
-.chave:checked { background: linear-gradient(90deg, #8b5cf6, #e11d48); box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 4px 16px rgba(225,29,72,.35); }
-.chave:checked::after { transform: translateX(22px); background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%23e11d48'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M13.5 2 5 13.5h6l-1.2 8.5 8.7-11.8h-6.2z' fill='url(%23g)'/%3E%3C/svg%3E"); background-size: 16px 16px; }
-.chave:checked:active::after { transform: translateX(16px); }
+/* Chave liga/desliga no estilo do Android novo (modelo 3 escolhido pelo Anderson): desligada é só o contorno com
+   bolinha pequena; ligada, a trilha fica roxa e a bolinha cresce, branca, com um ✓. Ao apertar a bolinha aumenta. */
+.chave { appearance: none; -webkit-appearance: none; flex: none; width: 56px; height: 32px; border-radius: 16px; margin: 0; position: relative; cursor: pointer;
+  background: transparent; box-shadow: inset 0 0 0 2px #6b7190; transition: background .2s ease, box-shadow .2s ease; -webkit-tap-highlight-color: transparent; }
+.chave::after { content: ''; position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; border-radius: 50%; background: #6b7190 no-repeat center / 0 0;
+  transition: all .25s cubic-bezier(.2,0,0,1); }
+.chave:active::after { top: 2px; left: 2px; width: 28px; height: 28px; }
+.chave:checked { background: #8b5cf6; box-shadow: none; }
+.chave:checked::after { top: 4px; left: 28px; width: 24px; height: 24px; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' stroke='%238b5cf6' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-size: 16px 16px; }
+.chave:checked:active::after { top: 2px; left: 26px; width: 28px; height: 28px; }
 
 /* ---------- Tutorial "Como baixar" ---------- */
 .tutorial { z-index: 45; }
