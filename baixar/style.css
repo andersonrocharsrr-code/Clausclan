@@ -263,7 +263,7 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .menu--aberto .menu__caixa { transform: none; }
 .menu--saindo .menu__caixa { transition-timing-function: cubic-bezier(.55,0,.75,.3); transition-duration: .26s; }
 .menu--saindo .menu__fundo { transition-duration: .26s; }
-.menu__topo { display: flex; align-items: center; gap: 12px; padding: 4px 0 18px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; border-bottom: 1px solid var(--borda); }
+.menu__topo { display: flex; align-items: center; gap: 12px; padding: 4px 0 18px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; margin-bottom: 8px; }
 .menu__logo { width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 .menu__nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .menu__nome b { font-size: 18px; letter-spacing: -.01em; }
@@ -279,11 +279,9 @@ body > header, body > main, .redes-topo { position: relative; z-index: 1; }
 .topo__nome h1, .topo__nome .topo__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Menu: itens ---------- */
-/* Lista corrida (sem cartões): ícone de linha, título e detalhe em cinza; grupos separados por uma linha fina. */
-.menu__grupo { margin: 0 -18px; padding: 6px 0; }
-.menu__grupo + .menu__grupo { border-top: 1px solid var(--borda); }
+/* Lista corrida, sem cartões nem linhas: ícone de linha, título e detalhe em cinza. */
+.menu__grupo { margin: 0 -18px; }
 .menu__linha { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 68px; padding: 12px 22px; background: none; border: 0; color: var(--texto); text-align: left; font: inherit; cursor: pointer; position: relative; }
-.menu__linha + .menu__linha::before { content: ''; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--borda); }
 .menu__linha:active:not(.menu__linha--info) { background: rgba(255,255,255,.05); }
 .menu__linha--info { cursor: default; }
 .menu__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
