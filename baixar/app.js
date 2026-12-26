@@ -665,6 +665,31 @@
     desenharCriadores();
   }
 
+  // Fonte do celular (Samsung One UI), a mesma dos menus do Android: usa o arquivo já instalado no aparelho.
+  // Peso pelo nome do arquivo (Light/Regular/Medium/Bold… ou 300/400/700); fonte variável (VF) cobre todos.
+  async function usarFonteDoCelular() {
+    if (!nat || !nat.fontesSistema || !Cap || !Cap.convertFileSrc) return;
+    let arquivos = [];
+    try { arquivos = (await nat.fontesSistema()).arquivos || []; } catch (e) { return; }
+    if (!arquivos.length) return;
+    const pesos = [['thin', 100], ['extralight', 200], ['light', 300], ['regular', 400], ['medium', 500], ['semibold', 600], ['extrabold', 800], ['bold', 700], ['black', 900], ['heavy', 900]];
+    const regras = [];
+    for (const a of arquivos) {
+      const nome = a.split('/').pop().toLowerCase();
+      if (/italic|condensed|mono|num|emoji|symbol/.test(nome)) continue;
+      let peso = null;
+      const n = nome.match(/(?:^|[^0-9])([1-9]00)(?:[^0-9]|$)/);
+      if (n) peso = n[1];
+      else if (/vf|variable/.test(nome)) peso = '100 900';
+      else { const p = pesos.find(([k]) => nome.replace(/[-_ ]/g, '').includes(k)); peso = p ? String(p[1]) : '400'; }
+      regras.push('@font-face{font-family:"FonteCelular";src:url("' + Cap.convertFileSrc(a) + '");font-weight:' + peso + ';font-display:swap}');
+    }
+    if (!regras.length) return;
+    const st = document.createElement('style');
+    st.textContent = regras.join('\n') + '\nbody,button,input{font-family:"FonteCelular",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}';
+    document.head.appendChild(st);
+  }
+
   // Vídeos salvos pelo "Baixar rápido" do Compartilhar (sem abrir o app): entram no Histórico, com a capa do post.
   async function puxarRapidos() {
     if (!nat || !nat.rapidos) return;
@@ -1908,6 +1933,7 @@
     // Número da versão no rodapé (para saber se o APK novo já foi instalado).
     if (appCap && appCap.getInfo) appCap.getInfo().then((i) => { $('versao').textContent = 'Salva Vídeo · versão ' + (i.build || i.version); $('menuVersao').textContent = 'Versão ' + (i.build || i.version); }).catch(() => {});
     try { nat.limparCache(); } catch (e) {}
+    usarFonteDoCelular();
     puxarRapidos();
     // Download rápido (menu): ligado, o Compartilhar do TikTok baixa direto, sem abrir o app.
     if (nat.rapidoLigado) {

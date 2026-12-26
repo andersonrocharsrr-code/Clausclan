@@ -119,6 +119,25 @@ public class BaixadorPlugin extends Plugin {
         return t == null ? null : t.toString();
     }
 
+    /**
+     * Fonte do próprio celular (Samsung One UI): o app não leva a fonte junto (ela é da Samsung), só usa a que já está
+     * instalada no aparelho. Devolve os arquivos encontrados em /system/fonts; em outras marcas a lista vem vazia.
+     */
+    @PluginMethod
+    public void fontesSistema(PluginCall call) {
+        JSArray lista = new JSArray();
+        try {
+            File[] fs = new File("/system/fonts").listFiles();
+            if (fs != null) for (File f : fs) {
+                String n = f.getName();
+                if (f.canRead() && n.matches("(?i)^(SamsungOne|SECRoboto|SamsungSans|OneUISans).*\\.(ttf|otf)$")) lista.put(f.getAbsolutePath());
+            }
+        } catch (Exception ignorado) {}
+        JSObject r = new JSObject();
+        r.put("arquivos", lista);
+        call.resolve(r);
+    }
+
     /** Chave "Download rápido" do menu: ligada, o Compartilhar baixa direto sem abrir o app (RapidoActivity). */
     @PluginMethod
     public void rapidoLigado(PluginCall call) {
