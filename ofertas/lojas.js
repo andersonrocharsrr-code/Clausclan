@@ -39,10 +39,11 @@
         // "/lead?…" leva direto para a loja e precisa do endereço inteiro; nos outros o "?…" é só rastreio.
         url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"[^>]*data-testid="product-card::card"/)).replace(/\?.*$/, (q, i, u) => (/\/lead$/.test(u.slice(0, i)) ? q : '')), base),
         imagem: endereco(decodificar(pega(/<img\b[^>]*\ssrc="(https:[^"]+)"/)), base),
-        vendedor: soTexto(pega(/aria-label="Menor preço"[^>]*>([\s\S]*?)<\/div>/)).replace(/^via\s+/i, ''),
+        // Produto de uma loja só traz o nome dela em "merchant"; de várias, em "Menor preço".
+        vendedor: soTexto(pega(/aria-label="Menor preço"[^>]*>([\s\S]*?)<\/div>/) || pega(/data-area="merchant"[^>]*>\s*<span[^>]*>([\s\S]*?)<\/span>/)).replace(/^via\s+/i, ''),
         qtLojas: +pega(/data-area="store-count"[^>]*>\s*<span>[^<\d]*(\d+)/) || 1
       };
-    }).map((p) => ({ ...p, chave: p.url + '|' + p.vendedor }));
+    }).map((p) => ({ ...p, chave: p.url.replace(/(\/lead\?oid=\d+).*/, '$1') + '|' + p.vendedor })); // o resto do link muda a cada busca
   }
 
   // Página de um produto no Buscapé: o preço em cada loja (é por aqui que entram Magalu, Fast Shop...).
@@ -216,7 +217,8 @@
     pagina: (q) => 'https://' + host + (pagina || caminho)(encodeURIComponent(paraLoja(q)))
   });
   const LOJAS = [
-    loja('buscape', 'Buscapé', 'www.buscape.com.br', (q) => '/busca/' + q.replace(/%20/g, '+'), lerBuscape),
+    // O Buscapé responde "não existe" para algumas buscas ("galaxy s23 ultra", "smartphone xiaomi"); com "preço" no fim, traz.
+    { ...loja('buscape', 'Buscapé', 'www.buscape.com.br', (q) => '/busca/' + q.replace(/%20/g, '+'), lerBuscape), outra: (url) => url + '+pre%C3%A7o' },
     loja('amazon', 'Amazon', 'www.amazon.com.br', (q) => '/s?k=' + q, lerAmazon),
     loja('kabum', 'KaBuM!', 'www.kabum.com.br', (q) => '/busca/' + q.replace(/%20/g, '-'), lerKabum),
     loja('havan', 'Havan', 'www.havan.com.br', (q) => '/catalogsearch/result/?q=' + q, lerHavan),
@@ -270,7 +272,7 @@
 
   const VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'para', 'e', 'o', 'a', 'em', 'por', 'um', 'uma']);
   const palavras = (s) => semAcento(s).split(/[^a-z0-9]+/).filter((p) => p && !VAZIAS.has(p));
-  const ACESSORIO = /^(capa|capinha|case|pelicula|suporte|cabo|carregador|adesivo|kit capa|forma|formas|tapete|controle|pulseira|refil|peca|cesto|bolsa|protetor|manual|armario|emblema|borracha|kit reparo|mochila|mesa|escrivaninha|prateleira|limpa|limpar|limpador|brinquedo|maleta|rack|painel|estante|antena|conversor|receptor|luminaria|moldura)\b/;
+  const ACESSORIO = /^(capa|capinha|case|pelicula|suporte|cabo|carregador|adesivo|kit (com )?(\d+ )?(capa|capinha|pelicula|lente|cabo|carregador|bateria|display)s?|forma|formas|tapete|controle|pulseira|refil|peca|cesto|bolsa|protetor|manual|armario|emblema|borracha|kit reparo|mochila|mesa|escrivaninha|prateleira|limpa|limpar|limpador|brinquedo|maleta|rack|painel|estante|antena|conversor|receptor|luminaria|moldura)\b/;
 
   /* Nomes diferentes para o mesmo produto. "re" acha qualquer um deles (sem acento, minúsculo); "loja" é o nome que
      traz mais resultado nas lojas; "nao" é o que usa o nome mas é outra coisa. Produto novo com dois nomes: uma linha aqui. */
@@ -278,7 +280,7 @@
     { id: 'tvbox', loja: 'tv box', re: /\b(tv ?box|box tv|tv stick|fire tv( stick)?|chromecast)\b/ },
     { id: 'tv', loja: 'smart tv', re: /\b(smart ?tvs?|smartv|televis(ao|oes|or|ores)|tvs?)\b/, nao: /\b(stick|tv ?box|transforma)\b/ },
     { id: 'geladeira', loja: 'geladeira', re: /\b(geladeiras?|refrigerador(es|a)?)\b/ },
-    { id: 'celular', loja: 'smartphone', re: /\b(telefones? celular(es)?|celular(es)?|smart ?(ph|f)ones?)\b/, titulo: /\biphone\b/ },
+    { id: 'celular', loja: 'smartphone', re: /\b(telefones? celular(es)?|celular(es)?|smart ?(ph|f)ones?)\b/ },
     { id: 'airfryer', loja: 'air fryer', re: /\b(air ?fr[iy]er|fritadeiras? (eletrica )?sem oleo|fritadeiras? eletricas?)\b/ },
     { id: 'notebook', loja: 'notebook', re: /\b(note ?books?|laptops?|computador portatil)\b/ },
     { id: 'lavaloucas', loja: 'lava loucas', re: /\b((maquina de lavar|lavadora de|lava) ?loucas?)\b/ },
@@ -301,6 +303,25 @@
   ];
   // Palavras que o app corrige quando vêm com uma letra errada ("televizão", "geladera").
   const CERTAS = ['televisao', 'televisor', 'geladeira', 'refrigerador', 'celular', 'smartphone', 'notebook', 'fritadeira', 'lavadora', 'microondas', 'bicicleta', 'ventilador', 'liquidificador'];
+
+  /* Modelo de celular: "galaxy s23 ultra" é o celular mesmo sem a palavra "smartphone". Vale para a busca e para o título.
+     Antes do modelo só pode vir marca ou "usado"; se vier "película", "bateria", "compatível com"... é acessório. */
+  const MODELO = /\b(galaxy (?:[asmfz]|note|xcover) ?\d+[a-z]*|galaxy z (?:flip|fold)|(?:samsung )(?:[asmf]\d{2}[a-z]*|note ?\d+)|s2\d (?:ultra|plus|fe)|iphone(?: (?:\d+[a-z]*|x[rs]?|se|air))?|moto(?:rola)? (?:[ge] ?\d+[a-z]*|edge|razr)|redmi (?:note ?)?\d+[a-z]*|redmi [ak]\d+[a-z]*|poco [xfmc] ?\d+[a-z]*|realme (?:note )?[cgx]?\d+[a-z]*|xiaomi \d{2}[a-z]*|zenfone \d+)\b/;
+  const ANTES_MODELO = /^((samsung|galaxy|apple|motorola|xiaomi|asus|smart ?phones?|celular(es)?|telefones?|aparelho|usado|seminovo|recondicionado|vitrine|open box|novo|original|oficial|lacrado|de|5g|4g)( |$))*$/;
+  const DEPOIS_MODELO = /^ ?(((pro|plus|ultra|max|mini|fe|lite|neo|5g|4g) )*)(capas?|capinhas?|cases?|peliculas?|carregador(es)?|cabos?|displays?|frontal|tampa|lentes?|bateria(?! \d)|suporte|tela (frontal|original|display|touch))\b/;
+  const VERSOES = ['ultra', 'plus', 'pro', 'max', 'mini', 'fe', 'lite', 'neo', 'edge', 'e', 'fusion', 'turbo', 'power', 'play'];
+  // Devolve as versões ("ultra", "plus", "fe"...) se o texto é de um celular desses, ou null.
+  const celularDe = lembrar((texto) => {
+    const s = arrumar(String(texto).replace(/(\d)\+/g, '$1 plus ')), m = s.match(MODELO);
+    if (!m || !ANTES_MODELO.test(s.slice(0, m.index))) return null;
+    const resto = s.slice(m.index + m[0].length);
+    if (DEPOIS_MODELO.test(resto)) return null;
+    const v = [];
+    if (/\d(e|fe)$/.test(m[0])) v.push(m[0].match(/\d(e|fe)$/)[1]);
+    for (const x of m[0].split(' ').slice(1)) if (VERSOES.includes(x)) v.push(x);
+    for (const x of resto.trim().split(' ')) { if (VERSOES.includes(x)) v.push(x); else if (!/^(5g|4g|\d{2})$/.test(x)) break; }
+    return v;
+  });
 
   // Tira acento e escreve as medidas de um jeito só: 50", 50'' e "50 polegadas" → 50pol; "12.000 BTUs" → 12000btu; "3,5 litros" → 3d5l.
   function arrumar(s) {
@@ -332,17 +353,21 @@
     // Cada nome vira a sua marca; as marcas ficam separadas para um grupo não mexer no nome de outro.
     const achados = [];
     NOMES.forEach((n) => { s = s.replace(new RegExp(n.re.source, 'g'), () => { achados.push('=' + n.id); return ` #${achados.length - 1}# `; }); });
-    return [...new Set(s.replace(/#(\d+)#/g, (_, i) => achados[i]).split(/[^a-z0-9=]+/).filter((p) => p && !VAZIAS.has(p)))];
+    let l = s.replace(/#(\d+)#/g, (_, i) => achados[i]).split(/[^a-z0-9=]+/).filter((p) => p && !VAZIAS.has(p));
+    // Modelo de celular: a marca não precisa estar no título ("Samsung S23 Ultra" e "Galaxy S23 Ultra" são o mesmo).
+    if (celularDe(busca)) l = ['=celular', ...l.filter((p) => !/^(=celular|samsung|galaxy|apple|motorola|xiaomi)$/.test(p) || (p === 'xiaomi' && /\bxiaomi \d/.test(arrumar(busca))))];
+    return [...new Set(l)];
   });
   const partesTitulo = lembrar((titulo) => {
-    const s = arrumar(titulo);
-    return [...palavras(s), ...NOMES.filter((n) => n.re.test(s) || (n.titulo && n.titulo.test(s))).map((n) => '=' + n.id)];
+    const s = arrumar(String(titulo).replace(/(\d)\+/g, '$1 plus '));
+    return [...palavras(s), ...NOMES.filter((n) => n.re.test(s) || (n.titulo && n.titulo.test(s)) || (n.id === 'celular' && celularDe(titulo))).map((n) => '=' + n.id)];
   });
   // O que vai para a loja: "televisão 50 polegadas" → "smart tv 50", que é como elas cadastram.
   function paraLoja(busca) {
     const l = partes(busca), n = l[0] && NOMES.find((x) => '=' + x.id === l[0]);
     if (!n || !n.loja) return String(busca).trim();
     let s = corrigir(arrumar(busca));
+    if (n.id === 'celular' && !n.re.test(s)) return 'smartphone ' + s;
     if (n.id === 'tv') s = s.replace(/(\d)pol\b/g, '$1');
     s = s.replace(/(\d)d(\d)/g, '$1,$2').replace(/(\d)pol\b/g, '$1 polegadas').replace(/(\d)btu\b/g, '$1 btus');
     return (n.re.test(s) ? s.replace(n.re, n.loja) : n.loja + ' ' + s).replace(/\s+/g, ' ').trim();
@@ -373,7 +398,10 @@
     const l = produtos.filter((p) => !ehAcessorio(p.titulo, busca) && !outraCoisa(p.titulo, busca)).map((p) => ({ p, l: partesTitulo(p.titulo), j: palavras(p.titulo).join('') }));
     const soltas = new Set(ps.filter((x) => !l.some((t) => temParte(t.l, t.j, x))));
     const tem = (t, x) => temParte(t.l, t.j, x, soltas.has(x));
-    const certos = l.filter((t) => ps.every((x) => tem(t, x)));
+    // Quem busca o S23 não quer o S23 Ultra nem o S23 FE: as outras versões vão para "Relacionados".
+    const versao = celularDe(busca);
+    const outraVersao = (t) => { const v = versao && /\d/.test(busca) && celularDe(t.p.titulo); return !!v && v.some((x) => !versao.includes(x)); };
+    const certos = l.filter((t) => ps.every((x) => tem(t, x)) && !outraVersao(t) && !(versao && !celularDe(t.p.titulo)));
     // Relacionados: têm o produto no nome, mas são acessório ou de outro tamanho. Vão embaixo, separados.
     const dentro = new Set(certos.map((t) => t.p));
     const perto2 = produtos.filter((p) => !dentro.has(p) && ps.length && temParte(partesTitulo(p.titulo), '', ps[0], true));
@@ -421,6 +449,7 @@
   ];
   // Só quando a busca começa pela palavra e ainda não diz qual é ("lavadora brastemp" sim, "ferro de solda" não).
   function opcoesDe(busca) {
+    if (celularDe(busca)) return []; // já disse o modelo
     const ps = partes(busca), o = OPCOES.find((x) => ps[0] && ps[0].replace(/s$/, '') === x[1].replace(/s$/, ''));
     if (!o) return [];
     const b = arrumar(busca);
@@ -446,7 +475,7 @@
     const m = semAcento(titulo).trim().match(ACESSORIO);
     if (m) return !semAcento(busca).includes(m[1]) && !(partes(busca)[0] === '=capa' && /^(capa|capinha|case)/.test(m[1]));
     // "Pressurizador de água para geladeira": antes do "para" não tem nada do que foi buscado.
-    const antes = semAcento(titulo).split(/\bpara\b|\bp\//);
+    const antes = semAcento(titulo).split(/\bpara\b|\bp\/|\bcompativel\b|\bcompatible\b/);
     if (antes.length < 2) return false;
     const l = partesTitulo(antes[0]), ps = partes(busca);
     if (ps[0] && ps[0][0] === '=') return !l.includes(ps[0]);
@@ -467,12 +496,14 @@
     return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2;
   }
 
-  // Filtra e ordena. Preço muito abaixo do normal (menos de 35% da mediana) ganha "suspeito" e não vira a melhor oferta.
+  // Filtra e ordena. "usadosFora": quantos usados combinam com a busca mas ficaram de fora.
+  // Preço muito abaixo do normal (menos de 35% da mediana) ganha "suspeito" e não vira a melhor oferta.
   function comparar(produtos, busca, f = {}) {
     let l = produtos.filter((p) => (!f.lojas || !f.lojas.length || f.lojas.includes(p.loja)) && (!f.vendedor || vendedorDe(p) === f.vendedor));
     let parecidos = false, relacionados = [];
     if (!f.tudo) ({ lista: l, parecidos, relacionados } = filtrar(l, busca));
-    if (!f.usados && !ehUsado(busca)) l = l.filter((p) => !ehUsado(p.titulo));
+    let usadosFora = 0;
+    if (!f.usados && !ehUsado(busca)) { const n = l.length; l = l.filter((p) => !ehUsado(p.titulo)); usadosFora = parecidos ? 0 : n - l.length; }
     const med = mediana(l.map((p) => p.preco));
     l = l.map((p) => ({ ...p, usado: ehUsado(p.titulo), suspeito: l.length >= 5 && p.preco < med * 0.35 }));
     if (f.min) l = l.filter((p) => p.preco >= f.min);
@@ -480,7 +511,7 @@
     // Suspeitos vão para o fim, para não ficarem na frente das ofertas de verdade.
     l.sort((a, b) => a.suspeito - b.suspeito || (f.ordem === 'maior' ? b.preco - a.preco : a.preco - b.preco));
     const melhor = parecidos ? null : l.filter((p) => !p.suspeito && (!p.usado || ehUsado(busca))).reduce((m, p) => (!m || p.preco < m.preco ? p : m), null);
-    return { lista: l, melhor, mediana: med, parecidos, relacionados: relacionados.filter((p) => (f.usados || !ehUsado(p.titulo)) && !(f.min && p.preco < f.min) && !(f.max && p.preco > f.max)) };
+    return { lista: l, usadosFora, melhor, mediana: med, parecidos, relacionados: relacionados.filter((p) => (f.usados || !ehUsado(p.titulo)) && !(f.min && p.preco < f.min) && !(f.max && p.preco > f.max)) };
   }
 
   const api = { LOJAS, ATALHOS, lerPreco, lerLoja, lerOfertasBuscape, vendedorDe, naoTem, comparar, combina, paraLoja, opcoesDe, sugerir, unicas, PIX, comPix, ehAcessorio, ehUsado, endereco };

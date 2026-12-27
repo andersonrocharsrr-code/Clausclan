@@ -127,6 +127,9 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   KaBuM! em promoção vale o `offer`; Americanas traz o Pix em `Installments`. Ao mexer num leitor, compare com a página do produto.
   Opções em cima ("lavadora" → de roupas ou de alta pressão) e sugestões ao digitar: lista `OPCOES` (mais as sugestões da Bemol).
   Produto com mais de um nome (televisão = Smart TV, geladeira = refrigerador) fica em `NOMES`; medidas e erro de digitação em `arrumar`/`corrigir`.
+  Modelo de celular ("galaxy s23 ultra", "iphone 15") é reconhecido por `celularDe`: vai para a loja com "smartphone" na frente, tira película/bateria/capa
+  e manda outra versão (S23 × S23 FE) para "Relacionados". Celular de marca nova: acrescente em `MODELO`.
+  O Buscapé responde 404 para algumas buscas; `outra` repete com "preço" no fim. Não usar o `/search?q=` dele (proibido no robots.txt).
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
   Aparência: modelo "Vitrine", aprovado pelo Anderson em dez/2026 (fonte Figtree, topo verde arredondado, dois produtos por linha, menu embaixo, "Filtrar" numa folha).
   Seções (botão "Seções" embaixo e tela inicial; o Anderson pediu para tirar os 3 pontos do topo): `ofertas/secoes.js` (cada item é uma busca; confira se traz resultado antes de colocar). Ícones Lucide no mesmo arquivo.
