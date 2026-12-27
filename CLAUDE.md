@@ -128,6 +128,8 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Opções em cima ("lavadora" → de roupas ou de alta pressão) e sugestões ao digitar: lista `OPCOES` (mais as sugestões da Bemol).
   Produto com mais de um nome (televisão = Smart TV, geladeira = refrigerador) fica em `NOMES`; medidas e erro de digitação em `arrumar`/`corrigir`.
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
+  Aparência: modelo "Vitrine", aprovado pelo Anderson em dez/2026 (fonte Figtree, topo verde arredondado, dois produtos por linha, menu embaixo, "Filtrar" numa folha).
+  Seções do painel dos 3 pontos e da tela inicial: `ofertas/secoes.js` (cada item é uma busca; confira se traz resultado antes de colocar). Ícones Lucide no mesmo arquivo.
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`).
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).
   O Anderson pediu: atualização só por dentro do app, sem baixar APK. Evite mudança nativa em `ofertas-android/`; se for inevitável, avise antes.

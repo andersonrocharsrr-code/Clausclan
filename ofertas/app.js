@@ -14,6 +14,9 @@
   const reais = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const lojaDe = (id) => [...L.LOJAS, ...L.ATALHOS].find((l) => l.id === id) || { nome: id };
 
+  const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${window.ICONES[n] || ''}</svg>`;
+  document.querySelectorAll('[data-ic]').forEach((e) => { e.innerHTML = ic(e.dataset.ic); });
+
   const id = (p) => p.chave || p.url;
 
   let busca = '', vez = 0, produtos = [], estado = {}, mostrados = [];
@@ -96,25 +99,41 @@
     busca = q; vez++; produtos = []; estado = {};
     $('#q').value = q; $('#q').blur();
     $('#min').value = $('#max').value = $('#vend').value = '';
+    fechar();
     gravar('recentes', [q, ...ler('recentes', []).filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, 8));
     aba('buscar');
     L.LOJAS.filter((l) => ligadas.includes(l.id)).forEach((l) => buscarNa(l, vez));
     desenhar();
   }
 
-  function cartao(p, i, extra = '') {
+  // "i" é a posição na lista de onde o produto veio. deitado: cartão largo, usado nos salvos.
+  function cartao(p, i, { melhor, deitado } = {}) {
     const salvo = salvos.some((s) => id(s) === id(p));
-    return `<article class="item ${extra.includes('selo') ? 'melhor' : ''}">
-      ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : '<div class="semfoto"></div>'}
-      <div>${extra}<p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}${p.pix ? ` <small>no Pix${p.normal > p.preco ? `, ou ${reais(p.normal)}` : ' ou à vista'}</small>` : ''}</p>
-      <p class="loja">${p.vendedor && p.vendedor.toLowerCase() !== lojaDe(p.loja).nome.toLowerCase() ? `${esc(p.loja === 'buscape' ? L.vendedorDe(p) : p.vendedor)}, pelo ` : ''}${esc(lojaDe(p.loja).nome)}</p>
+    const quem = p.vendedor && p.vendedor.toLowerCase() !== lojaDe(p.loja).nome.toLowerCase() ? `${p.loja === 'buscape' ? L.vendedorDe(p) : p.vendedor}, pelo ` : '';
+    return `<article class="item ${melhor ? 'melhor' : ''} ${deitado ? 'lado' : ''}">
+      ${melhor ? '<span class="selo">Melhor oferta</span>' : ''}
+      <button class="cor" data-salvar="${i}" aria-pressed="${salvo}" aria-label="${salvo ? 'Remover dos salvos' : 'Salvar'}">${ic('heart')}</button>
+      <button class="foto" data-ir="${i}" tabindex="-1" aria-hidden="true">${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : ''}</button>
+      <div class="tx"><p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}</p>
+      ${p.pix ? `<p class="pgto">no Pix${p.normal > p.preco ? `, ou ${reais(p.normal)}` : ' ou à vista'}</p>` : ''}
+      <p class="loja">${esc(quem + lojaDe(p.loja).nome)}${deitado ? `, visto em ${new Date(p.visto).toLocaleDateString('pt-BR')}` : ''}</p>
       ${p.usado ? '<p class="nota">Produto usado</p>' : ''}
       ${p.suspeito ? '<p class="nota">Preço muito abaixo dos outros. Confira o vendedor antes de pagar.</p>' : ''}
       ${p.precoSalvo && p.preco < p.precoSalvo ? `<p class="baixou">Baixou ${reais(p.precoSalvo - p.preco)} desde que você salvou</p>` : ''}
-      <div class="acoes"><button class="ir" data-ir="${i}">Ver na loja</button><button data-salvar="${i}">${salvo ? 'Remover' : 'Salvar'}</button></div></div></article>`;
+      ${deitado ? `<div class="acoes"><button class="ir" data-ir="${i}">Ver na loja</button><button class="denovo" data-recente="${esc(p.busca)}">Buscar de novo</button></div>` : `<button class="ir" data-ir="${i}">Ver na loja</button>`}</div></article>`;
+  }
+
+  function desenharInicio() {
+    const rec = ler('recentes', []);
+    $('#inicio').innerHTML = `<div class="titulo"><h2>Seções</h2><button data-painel="">Ver todas</button></div>
+      <div class="secoes">${window.SECOES.slice(0, 8).map((s, i) => `<button data-painel="${i}"><i>${ic(s[0])}</i><span>${esc(s[1]).replace("Eletrodo", "Eletro&shy;do")}</span></button>`).join('')}</div>
+      ${rec.length ? `<div class="titulo"><h2>Buscas recentes</h2></div><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+      ${salvos.length ? `<div class="titulo"><h2>Seus salvos</h2><button data-aba="salvos">Ver todos</button></div>${salvos.slice(0, 2).map((p, i) => cartao(p, i, { deitado: true })).join('')}` : ''}`;
   }
 
   function desenhar() {
+    const inicio = !busca;
+    $('#inicio').hidden = !inicio; $('#barra').hidden = inicio; $('#versao').hidden = !inicio && !nova;
     // O número é o de ofertas que combinam com a busca, não tudo o que a loja mandou.
     const valem = busca ? L.comparar(produtos, busca, { tudo: $('#tudo').checked, usados: $('#usados').checked }).lista : [];
     $('#lojas').innerHTML = L.LOJAS.map((l) => {
@@ -122,41 +141,45 @@
       const t = !e ? '' : e.fase === 'buscando' ? '…' : e.fase === 'falha' ? '!' : e.fase === 'fora' ? '–' : n;
       return `<button class="ficha ${e && e.fase === 'falha' ? 'falha' : ''}" data-loja="${l.id}" aria-pressed="${ligadas.includes(l.id)}">${esc(l.nome)}<b>${t}</b></button>`;
     }).join('');
-    $('#filtros').hidden = !busca;
-    const rec = ler('recentes', []);
-    $('#inicio').innerHTML = busca ? '' : (rec.length ? `<h2>Buscas recentes</h2><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : '') + '<h2>Lojas pesquisadas</h2>';
     $('#opcoes').hidden = true;
-    if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação. O Buscapé já reúne outras lojas, como Magalu e Fast Shop.'; $('#lista').innerHTML = ''; return; }
+    if (inicio) { $('#andamento').hidden = true; $('#resumo').textContent = ''; $('#lista').innerHTML = ''; $('#verOfertas').textContent = 'Pronto'; desenharInicio(); return; }
 
     const vend = $('#vend').value;
     const nomes = [...new Set([...L.comparar(produtos, busca, { lojas: ligadas, tudo: $('#tudo').checked, usados: $('#usados').checked }).lista.map(L.vendedorDe), ...(vend ? [vend] : [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     $('#vend').innerHTML = `<option value="">Todas as lojas</option>${nomes.map((n) => `<option ${n === vend ? 'selected' : ''}>${esc(n)}</option>`).join('')}`;
     const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, vendedor: vend, tudo: $('#tudo').checked, usados: $('#usados').checked });
     const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id));
-    const buscando = vivas.some((l) => estado[l.id] && estado[l.id].fase === 'buscando');
+    const faltam = vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'buscando').length, buscando = faltam > 0;
     // Parecidos só depois que todas responderam: a oferta certa ainda pode chegar.
     if (r.parecidos && buscando) r.lista = [];
-    const enviado = L.paraLoja(busca);
+    const enviado = L.paraLoja(busca), n = r.lista.length, quantas = `${n} ${n === 1 ? 'oferta' : 'ofertas'}`;
     const falhas = vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'falha');
-    $('#resumo').textContent = (buscando ? 'Buscando nas lojas… ' : '') + (r.lista.length ? `${r.lista.length} ${r.lista.length === 1 ? 'oferta' : 'ofertas'}. O frete não está incluído.` : '')
-      + (enviado.toLowerCase() !== busca.trim().toLowerCase() ? ` Procurei nas lojas por “${enviado}”.` : '');
-    const op = busca ? L.opcoesDe(origem) : [];
+    $('#total').textContent = n ? quantas : buscando ? 'Buscando…' : 'Nenhuma oferta';
+    $('#verOfertas').textContent = n ? `Ver ${quantas}` : 'Fechar';
+    $('#andamento').hidden = !buscando; $('#andamento').max = vivas.length; $('#andamento').value = vivas.length - faltam;
+    const usadosF = [$('#ordem').value !== 'menor', vend, $('#min').value, $('#max').value, $('#tudo').checked, $('#usados').checked, ligadas.length < L.LOJAS.length].filter(Boolean).length;
+    $('#qtFiltros').hidden = !usadosF; $('#qtFiltros').textContent = usadosF;
+    $('#resumo').textContent = [buscando ? `${vivas.length - faltam} de ${vivas.length} lojas responderam.` : n ? 'O frete não está incluído.' : '',
+      enviado.toLowerCase() !== busca.trim().toLowerCase() ? `Procurei nas lojas por “${enviado}”.` : ''].filter(Boolean).join(' ');
+    const op = L.opcoesDe(origem);
     $('#opcoes').hidden = !op.length;
     if (op.length) $('#opcoes').innerHTML = `<h2>Qual você procura?</h2><div class="fichas">${L.unicas([origem, ...op]).map((o, i) => `<button class="ficha" data-opcao="${esc(o)}" aria-pressed="${o === busca}">${i ? esc(o) : 'Tudo de ' + esc(o)}</button>`).join('')}</div>`;
     const rel = buscando ? [] : r.relacionados.slice(0, 20);
     mostrados = [...r.lista, ...rel];
     const ordem = r.melhor ? [r.melhor, ...r.lista.filter((p) => p !== r.melhor)] : r.lista;
-    let h = ordem.map((p) => cartao(p, r.lista.indexOf(p), p === r.melhor ? '<span class="selo">Melhor oferta</span>' : '')).join('');
-    if (r.parecidos && h) h = `<p class="vazio">Não achei exatamente “${esc(busca)}”. Estes são parecidos:</p>` + h;
-    if (!h && !buscando && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou marque "Mostrar parecidos".</p>';
-    if (rel.length) h += '<h2>Relacionados</h2>' + rel.map((p, i) => cartao(p, r.lista.length + i)).join('');
+    let h = ordem.map((p) => cartao(p, r.lista.indexOf(p), { melhor: p === r.melhor })).join('');
+    if (h) h = `<div class="grade">${h}</div>`;
+    else if (buscando) h = `<div class="grade">${'<div class="vulto"></div>'.repeat(4)}</div>`;
+    if (r.parecidos && n) h = `<p class="vazio">Não achei exatamente “${esc(busca)}”. Estes são parecidos:</p>` + h;
+    if (!h && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou, em Filtrar, marque "Mostrar parecidos".</p>';
+    if (rel.length) h += `<h2>Relacionados</h2><div class="grade">${rel.map((p, i) => cartao(p, r.lista.length + i)).join('')}</div>`;
     if (falhas.length && !buscando) {
       h += falhas.every((l) => estado[l.id].erro === 'so-no-app')
         ? '<p class="vazio">A busca funciona no app instalado no celular. No navegador, as lojas não deixam consultar.</p>'
         : `<p class="vazio">Não consegui ler: ${falhas.map((l) => esc(l.nome)).join(', ')}. Abra a busca direto na loja:</p>`;
       h += `<div class="fichas">${falhas.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     }
-    h += `<h2>Compare também em</h2><p class="resumo">Estas não deixam o app ler os preços. O site delas abre aqui dentro, com a busca pronta.</p><div class="fichas">${[...vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'fora'), ...L.ATALHOS].map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
+    if (!buscando) h += `<h2>Compare também em</h2><p class="resumo">Estas não deixam o app ler os preços. O site delas abre aqui dentro, com a busca pronta.</p><div class="fichas">${[...vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'fora'), ...L.ATALHOS].map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     $('#lista').innerHTML = h;
   }
 
@@ -171,17 +194,35 @@
   }
   function desenharSalvos() {
     $('#qtSalvos').textContent = salvos.length || '';
-    $('#salvos').innerHTML = salvos.length
-      ? '<p class="resumo">O preço é o da última vez que o produto apareceu numa busca.</p>' + salvos.map((p, i) => cartao(p, i, `<p class="loja">Visto em ${new Date(p.visto).toLocaleDateString('pt-BR')}</p>`)
-        + `<div class="fichas"><button class="ficha" data-recente="${esc(p.busca)}">Buscar de novo: ${esc(p.busca)}</button></div>`).join('')
-      : '<p class="vazio">Toque em "Salvar" numa oferta para guardar aqui e ver se o preço baixou.</p>';
+    $('#salvos').innerHTML = '<h2>Salvos</h2>' + (salvos.length
+      ? '<p class="resumo">O preço é o da última vez que o produto apareceu numa busca.</p>' + salvos.map((p, i) => cartao(p, i, { deitado: true })).join('')
+      : '<p class="vazio">Toque no coração de uma oferta para guardar aqui e ver se o preço baixou.</p>');
+    if (!busca) desenharInicio();
   }
 
+  function marcarAba() { document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === ($('#salvos').hidden ? 'buscar' : 'salvos'))); }
   function aba(n) {
-    document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === n));
-    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos';
+    fechar();
+    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos'; marcarAba();
     if (n === 'salvos') desenharSalvos();
     scrollTo(0, 0);
+  }
+  function irInicio() { busca = ''; vez++; $('#q').value = ''; desenhar(); aba('buscar'); }
+
+  // Painel das seções (3 pontos) e folha do Filtrar.
+  let voltarPara = null;
+  function abrirJanela(j) { voltarPara = document.activeElement; j.hidden = false; document.body.classList.add('preso'); j.querySelector('button').focus({ preventScroll: true }); }
+  function fechar() {
+    const aberta = !$('#folha').hidden || !$('#painel').hidden;
+    $('#folha').hidden = $('#painel').hidden = true; document.body.classList.remove('preso');
+    if (aberta && voltarPara && voltarPara.isConnected) voltarPara.focus({ preventScroll: true });
+    return aberta;
+  }
+  function abrirPainel(i) {
+    $('#secoes').innerHTML = window.SECOES.map((s, n) => `<details name="secao" ${String(n) === i ? 'open' : ''}><summary><i>${ic(s[0])}</i>${esc(s[1])}<i>${ic('chevron-down')}</i></summary><div class="fichas">${s[2].map((b) => `<button class="ficha" data-secao="${esc(b)}">${esc(b)}</button>`).join('')}</div></details>`).join('')
+      + `<button class="escolher" data-folha="1">${ic('store')}Escolher as lojas da busca</button>`;
+    abrirJanela($('#painel'));
+    const a = $('#secoes [open]'); if (a) a.scrollIntoView({ block: 'start' });
   }
 
   // Foto que não carrega: fica só o espaço em branco.
@@ -207,12 +248,25 @@
   });
   $('#form').addEventListener('submit', (e) => { e.preventDefault(); buscar($('#q').value); });
   ['min', 'max', 'ordem', 'vend', 'tudo', 'usados'].forEach((id) => $('#' + id).addEventListener('input', desenhar));
+  $('#limpar').onclick = () => {
+    $('#min').value = $('#max').value = $('#vend').value = ''; $('#ordem').value = 'menor'; $('#tudo').checked = $('#usados').checked = false;
+    ligadas = L.LOJAS.map((l) => l.id); gravar('desligadas', []);
+    if (busca) L.LOJAS.filter((l) => !estado[l.id]).forEach((l) => buscarNa(l, vez));
+    desenhar();
+  };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!e.target.closest('#form,#sugestoes')) esconderSugestoes();
+    if (e.target.classList.contains('tampa')) return fechar();
     if (!b) return;
-    const d = b.dataset, fonte = b.closest('#salvos') ? salvos : mostrados;
-    if (d.aba) aba(d.aba);
+    const d = b.dataset, fonte = b.closest('#salvos,#inicio') ? salvos : mostrados;
+    if (d.aba === 'buscar' && $('#salvos').hidden) irInicio(); // já estava na busca: volta ao começo
+    else if (d.aba) aba(d.aba);
+    else if ('painel' in d) abrirPainel(d.painel);
+    else if (d.folha) { fechar(); abrirJanela($('#folha')); }
+    else if (d.fechar) fechar();
+    else if (d.secao) buscar(d.secao);
     else if (d.recente) buscar(d.recente);
     else if (d.sugestao) buscar(d.sugestao);
     else if (d.atualizar) atualizar();
@@ -245,7 +299,7 @@
     $('#versao').innerHTML = !versaoAtual ? '' : nova
       ? `<button class="ir" data-atualizar="1" ${baixando ? 'disabled' : ''}>${baixando ? 'Atualizando…' : 'Versão nova: tocar para atualizar'}</button>`
       : `<button class="ficha" data-procurar="1">Versão ${versaoAtual}. Procurar atualização</button>`;
-    $('#versao').classList.toggle('nova', !!nova);
+    $('#versao').classList.toggle('nova', !!nova); $('#versao').hidden = !!busca && !nova;
   }
   async function verificarAtualizacao(pediu) {
     if (!NATIVO || !versaoAtual || baixando) return;
@@ -284,8 +338,10 @@
 
   if (NATIVO && plugin('App')) plugin('App').addListener('backButton', () => {
     if (!$('#fundo').hidden) $('#fundo').hidden = true;
+    else if (fechar()) return;
+    else if (!$('#sugestoes').hidden) esconderSugestoes();
     else if (!$('#salvos').hidden) aba('buscar');
-    else if (busca) { busca = ''; vez++; $('#q').value = ''; desenhar(); }
+    else if (busca) irInicio();
     else plugin('App').exitApp();
   });
 
