@@ -64,7 +64,10 @@
     if (!loja.busca(busca)) { estado[loja.id] = { fase: 'fora' }; desenhar(); return; }
     estado[loja.id] = { fase: 'buscando' };
     try {
-      const { achados, leu } = await lerBusca(loja, loja.busca(busca));
+      // TV de 80 polegadas quase não existe: procura junto as de 75 e 85.
+      const [certa, ...perto] = await Promise.all([lerBusca(loja, loja.busca(busca)), ...L.buscasPerto(busca).map((q) => lerBusca(loja, loja.busca(q)).catch(() => ({ achados: [] })))]);
+      const vistos = new Set(), achados = [certa, ...perto].flatMap((x) => x.achados).filter((p) => !vistos.has(id(p)) && vistos.add(id(p)));
+      const leu = certa.leu || !!achados.length;
       if (minhaVez !== vez) return;
       produtos = produtos.filter((p) => p.loja !== loja.id).concat(achados);
       estado[loja.id] = { fase: leu ? 'ok' : 'falha' };
@@ -180,7 +183,8 @@
     let h = ordem.map((p) => cartao(p, r.lista.indexOf(p), { melhor: p === r.melhor })).join('');
     if (h) h = `<div class="grade">${h}</div>`;
     else if (buscando) h = `<div class="grade">${'<div class="vulto"></div>'.repeat(4)}</div>`;
-    if (r.parecidos && n) h = `<p class="vazio">Não achei exatamente “${esc(busca)}”. Estes são parecidos:</p>` + h;
+    const tm = r.tamanhos, lista = tm && tm.achados.join(', ').replace(/, (\d+)$/, ' e $1');
+    if (r.parecidos && n) h = `<p class="vazio">${tm ? `Não achei TV de ${tm.pedido} polegadas nas lojas. Estas são as de tamanho mais próximo: ${lista} polegadas.` : `Não achei exatamente “${esc(busca)}”. Estes são parecidos:`}</p>` + h;
     if (!h && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou, em Filtrar, marque "Mostrar parecidos".</p>';
     if (r.usadosFora && !buscando) h += `<div class="fichas mais"><button class="ficha" data-usados="1">Ver também ${r.usadosFora} ${r.usadosFora === 1 ? 'usado ou seminovo' : 'usados e seminovos'}</button></div>`;
     if (rel.length) h += `<h2>Relacionados</h2><div class="grade">${rel.map((p, i) => cartao(p, r.lista.length + i)).join('')}</div>`;

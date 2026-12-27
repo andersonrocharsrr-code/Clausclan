@@ -362,13 +362,34 @@
     const s = arrumar(String(titulo).replace(/(\d)\+/g, '$1 plus '));
     return [...palavras(s), ...NOMES.filter((n) => n.re.test(s) || (n.titulo && n.titulo.test(s)) || (n.id === 'celular' && celularDe(titulo))).map((n) => '=' + n.id)];
   });
+  /* TV num tamanho que quase ninguém vende (80 polegadas): devolve os tamanhos comuns logo abaixo e acima (75 e 85). */
+  const TVS = [24, 32, 40, 43, 50, 55, 65, 75, 85, 98], TVS_RARAS = [42, 48, 58, 60, 70, 77, 83, 86, 100, 115];
+  function tamanhoTv(ps) {
+    if (ps[0] !== '=tv') return null;
+    const n = ps.slice(1).map((p) => (p.match(/^(\d{2,3})(pol)?$/) || [])[1]).find((x) => x >= 19 && x <= 130);
+    if (!n) return null;
+    const t = +n, vizinhos = [TVS.filter((x) => x < t).pop(), TVS.find((x) => x > t)].filter(Boolean);
+    return { t, vizinhos, vende: TVS.includes(t) || TVS_RARAS.includes(t) };
+  }
+  // Outras buscas para fazer junto, quando o tamanho pedido não é vendido.
+  function buscasPerto(busca) {
+    const x = tamanhoTv(partes(busca));
+    return !x || x.vende ? [] : x.vizinhos.map((v) => arrumar(busca).replace(new RegExp('\\b' + x.t + '(pol)?\\b'), v + ' polegadas').replace(/\bde (?=\d)/, ''));
+  }
+  // Tamanho escrito no título. Sem "polegadas", vale o primeiro número que é tamanho de TV, também no começo do modelo
+  // (75PUG7231/78 é de 75; o 78 do fim é código da Philips).
+  const tamanhoNoTitulo = (titulo) => {
+    const s = arrumar(titulo), m = s.match(/\b(\d{2,3})(?:d\d+)?pol\b/);
+    return m ? +m[1] : (s.match(/\b\d{2,3}(?=[a-z]|\b)/g) || []).map(Number).find((x) => TVS.includes(x) || TVS_RARAS.includes(x)) || 0;
+  };
+
   // O que vai para a loja: "televisão 50 polegadas" → "smart tv 50", que é como elas cadastram.
   function paraLoja(busca) {
     const l = partes(busca), n = l[0] && NOMES.find((x) => '=' + x.id === l[0]);
     if (!n || !n.loja) return String(busca).trim();
     let s = corrigir(arrumar(busca));
     if (n.id === 'celular' && !n.re.test(s)) return 'smartphone ' + s;
-    if (n.id === 'tv') s = s.replace(/(\d)pol\b/g, '$1');
+    if (n.id === 'tv') s = s.replace(/(\d)pol\b/g, '$1').replace(/\bde (?=\d)/, '');
     s = s.replace(/(\d)d(\d)/g, '$1,$2').replace(/(\d)pol\b/g, '$1 polegadas').replace(/(\d)btu\b/g, '$1 btus');
     return (n.re.test(s) ? s.replace(n.re, n.loja) : n.loja + ' ' + s).replace(/\s+/g, ' ').trim();
   }
@@ -406,6 +427,14 @@
     const dentro = new Set(certos.map((t) => t.p));
     const perto2 = produtos.filter((p) => !dentro.has(p) && ps.length && temParte(partesTitulo(p.titulo), '', ps[0], true));
     if (certos.length || ps.length < 2) return { lista: certos.map((t) => t.p), parecidos: false, relacionados: perto2 };
+    const tv = tamanhoTv(ps);
+    if (tv) {
+      // Tamanho que não existe: só os vizinhos. Tamanho comum que faltou nessa marca: dois para cada lado.
+      const resto = ps.filter((x) => x !== tv.t + 'pol' && x !== String(tv.t)), k = tv.vende ? 2 : 1;
+      const de = TVS.filter((x) => x < tv.t).slice(-k)[0] || tv.t, ate = TVS.filter((x) => x > tv.t).slice(0, k).pop() || tv.t;
+      const tvs = l.map((t) => ({ t, n: tamanhoNoTitulo(t.p.titulo) })).filter((x) => x.n >= de && x.n <= ate && resto.every((y) => tem(x.t, y)));
+      if (tvs.length) return { lista: tvs.map((x) => x.t.p), parecidos: true, relacionados: [], tamanhos: { pedido: tv.t, achados: [...new Set(tvs.map((x) => x.n))].sort((a, b) => a - b) } };
+    }
     const perto = l.filter((t) => tem(t, ps[0]) && ps.filter((x) => tem(t, x)).length >= Math.max(ps.length / 2, 1));
     return { lista: perto.map((t) => t.p), parecidos: perto.length > 0, relacionados: [] };
   }
@@ -450,6 +479,8 @@
   // Só quando a busca começa pela palavra e ainda não diz qual é ("lavadora brastemp" sim, "ferro de solda" não).
   function opcoesDe(busca) {
     if (celularDe(busca)) return []; // já disse o modelo
+    const perto = buscasPerto(busca);
+    if (perto.length) return perto.map((x) => ('TV ' + corrigir(x).replace(/\b(smart ?tvs?|televisao|televisor|tvs?)\b/g, '')).replace(/\s+/g, ' ').trim());
     const ps = partes(busca), o = OPCOES.find((x) => ps[0] && ps[0].replace(/s$/, '') === x[1].replace(/s$/, ''));
     if (!o) return [];
     const b = arrumar(busca);
@@ -500,8 +531,8 @@
   // Preço muito abaixo do normal (menos de 35% da mediana) ganha "suspeito" e não vira a melhor oferta.
   function comparar(produtos, busca, f = {}) {
     let l = produtos.filter((p) => (!f.lojas || !f.lojas.length || f.lojas.includes(p.loja)) && (!f.vendedor || vendedorDe(p) === f.vendedor));
-    let parecidos = false, relacionados = [];
-    if (!f.tudo) ({ lista: l, parecidos, relacionados } = filtrar(l, busca));
+    let parecidos = false, relacionados = [], tamanhos = null;
+    if (!f.tudo) ({ lista: l, parecidos, relacionados, tamanhos = null } = filtrar(l, busca));
     let usadosFora = 0;
     if (!f.usados && !ehUsado(busca)) { const n = l.length; l = l.filter((p) => !ehUsado(p.titulo)); usadosFora = parecidos ? 0 : n - l.length; }
     const med = mediana(l.map((p) => p.preco));
@@ -511,10 +542,10 @@
     // Suspeitos vão para o fim, para não ficarem na frente das ofertas de verdade.
     l.sort((a, b) => a.suspeito - b.suspeito || (f.ordem === 'maior' ? b.preco - a.preco : a.preco - b.preco));
     const melhor = parecidos ? null : l.filter((p) => !p.suspeito && (!p.usado || ehUsado(busca))).reduce((m, p) => (!m || p.preco < m.preco ? p : m), null);
-    return { lista: l, usadosFora, melhor, mediana: med, parecidos, relacionados: relacionados.filter((p) => (f.usados || !ehUsado(p.titulo)) && !(f.min && p.preco < f.min) && !(f.max && p.preco > f.max)) };
+    return { lista: l, tamanhos, usadosFora, melhor, mediana: med, parecidos, relacionados: relacionados.filter((p) => (f.usados || !ehUsado(p.titulo)) && !(f.min && p.preco < f.min) && !(f.max && p.preco > f.max)) };
   }
 
-  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, lerOfertasBuscape, vendedorDe, naoTem, comparar, combina, paraLoja, opcoesDe, sugerir, unicas, PIX, comPix, ehAcessorio, ehUsado, endereco };
+  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, lerOfertasBuscape, vendedorDe, naoTem, comparar, combina, paraLoja, buscasPerto, opcoesDe, sugerir, unicas, PIX, comPix, ehAcessorio, ehUsado, endereco };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Lojas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
