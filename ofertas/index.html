@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0f5c43">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header class="topo">
@@ -23,10 +23,12 @@
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="O que você quer comprar?" aria-label="Produto">
       <button>Buscar</button>
     </form>
+    <div id="sugestoes" hidden></div>
   </header>
   <main>
     <section id="buscar">
       <div id="inicio"></div>
+      <div id="opcoes" hidden></div>
       <div id="lojas" class="fichas" aria-label="Lojas"></div>
       <div id="filtros" class="filtros" hidden>
         <label>De R$ <input id="min" inputmode="numeric" placeholder="0"></label>
@@ -44,7 +46,7 @@
   <div id="aviso" role="status" hidden></div>
   <div id="fundo" hidden></div>
   <script src="versao-app.js?v=1"></script>
-  <script src="lojas.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="lojas.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
