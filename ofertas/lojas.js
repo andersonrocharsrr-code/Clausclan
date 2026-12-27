@@ -59,17 +59,99 @@
     });
   }
 
+  // JSON guardado num <script> da página que tem o texto "marca".
+  function jsonDaPagina(html, marca) {
+    for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (!m[1].includes(marca)) continue;
+      try { return JSON.parse(m[2]); } catch (e) { /* tenta o próximo */ }
+    }
+    return null;
+  }
+
+  // KaBuM!: "priceWithDiscount" é o preço no Pix; "price", o normal.
+  function lerKabum(html, base) {
+    const j = jsonDaPagina(html, '__NEXT_DATA__');
+    let d = j && j.props && j.props.pageProps && j.props.pageProps.data;
+    if (typeof d === 'string') d = JSON.parse(d);
+    const l = (d && d.catalogServer && d.catalogServer.data) || [];
+    return l.filter((p) => p.available !== false).map((p) => {
+      const pix = lerPreco(p.priceWithDiscount), normal = lerPreco(p.price);
+      return {
+        titulo: p.name + (p.flags && p.flags.isOpenbox ? ' (open box)' : ''), preco: pix || normal, pix: !!pix && pix < normal,
+        url: endereco(`/produto/${p.code}/${p.friendlyName || ''}`, base), imagem: endereco(p.image, base),
+        vendedor: p.flags && p.flags.isMarketplace ? p.sellerName : ''
+      };
+    });
+  }
+
+  // Colombo: lista de produtos em schema.org.
+  function lerColombo(html, base) {
+    const j = jsonDaPagina(html, 'ld+json');
+    return ((j && j['@graph']) || []).filter((p) => p['@type'] === 'Product').map((p) => {
+      const ofertas = [].concat(p.offers || []).filter((o) => !/OutOfStock/.test(o.availability || '') && lerPreco(o.price));
+      const o = ofertas.sort((a, b) => a.price - b.price)[0] || {};
+      return { titulo: p.name, preco: lerPreco(o.price), pix: /pix/i.test(o.name || ''), url: endereco(p.url, base), imagem: endereco([].concat(p.image || [])[0], base) };
+    });
+  }
+
+  function lerHavan(html, base) {
+    return html.split('class="product-item-info"').slice(1).map((c) => {
+      const pega = (re) => (c.match(re) || [])[1] || '';
+      return {
+        titulo: soTexto(pega(/class="product-item-link"[^>]*>([\s\S]*?)<\/a>/)),
+        preco: lerPreco(pega(/data-price-amount="([\d.]+)"[^>]*data-price-type="finalPrice"/)),
+        url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"[^>]*class="product-item-link"/)), base),
+        imagem: endereco(decodificar(pega(/<img\b[^>]*class="img-default"[^>]*\ssrc="([^"]+)"/)), base)
+      };
+    });
+  }
+
+  // Lojas feitas na plataforma VTEX (Bemol, Americanas): devolvem a lista de produtos pronta, em JSON.
+  function lerVtex(txt, base) {
+    const j = JSON.parse(txt);
+    return (Array.isArray(j) ? j : j.products || []).map((p) => {
+      let melhor = null;
+      for (const it of p.items || []) for (const s of it.sellers || []) {
+        const o = s.commertialOffer || {}, normal = lerPreco(o.Price), avista = lerPreco(o.spotPrice);
+        if (!normal || !o.AvailableQuantity) continue;
+        const preco = avista && avista < normal ? avista : normal;
+        if (!melhor || preco < melhor.preco) melhor = { preco, pix: preco < normal, vendedor: s.sellerName, imagem: ((it.images || [])[0] || {}).imageUrl };
+      }
+      return melhor && { ...melhor, titulo: p.productName, url: endereco(`/${p.linkText}/p`, base), imagem: endereco(melhor.imagem, base) };
+    }).filter(Boolean);
+  }
+
+  const loja = (id, nome, host, caminho, ler, pagina) => ({
+    id, nome, base: 'https://' + host, ler, busca: (q) => 'https://' + host + caminho(encodeURIComponent(q)),
+    // Endereço para a pessoa abrir (diferente quando a busca do app usa JSON).
+    pagina: (q) => 'https://' + host + (pagina || caminho)(encodeURIComponent(q))
+  });
   const LOJAS = [
-    { id: 'buscape', nome: 'Buscapé', base: 'https://www.buscape.com.br',
-      busca: (q) => 'https://www.buscape.com.br/search?q=' + encodeURIComponent(q), ler: lerBuscape },
-    { id: 'amazon', nome: 'Amazon', base: 'https://www.amazon.com.br',
-      busca: (q) => 'https://www.amazon.com.br/s?k=' + encodeURIComponent(q), ler: lerAmazon }
+    loja('buscape', 'Buscapé', 'www.buscape.com.br', (q) => '/search?q=' + q, lerBuscape),
+    loja('amazon', 'Amazon', 'www.amazon.com.br', (q) => '/s?k=' + q, lerAmazon),
+    loja('kabum', 'KaBuM!', 'www.kabum.com.br', (q) => '/busca/' + q.replace(/%20/g, '-'), lerKabum),
+    loja('havan', 'Havan', 'www.havan.com.br', (q) => '/catalogsearch/result/?q=' + q, lerHavan),
+    loja('bemol', 'Bemol', 'www.bemol.com.br', (q) => `/api/io/_v/api/intelligent-search/product_search/?query=${q}&count=40&page=1`, lerVtex, (q) => `/${q}?_q=${q}&map=ft`),
+    loja('americanas', 'Americanas', 'www.americanas.com.br', (q) => `/api/catalog_system/pub/products/search?ft=${q}&_from=0&_to=49`, lerVtex, (q) => '/s?q=' + q),
+    loja('colombo', 'Colombo', 'www.colombo.com.br', (q) => '/busca?q=' + q, lerColombo)
   ];
-  // Estas não deixam aplicativos lerem a busca (pedem verificação ou recusam): o app só abre a busca pronta nelas.
+  // Estas não deixam aplicativos lerem os preços (recusam o acesso ou só montam a lista na tela):
+  // o app abre a busca pronta nelas. Muitas aparecem também dentro do Buscapé.
   const ATALHOS = [
-    { id: 'ml', nome: 'Mercado Livre', busca: (q) => 'https://lista.mercadolivre.com.br/' + encodeURIComponent(q.trim().replace(/\s+/g, '-')) },
-    { id: 'magalu', nome: 'Magalu', busca: (q) => 'https://www.magazineluiza.com.br/busca/' + encodeURIComponent(q) + '/' }
-  ];
+    ['ml', 'Mercado Livre', 'lista.mercadolivre.com.br', (q) => '/' + q.replace(/%20/g, '-')],
+    ['magalu', 'Magalu', 'www.magazineluiza.com.br', (q) => `/busca/${q}/`],
+    ['gazin', 'Gazin', 'www.gazin.com.br', (q) => '/busca/' + q],
+    ['casasbahia', 'Casas Bahia', 'www.casasbahia.com.br', (q) => `/${q}/b`],
+    ['ponto', 'Ponto', 'www.pontofrio.com.br', (q) => `/${q}/b`],
+    ['carrefour', 'Carrefour', 'www.carrefour.com.br', (q) => '/busca/' + q],
+    ['novomundo', 'Novo Mundo', 'www.novomundo.com.br', (q) => `/${q}?_q=${q}&map=ft`],
+    ['madeira', 'MadeiraMadeira', 'www.madeiramadeira.com.br', (q) => '/busca?q=' + q],
+    ['leroy', 'Leroy Merlin', 'www.leroymerlin.com.br', (q) => '/search?term=' + q],
+    ['pichau', 'Pichau', 'www.pichau.com.br', (q) => '/search?q=' + q],
+    ['terabyte', 'Terabyte', 'www.terabyteshop.com.br', (q) => '/busca?str=' + q],
+    ['netshoes', 'Netshoes', 'www.netshoes.com.br', (q) => '/busca?nsCat=Natural&q=' + q],
+    ['centauro', 'Centauro', 'www.centauro.com.br', (q) => '/busca/' + q]
+  ].map((a) => loja(...a));
 
   function lerLoja(loja, html) {
     const vistos = new Set();
@@ -81,9 +163,15 @@
     });
   }
 
+  // Veio zero produto: a loja respondeu que não tem, ou a página é outra (bloqueio, mudança)?
+  function naoTem(loja, html) {
+    return loja.ler === lerVtex || /n[ãa]o encontramos|sem resultado|nenhum resultado/i.test(html)
+      || (loja.id === 'kabum' && /"searchTermWithoutHyphen"|"catalogServer"/.test(html.replace(/\\"/g, '"')));
+  }
+
   const VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'para', 'e', 'o', 'a', 'em', 'por', 'um', 'uma']);
   const palavras = (s) => semAcento(s).split(/[^a-z0-9]+/).filter((p) => p && !VAZIAS.has(p));
-  const ACESSORIO = /^(capa|capinha|case|pelicula|suporte|cabo|carregador|adesivo|kit capa|forma|formas|tapete|controle|pulseira|refil|peca|cesto|bolsa|protetor|manual)\b/;
+  const ACESSORIO = /^(capa|capinha|case|pelicula|suporte|cabo|carregador|adesivo|kit capa|forma|formas|tapete|controle|pulseira|refil|peca|cesto|bolsa|protetor|manual|armario|emblema|borracha|kit reparo|mochila|mesa|escrivaninha|prateleira|limpa|limpar|limpador|brinquedo|maleta)\b/;
 
   // O título tem todas as palavras da busca? ("128gb" também vale para "128 GB")
   function combina(titulo, busca) {
@@ -97,7 +185,10 @@
   // "Capinha para iPhone 13" não é o iPhone: some, a não ser que a pessoa tenha buscado a capinha.
   function ehAcessorio(titulo, busca) {
     const m = semAcento(titulo).trim().match(ACESSORIO);
-    return !!m && !semAcento(busca).includes(m[1]);
+    if (m) return !semAcento(busca).includes(m[1]);
+    // "Pressurizador de água para geladeira": antes do "para" não tem nada do que foi buscado.
+    const antes = semAcento(titulo).split(/\bpara\b|\bp\//);
+    return antes.length > 1 && !palavras(busca).some((p) => palavras(antes[0]).some((t) => t.startsWith(p.replace(/s$/, ''))));
   }
 
   const ehUsado = (t) => /\b(usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|open box|refurbished)\b/.test(semAcento(t));
@@ -117,12 +208,13 @@
     l = l.map((p) => ({ ...p, usado: ehUsado(p.titulo), suspeito: l.length >= 5 && p.preco < med * 0.35 }));
     if (f.min) l = l.filter((p) => p.preco >= f.min);
     if (f.max) l = l.filter((p) => p.preco <= f.max);
-    l.sort((a, b) => (f.ordem === 'maior' ? b.preco - a.preco : a.preco - b.preco));
+    // Suspeitos vão para o fim, para não ficarem na frente das ofertas de verdade.
+    l.sort((a, b) => a.suspeito - b.suspeito || (f.ordem === 'maior' ? b.preco - a.preco : a.preco - b.preco));
     const melhor = l.filter((p) => !p.suspeito && (!p.usado || ehUsado(busca))).reduce((m, p) => (!m || p.preco < m.preco ? p : m), null);
     return { lista: l, melhor, mediana: med };
   }
 
-  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, comparar, combina, ehAcessorio, ehUsado, endereco };
+  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, naoTem, comparar, combina, ehAcessorio, ehUsado, endereco };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Lojas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

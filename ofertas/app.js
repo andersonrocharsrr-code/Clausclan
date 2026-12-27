@@ -15,7 +15,8 @@
   const lojaDe = (id) => [...L.LOJAS, ...L.ATALHOS].find((l) => l.id === id) || { nome: id };
 
   let busca = '', vez = 0, produtos = [], estado = {}, mostrados = [];
-  let ligadas = ler('lojas', L.LOJAS.map((l) => l.id)).filter((id) => L.LOJAS.some((l) => l.id === id));
+  // Guarda as desligadas: loja nova entra ligada sozinha.
+  let ligadas = L.LOJAS.map((l) => l.id).filter((id) => !ler('desligadas', []).includes(id));
   if (!ligadas.length) ligadas = L.LOJAS.map((l) => l.id);
   let salvos = ler('salvos', []);
 
@@ -26,19 +27,20 @@
   async function pegar(url) {
     if (window.OFERTAS_PEGAR) return window.OFERTAS_PEGAR(url); // testes
     if (!NATIVO) throw new Error('so-no-app');
-    const r = await plugin('CapacitorHttp').get({ url, headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html' }, responseType: 'text', connectTimeout: 15000, readTimeout: 20000 });
-    if (r.status !== 200) throw new Error('http ' + r.status);
+    const r = await plugin('CapacitorHttp').get({ url, headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html,application/json' }, responseType: 'text', connectTimeout: 15000, readTimeout: 20000 });
+    if (r.status < 200 || r.status > 299) throw new Error('http ' + r.status);
     return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
   }
 
   async function buscarNa(loja, minhaVez) {
     estado[loja.id] = { fase: 'buscando' };
     try {
-      const achados = L.lerLoja(loja, await pegar(loja.busca(busca)));
+      const pagina = await pegar(loja.busca(busca));
+      const achados = L.lerLoja(loja, pagina);
       if (minhaVez !== vez) return;
       produtos = produtos.filter((p) => p.loja !== loja.id).concat(achados);
       // Página veio, mas sem nenhum produto: pode ser bloqueio. Não dizer "não tem".
-      estado[loja.id] = achados.length ? { fase: 'ok' } : { fase: 'falha' };
+      estado[loja.id] = achados.length || L.naoTem(loja, pagina) ? { fase: 'ok' } : { fase: 'falha' };
       atualizarSalvos(achados);
     } catch (e) {
       if (minhaVez !== vez) return;
@@ -63,8 +65,8 @@
     const salvo = salvos.some((s) => s.url === p.url);
     return `<article class="item ${extra.includes('selo') ? 'melhor' : ''}">
       ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : '<div class="semfoto"></div>'}
-      <div>${extra}<p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}</p>
-      <p class="loja">${p.vendedor ? `${esc(p.vendedor)}, pelo ` : ''}${esc(lojaDe(p.loja).nome)}</p>
+      <div>${extra}<p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}${p.pix ? ' <small>no Pix ou à vista</small>' : ''}</p>
+      <p class="loja">${p.vendedor && p.vendedor.toLowerCase() !== lojaDe(p.loja).nome.toLowerCase() ? `${esc(p.vendedor)}, pelo ` : ''}${esc(lojaDe(p.loja).nome)}</p>
       ${p.usado ? '<p class="nota">Produto usado</p>' : ''}
       ${p.suspeito ? '<p class="nota">Preço muito abaixo dos outros. Confira o vendedor antes de pagar.</p>' : ''}
       ${p.precoSalvo && p.preco < p.precoSalvo ? `<p class="baixou">Baixou ${reais(p.precoSalvo - p.preco)} desde que você salvou</p>` : ''}
@@ -80,7 +82,7 @@
     $('#filtros').hidden = !busca;
     const rec = ler('recentes', []);
     $('#inicio').innerHTML = busca ? '' : (rec.length ? `<h2>Buscas recentes</h2><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : '') + '<h2>Lojas pesquisadas</h2>';
-    if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação. O Buscapé já reúne várias lojas, como Magalu e Casas Bahia.'; $('#lista').innerHTML = ''; return; }
+    if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação. O Buscapé já reúne outras lojas, como Magalu e Casas Bahia.'; $('#lista').innerHTML = ''; return; }
 
     const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, tudo: $('#tudo').checked, usados: $('#usados').checked });
     const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id));
@@ -136,7 +138,7 @@
     if (d.aba) aba(d.aba);
     else if (d.recente) buscar(d.recente);
     else if (d.ir) window.open(fonte[d.ir].url, '_blank');
-    else if (d.abrir) window.open(lojaDe(d.abrir).busca(busca), '_blank');
+    else if (d.abrir) window.open(lojaDe(d.abrir).pagina(busca), '_blank');
     else if (d.salvar) {
       const p = fonte[d.salvar], tem = salvos.some((s) => s.url === p.url);
       salvos = tem ? salvos.filter((s) => s.url !== p.url) : [{ ...p, precoSalvo: p.preco, busca, visto: Date.now() }, ...salvos];
@@ -146,7 +148,7 @@
       const tem = ligadas.includes(d.loja);
       if (tem && ligadas.length === 1) return aviso('Deixe pelo menos uma loja');
       ligadas = tem ? ligadas.filter((x) => x !== d.loja) : [...ligadas, d.loja];
-      gravar('lojas', ligadas);
+      gravar('desligadas', L.LOJAS.map((l) => l.id).filter((id) => !ligadas.includes(id)));
       if (!tem && busca && !estado[d.loja]) buscarNa(lojaDe(d.loja), vez);
       desenhar();
     }
