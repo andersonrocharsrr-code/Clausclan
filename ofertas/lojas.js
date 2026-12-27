@@ -141,6 +141,48 @@
     }).filter(Boolean);
   }
 
+  // Dafiti: a lista vem num "window.__PRELOADED_STATE__" dentro da página.
+  function lerDafiti(html, base) {
+    const m = html.match(/window\.__PRELOADED_STATE__\s*=\s*([\s\S]*?)<\/script>/);
+    if (!m) return [];
+    const j = JSON.parse(m[1].trim().replace(/;$/, ''));
+    return ((j.catalog && j.catalog.products) || []).map((p) => ({
+      titulo: p.brand && !semAcento(p.name).includes(semAcento(p.brand)) ? `${p.name} ${p.brand}` : p.name,
+      preco: lerPreco(p.price), url: endereco('/' + String(p.url || '').replace(/^\//, ''), base),
+      imagem: endereco([].concat(p.images || [])[0], base)
+    }));
+  }
+
+  // Studio Z (stz.com.br; studioz.com.br é outra empresa): a busca deles só aparece na tela, mas as páginas por tipo
+  // de calçado trazem a lista inteira. O app abre a do tipo buscado e depois filtra pelo nome.
+  const TIPOS_STZ = [
+    [/\bsapatenis\b/, '/calcados-masculinos/sapatenis'], [/\btenis\b/, (b) => (/\bfeminin/.test(b) ? '/tenis/tenis-casual-feminino' : /\bmasculin/.test(b) ? '/tenis/tenis-casual-masculino' : '/tenis')],
+    [/\bmenin[oa]s?\b|\binfantil\b/, (b) => (/\bmeninos?\b/.test(b) ? '/menino' : '/menina')],
+    [/\b(bolsa|mochila|carteira|cinto|meia)s?\b/, '/acessorios'],
+    [/^(?=.*\bmasculin[oa]s?\b).*\b(bota|chinelo|sandalia|sapato|calcado|papete|mocassim|slide)s?\b/, '/calcados-masculinos'],
+    [/\bsandalias?\b/, '/calcados-femininos/sandalias'], [/\brasteir/, '/calcados-femininos/rasteiras'],
+    [/\b(botas?|botinhas?|coturnos?)\b/, '/calcados-femininos/botas'], [/\b(chinelo|slide)s?\b/, '/calcados-femininos/chinelos-e-slides'],
+    [/\bsapatilhas?\b/, '/calcados-femininos/sapatilhas'], [/\bscarpins?\b/, '/calcados-femininos/scarpin'],
+    [/\bpapetes?\b/, '/calcados-femininos/papetes'], [/\btamancos?\b/, '/calcados-femininos/tamancos'],
+    [/\bmules?\b/, '/calcados-femininos/mules'], [/\b(sapato|calcado)s?\b/, '/calcados-femininos']
+  ];
+  // Marcas com página própria lá (https://www.stz.com.br/marcas).
+  const MARCAS_STZ = 'actvitta adidas all-star azaleia bebece beira-rio bottero bow-river cartago charmosinha-chic coca-cola comfortflex dakota democrata dray ferracini fila gabriela gabrielinha grendene-kids havaianas ipanema kenner kidy kolosh liberte luelua mac-jac mississipi mizuno modare modare-ultraconforto moleca molekinha molekinho mooncity mormaii ollie-originals olympikus ortope oxn pegada penelope piccadilly pimpolho polo-energy puma ramarim rider umbro usaflex vertus via-marte via-scarpa vizzano woche zaxy'.split(' ');
+  function paginaStz(q) {
+    const b = semAcento(q), traco = `-${palavras(q).join('-')}-`;
+    const marca = MARCAS_STZ.find((m) => traco.includes(`-${m}-`));
+    if (marca) return 'https://www.stz.com.br/marcas/' + marca;
+    const t = TIPOS_STZ.find(([re]) => re.test(b));
+    return t ? 'https://www.stz.com.br' + (typeof t[1] === 'function' ? t[1](b) : t[1]) : '';
+  }
+  function lerStz(html, base) {
+    const j = jsonDaPagina(html, 'linx-hotsite-raw-data');
+    return ((j && j.products) || []).filter((p) => p.IsInventoryAvailable !== false).map((p) => ({
+      titulo: p.Name || (p.BrowsingImage && p.BrowsingImage.Title), preco: lerPreco(p.PromotionPrice) || lerPreco(p.RetailPrice),
+      url: endereco(p.Url, base), imagem: endereco(p.BrowsingImage && p.BrowsingImage.MediaPath, base)
+    }));
+  }
+
   const loja = (id, nome, host, caminho, ler, pagina) => ({
     id, nome, base: 'https://' + host, ler, busca: (q) => 'https://' + host + caminho(encodeURIComponent(q)),
     // Endereço para a pessoa abrir (diferente quando a busca do app usa JSON).
@@ -153,7 +195,11 @@
     loja('havan', 'Havan', 'www.havan.com.br', (q) => '/catalogsearch/result/?q=' + q, lerHavan),
     loja('bemol', 'Bemol', 'www.bemol.com.br', (q) => `/api/io/_v/api/intelligent-search/product_search/?query=${q}&count=40&page=1`, lerVtex, (q) => `/${q}?_q=${q}&map=ft`),
     loja('americanas', 'Americanas', 'www.americanas.com.br', (q) => `/api/catalog_system/pub/products/search?ft=${q}&_from=0&_to=49`, lerVtex, (q) => '/s?q=' + q),
-    loja('colombo', 'Colombo', 'www.colombo.com.br', (q) => '/busca?q=' + q, lerColombo)
+    loja('colombo', 'Colombo', 'www.colombo.com.br', (q) => '/busca?q=' + q, lerColombo),
+    loja('cea', 'C&A', 'www.cea.com.br', (q) => `/api/io/_v/api/intelligent-search/product_search/?query=${q}&count=40&page=1`, lerVtex, (q) => `/${q}?_q=${q}&map=ft`),
+    loja('dafiti', 'Dafiti', 'www.dafiti.com.br', (q) => '/catalog/?q=' + q, lerDafiti),
+    // "busca" vazia = a loja não vende esse tipo de produto; o app nem consulta.
+    { ...loja('studioz', 'Studio Z', 'www.stz.com.br', (q) => '/busca?q=' + q, lerStz), busca: paginaStz }
   ];
   // Estas não deixam aplicativos lerem os preços (recusam o acesso ou só montam a lista na tela):
   // o app abre a busca pronta nelas. Muitas aparecem também dentro do Buscapé.
@@ -170,7 +216,12 @@
     ['pichau', 'Pichau', 'www.pichau.com.br', (q) => '/search?q=' + q],
     ['terabyte', 'Terabyte', 'www.terabyteshop.com.br', (q) => '/busca?str=' + q],
     ['netshoes', 'Netshoes', 'www.netshoes.com.br', (q) => '/busca?nsCat=Natural&q=' + q],
-    ['centauro', 'Centauro', 'www.centauro.com.br', (q) => '/busca/' + q]
+    ['centauro', 'Centauro', 'www.centauro.com.br', (q) => '/busca/' + q],
+    ['shopee', 'Shopee', 'shopee.com.br', (q) => '/search?keyword=' + q],
+    ['renner', 'Renner', 'www.lojasrenner.com.br', (q) => '/b?Ntt=' + q],
+    ['riachuelo', 'Riachuelo', 'www.riachuelo.com.br', (q) => '/busca?q=' + q],
+    ['marisa', 'Marisa', 'www.marisa.com.br', (q) => `/${q}?_q=${q}&map=ft`],
+    ['pernambucanas', 'Pernambucanas', 'www.pernambucanas.com.br', (q) => '/s?q=' + q]
   ].map((a) => loja(...a));
 
   function lerLoja(loja, html) {
@@ -185,7 +236,8 @@
 
   // Veio zero produto: a loja respondeu que não tem, ou a página é outra (bloqueio, mudança)?
   function naoTem(loja, html) {
-    return loja.ler === lerVtex || /n[ãa]o encontramos|sem resultado|nenhum resultado/i.test(html)
+    return loja.ler === lerVtex || (loja.id === 'studioz' && html.includes('linx-hotsite-raw-data'))
+      || (loja.id === 'dafiti' && html.includes('__PRELOADED_STATE__')) || /n[ãa]o encontramos|sem resultado|nenhum resultado|produto indispon[ií]vel/i.test(html)
       || (loja.id === 'kabum' && /"searchTermWithoutHyphen"|"catalogServer"/.test(html.replace(/\\"/g, '"')));
   }
 
@@ -198,7 +250,8 @@
     const junto = palavras(titulo).join('');
     const lista = palavras(titulo);
     return palavras(busca).every((p) => {
-      const raiz = p.length > 3 ? p.replace(/s$/, '') : p;
+      // "feminino" vale para "feminina", "preto" para "preta"...
+      const raiz = /^(feminin|masculin|pret|branc|vermelh|amarel|rox)[oa]s?$/.test(p) ? p.replace(/[oa]s?$/, '') : p.length > 3 ? p.replace(/s$/, '') : p;
       return /^\d+$/.test(p) ? lista.some((t) => t === p || new RegExp('^' + p + '[a-z]+$').test(t)) : lista.some((t) => t.startsWith(raiz)) || (p.length > 3 && junto.includes(raiz));
     });
   }

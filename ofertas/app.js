@@ -35,6 +35,7 @@
   }
 
   async function buscarNa(loja, minhaVez) {
+    if (!loja.busca(busca)) { estado[loja.id] = { fase: 'fora' }; desenhar(); return; }
     estado[loja.id] = { fase: 'buscando' };
     try {
       const pagina = await pegar(loja.busca(busca));
@@ -100,7 +101,7 @@
   function desenhar() {
     $('#lojas').innerHTML = L.LOJAS.map((l) => {
       const e = estado[l.id], n = produtos.filter((p) => p.loja === l.id).length;
-      const t = !e ? '' : e.fase === 'buscando' ? '…' : e.fase === 'falha' ? '!' : n;
+      const t = !e ? '' : e.fase === 'buscando' ? '…' : e.fase === 'falha' ? '!' : e.fase === 'fora' ? '–' : n;
       return `<button class="ficha ${e && e.fase === 'falha' ? 'falha' : ''}" data-loja="${l.id}" aria-pressed="${ligadas.includes(l.id)}">${esc(l.nome)}<b>${t}</b></button>`;
     }).join('');
     $('#filtros').hidden = !busca;
@@ -126,7 +127,7 @@
         : `<p class="vazio">Não consegui ler: ${falhas.map((l) => esc(l.nome)).join(', ')}. Abra a busca direto na loja:</p>`;
       h += `<div class="fichas">${falhas.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     }
-    h += `<h2>Compare também em</h2><p class="resumo">Estas não deixam o app ler os preços. O site delas abre aqui dentro, com a busca pronta.</p><div class="fichas">${L.ATALHOS.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
+    h += `<h2>Compare também em</h2><p class="resumo">Estas não deixam o app ler os preços. O site delas abre aqui dentro, com a busca pronta.</p><div class="fichas">${[...vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'fora'), ...L.ATALHOS].map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     $('#lista').innerHTML = h;
   }
 
