@@ -99,8 +99,10 @@
   }
 
   function desenhar() {
+    // O número é o de ofertas que combinam com a busca, não tudo o que a loja mandou.
+    const valem = busca ? L.comparar(produtos, busca, { tudo: $('#tudo').checked, usados: $('#usados').checked }).lista : [];
     $('#lojas').innerHTML = L.LOJAS.map((l) => {
-      const e = estado[l.id], n = produtos.filter((p) => p.loja === l.id).length;
+      const e = estado[l.id], n = valem.filter((p) => p.loja === l.id).length;
       const t = !e ? '' : e.fase === 'buscando' ? '…' : e.fase === 'falha' ? '!' : e.fase === 'fora' ? '–' : n;
       return `<button class="ficha ${e && e.fase === 'falha' ? 'falha' : ''}" data-loja="${l.id}" aria-pressed="${ligadas.includes(l.id)}">${esc(l.nome)}<b>${t}</b></button>`;
     }).join('');
@@ -115,11 +117,16 @@
     const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, vendedor: vend, tudo: $('#tudo').checked, usados: $('#usados').checked });
     const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id));
     const buscando = vivas.some((l) => estado[l.id] && estado[l.id].fase === 'buscando');
+    // Parecidos só depois que todas responderam: a oferta certa ainda pode chegar.
+    if (r.parecidos && buscando) r.lista = [];
+    const enviado = L.paraLoja(busca);
     const falhas = vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'falha');
-    $('#resumo').textContent = (buscando ? 'Buscando nas lojas… ' : '') + (r.lista.length ? `${r.lista.length} ${r.lista.length === 1 ? 'oferta' : 'ofertas'}. O frete não está incluído.` : '');
+    $('#resumo').textContent = (buscando ? 'Buscando nas lojas… ' : '') + (r.lista.length ? `${r.lista.length} ${r.lista.length === 1 ? 'oferta' : 'ofertas'}. O frete não está incluído.` : '')
+      + (enviado.toLowerCase() !== busca.trim().toLowerCase() ? ` Procurei nas lojas por “${enviado}”.` : '');
     mostrados = r.lista;
     const ordem = r.melhor ? [r.melhor, ...r.lista.filter((p) => p !== r.melhor)] : r.lista;
     let h = ordem.map((p) => cartao(p, r.lista.indexOf(p), p === r.melhor ? '<span class="selo">Melhor oferta</span>' : '')).join('');
+    if (r.parecidos && h) h = `<p class="vazio">Não achei exatamente “${esc(busca)}”. Estes são parecidos:</p>` + h;
     if (!h && !buscando && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou marque "Mostrar parecidos".</p>';
     if (falhas.length && !buscando) {
       h += falhas.every((l) => estado[l.id].erro === 'so-no-app')

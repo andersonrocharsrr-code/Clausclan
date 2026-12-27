@@ -123,6 +123,7 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Se uma loja parar de trazer resultado, ela mudou a página: ajuste o leitor dela. As que recusam leitura por aplicativo
   (Mercado Livre, Magalu, Gazin, Casas Bahia, Shopee, Renner...) ficam em `ATALHOS`: o app só abre a busca pronta. Não burlar o bloqueio delas;
   o site abre numa janela dentro do app (`@capacitor/browser`). Magalu, Fast Shop etc. entram pelo Buscapé (`lerOfertasBuscape`).
+  Produto com mais de um nome (televisão = Smart TV, geladeira = refrigerador) fica em `NOMES`; medidas e erro de digitação em `arrumar`/`corrigir`.
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`).
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).
