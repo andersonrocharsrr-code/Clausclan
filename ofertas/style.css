@@ -106,3 +106,4 @@ progress::-webkit-progress-bar{background:var(--linha)}progress::-webkit-progres
 .legenda{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 8px;font-size:13px;color:var(--sub)}.legenda b{color:var(--texto)}.tracejo:before{content:"";display:inline-block;width:16px;border-top:2px dashed var(--texto);margin-right:6px;vertical-align:middle}
 .tabela summary{min-height:44px;display:flex;align-items:center;color:var(--tinta);font-weight:600;cursor:pointer}.tabela table{width:100%;border-collapse:collapse}.tabela td{padding:9px 0;border-bottom:1px solid var(--linha)}.tabela td+td{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .lado .loja{margin-bottom:0}.lado .acoes{margin-top:12px}
+.mais{margin-top:14px}

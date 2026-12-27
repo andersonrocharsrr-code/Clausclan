@@ -51,8 +51,11 @@
 
   // Produtos de uma busca, já com o preço do Pix. "leu" falso: a página veio sem nenhum produto e pode ser bloqueio; não dizer "não tem".
   async function lerBusca(loja, url) {
-    const pagina = await pegar(url);
-    let achados = L.lerLoja(loja, pagina);
+    let pagina = '', achados = [], erro = null;
+    try { pagina = await pegar(url); achados = L.lerLoja(loja, pagina); } catch (e) { if (!loja.outra || !/^http 404/.test(e.message)) throw e; erro = e; }
+    if (!achados.length && loja.outra) {
+      try { pagina = await pegar(loja.outra(url)); achados = L.lerLoja(loja, pagina); } catch (e) { throw erro || e; }
+    }
     if (L.PIX[loja.id] && achados.length) achados = L.comPix(achados, await taxaPix(loja.id, achados));
     return { achados, leu: !!achados.length || L.naoTem(loja, pagina) };
   }
@@ -179,6 +182,7 @@
     else if (buscando) h = `<div class="grade">${'<div class="vulto"></div>'.repeat(4)}</div>`;
     if (r.parecidos && n) h = `<p class="vazio">Não achei exatamente “${esc(busca)}”. Estes são parecidos:</p>` + h;
     if (!h && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou, em Filtrar, marque "Mostrar parecidos".</p>';
+    if (r.usadosFora && !buscando) h += `<div class="fichas mais"><button class="ficha" data-usados="1">Ver também ${r.usadosFora} ${r.usadosFora === 1 ? 'usado ou seminovo' : 'usados e seminovos'}</button></div>`;
     if (rel.length) h += `<h2>Relacionados</h2><div class="grade">${rel.map((p, i) => cartao(p, r.lista.length + i)).join('')}</div>`;
     if (falhas.length && !buscando) {
       h += falhas.every((l) => estado[l.id].erro === 'so-no-app')
@@ -196,7 +200,7 @@
   const quando = (t) => (dia(t) === dia() ? 'hoje' : new Date(t).toLocaleDateString('pt-BR'));
   const chegou = (s) => !!s.alvo && s.preco <= s.alvo;
   // O link direto do Buscapé pode mudar: aí vale o mesmo nome na mesma loja.
-  const mesmo = (s, p) => id(s) === id(p) || (s.loja === 'buscape' && p.loja === 'buscape' && s.titulo === p.titulo && s.vendedor === p.vendedor);
+  const mesmo = (s, p) => id(s) === id(p) || (s.loja === 'buscape' && p.loja === 'buscape' && s.titulo === p.titulo && (!s.vendedor || s.vendedor === p.vendedor));
 
   function situacao(s) {
     const dif = s.precoSalvo ? s.preco - s.precoSalvo : 0, h = s.hist || [];
@@ -413,6 +417,7 @@
     else if (d.folha) { fechar(); abrirJanela($('#folha')); }
     else if (d.fechar) fechar();
     else if (d.conferir) conferirSalvos(true);
+    else if (d.usados) { $('#usados').checked = true; desenhar(); }
     else if (d.acompanhar) abrirAcompanhar(d.acompanhar);
     else if (d.secao) buscar(d.secao);
     else if (d.recente) buscar(d.recente);
