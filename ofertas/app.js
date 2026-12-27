@@ -14,6 +14,8 @@
   const reais = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const lojaDe = (id) => [...L.LOJAS, ...L.ATALHOS].find((l) => l.id === id) || { nome: id };
 
+  const id = (p) => p.chave || p.url;
+
   let busca = '', vez = 0, produtos = [], estado = {}, mostrados = [];
   // Guarda as desligadas: loja nova entra ligada sozinha.
   let ligadas = L.LOJAS.map((l) => l.id).filter((id) => !ler('desligadas', []).includes(id));
@@ -42,6 +44,7 @@
       // Página veio, mas sem nenhum produto: pode ser bloqueio. Não dizer "não tem".
       estado[loja.id] = achados.length || L.naoTem(loja, pagina) ? { fase: 'ok' } : { fase: 'falha' };
       atualizarSalvos(achados);
+      if (loja.id === 'buscape') detalharBuscape(achados, minhaVez);
     } catch (e) {
       if (minhaVez !== vez) return;
       estado[loja.id] = { fase: 'falha', erro: e.message };
@@ -49,12 +52,33 @@
     desenhar();
   }
 
+  // Nos produtos do Buscapé vendidos em mais de uma loja, busca o preço de cada uma (até 8 por busca).
+  async function detalharBuscape(achados, minhaVez) {
+    const alvo = L.comparar(achados, busca).lista.filter((p) => p.qtLojas > 1).slice(0, 8);
+    await Promise.all(alvo.map(async (p) => {
+      try {
+        const ofertas = L.lerOfertasBuscape(await pegar(p.url), p);
+        if (minhaVez !== vez || !ofertas.length) return;
+        produtos = produtos.filter((x) => id(x) !== id(p)).concat(ofertas);
+        atualizarSalvos(ofertas);
+        desenhar();
+      } catch { /* fica o preço que já estava */ }
+    }));
+  }
+
+  // Site da loja numa janela dentro do app (Chrome embutido); no navegador, uma aba.
+  function abrirDentro(url) {
+    const B = NATIVO && plugin('Browser');
+    if (B) B.open({ url, toolbarColor: '#0f5c43' }).catch(() => window.open(url, '_blank'));
+    else window.open(url, '_blank');
+  }
+
   function buscar(q) {
     q = q.trim();
     if (!q) return;
     busca = q; vez++; produtos = []; estado = {};
     $('#q').value = q; $('#q').blur();
-    $('#min').value = $('#max').value = '';
+    $('#min').value = $('#max').value = $('#vend').value = '';
     gravar('recentes', [q, ...ler('recentes', []).filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, 8));
     aba('buscar');
     L.LOJAS.filter((l) => ligadas.includes(l.id)).forEach((l) => buscarNa(l, vez));
@@ -62,11 +86,11 @@
   }
 
   function cartao(p, i, extra = '') {
-    const salvo = salvos.some((s) => s.url === p.url);
+    const salvo = salvos.some((s) => id(s) === id(p));
     return `<article class="item ${extra.includes('selo') ? 'melhor' : ''}">
       ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : '<div class="semfoto"></div>'}
       <div>${extra}<p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}${p.pix ? ' <small>no Pix ou à vista</small>' : ''}</p>
-      <p class="loja">${p.vendedor && p.vendedor.toLowerCase() !== lojaDe(p.loja).nome.toLowerCase() ? `${esc(p.vendedor)}, pelo ` : ''}${esc(lojaDe(p.loja).nome)}</p>
+      <p class="loja">${p.vendedor && p.vendedor.toLowerCase() !== lojaDe(p.loja).nome.toLowerCase() ? `${esc(p.loja === 'buscape' ? L.vendedorDe(p) : p.vendedor)}, pelo ` : ''}${esc(lojaDe(p.loja).nome)}</p>
       ${p.usado ? '<p class="nota">Produto usado</p>' : ''}
       ${p.suspeito ? '<p class="nota">Preço muito abaixo dos outros. Confira o vendedor antes de pagar.</p>' : ''}
       ${p.precoSalvo && p.preco < p.precoSalvo ? `<p class="baixou">Baixou ${reais(p.precoSalvo - p.preco)} desde que você salvou</p>` : ''}
@@ -82,9 +106,12 @@
     $('#filtros').hidden = !busca;
     const rec = ler('recentes', []);
     $('#inicio').innerHTML = busca ? '' : (rec.length ? `<h2>Buscas recentes</h2><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : '') + '<h2>Lojas pesquisadas</h2>';
-    if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação. O Buscapé já reúne outras lojas, como Magalu e Casas Bahia.'; $('#lista').innerHTML = ''; return; }
+    if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação. O Buscapé já reúne outras lojas, como Magalu e Fast Shop.'; $('#lista').innerHTML = ''; return; }
 
-    const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, tudo: $('#tudo').checked, usados: $('#usados').checked });
+    const vend = $('#vend').value;
+    const nomes = [...new Set([...L.comparar(produtos, busca, { lojas: ligadas, tudo: $('#tudo').checked, usados: $('#usados').checked }).lista.map(L.vendedorDe), ...(vend ? [vend] : [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    $('#vend').innerHTML = `<option value="">Todas as lojas</option>${nomes.map((n) => `<option ${n === vend ? 'selected' : ''}>${esc(n)}</option>`).join('')}`;
+    const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, vendedor: vend, tudo: $('#tudo').checked, usados: $('#usados').checked });
     const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id));
     const buscando = vivas.some((l) => estado[l.id] && estado[l.id].fase === 'buscando');
     const falhas = vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'falha');
@@ -99,7 +126,7 @@
         : `<p class="vazio">Não consegui ler: ${falhas.map((l) => esc(l.nome)).join(', ')}. Abra a busca direto na loja:</p>`;
       h += `<div class="fichas">${falhas.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     }
-    h += `<h2>Compare também em</h2><div class="fichas">${L.ATALHOS.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
+    h += `<h2>Compare também em</h2><p class="resumo">Estas não deixam o app ler os preços. O site delas abre aqui dentro, com a busca pronta.</p><div class="fichas">${L.ATALHOS.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     $('#lista').innerHTML = h;
   }
 
@@ -107,8 +134,8 @@
   function atualizarSalvos(achados) {
     let mudou = false;
     for (const s of salvos) {
-      const a = achados.find((p) => p.url === s.url);
-      if (a) { s.preco = a.preco; s.visto = Date.now(); mudou = true; }
+      const a = achados.find((p) => id(p) === id(s));
+      if (a) { s.preco = a.preco; s.url = a.url; s.visto = Date.now(); mudou = true; }
     }
     if (mudou) { gravar('salvos', salvos); desenharSalvos(); }
   }
@@ -130,7 +157,7 @@
   // Foto que não carrega: fica só o espaço em branco.
   document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
   $('#form').addEventListener('submit', (e) => { e.preventDefault(); buscar($('#q').value); });
-  ['min', 'max', 'ordem', 'tudo', 'usados'].forEach((id) => $('#' + id).addEventListener('input', desenhar));
+  ['min', 'max', 'ordem', 'vend', 'tudo', 'usados'].forEach((id) => $('#' + id).addEventListener('input', desenhar));
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -138,10 +165,10 @@
     if (d.aba) aba(d.aba);
     else if (d.recente) buscar(d.recente);
     else if (d.ir) window.open(fonte[d.ir].url, '_blank');
-    else if (d.abrir) window.open(lojaDe(d.abrir).pagina(busca), '_blank');
+    else if (d.abrir) abrirDentro(lojaDe(d.abrir).pagina(busca));
     else if (d.salvar) {
-      const p = fonte[d.salvar], tem = salvos.some((s) => s.url === p.url);
-      salvos = tem ? salvos.filter((s) => s.url !== p.url) : [{ ...p, precoSalvo: p.preco, busca, visto: Date.now() }, ...salvos];
+      const p = fonte[d.salvar], tem = salvos.some((s) => id(s) === id(p));
+      salvos = tem ? salvos.filter((s) => id(s) !== id(p)) : [{ ...p, precoSalvo: p.preco, busca, visto: Date.now() }, ...salvos];
       gravar('salvos', salvos); desenharSalvos(); desenhar();
       aviso(tem ? 'Removido dos salvos' : 'Oferta salva');
     } else if (d.loja) {

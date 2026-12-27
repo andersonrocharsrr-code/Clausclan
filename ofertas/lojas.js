@@ -39,9 +39,29 @@
         // "/lead?…" leva direto para a loja e precisa do endereço inteiro; nos outros o "?…" é só rastreio.
         url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"[^>]*data-testid="product-card::card"/)).replace(/\?.*$/, (q, i, u) => (/\/lead$/.test(u.slice(0, i)) ? q : '')), base),
         imagem: endereco(decodificar(pega(/<img\b[^>]*\ssrc="(https:[^"]+)"/)), base),
-        vendedor: soTexto(pega(/aria-label="Menor preço"[^>]*>([\s\S]*?)<\/div>/)).replace(/^via\s+/i, '')
+        vendedor: soTexto(pega(/aria-label="Menor preço"[^>]*>([\s\S]*?)<\/div>/)).replace(/^via\s+/i, ''),
+        qtLojas: +pega(/data-area="store-count"[^>]*>\s*<span>[^<\d]*(\d+)/) || 1
       };
-    });
+    }).map((p) => ({ ...p, chave: p.url + '|' + p.vendedor }));
+  }
+
+  // Página de um produto no Buscapé: o preço em cada loja (é por aqui que entram Magalu, Fast Shop...).
+  // Devolve a oferta mais barata de cada loja.
+  function lerOfertasBuscape(html, produto) {
+    const j = jsonDaPagina(html, '__NEXT_DATA__');
+    const st = j && j.props && j.props.initialReduxState;
+    const porLoja = new Map();
+    for (const o of (st && st.offers && st.offers.offerList) || []) {
+      const preco = lerPreco(o.price);
+      const link = (html.match(new RegExp('href="([^"]*/lead\\?oid=' + String(o.id).replace(/\D/g, '') + '[^"]*)"')) || [])[1];
+      if (!preco || !link || !o.sellerName) continue;
+      if (porLoja.has(o.sellerName) && porLoja.get(o.sellerName).preco <= preco) continue;
+      porLoja.set(o.sellerName, {
+        titulo: produto.titulo + (ehUsado(o.name) && !ehUsado(produto.titulo) ? ' (usado)' : ''), preco, vendedor: o.sellerName, loja: 'buscape',
+        url: endereco(decodificar(link), 'https://www.buscape.com.br'), imagem: produto.imagem, chave: produto.url + '|' + o.sellerName
+      });
+    }
+    return [...porLoja.values()];
   }
 
   // Amazon: o preço de venda é o "a-price" sem outra classe (o riscado e a parcela têm "a-text-price").
@@ -127,7 +147,7 @@
     pagina: (q) => 'https://' + host + (pagina || caminho)(encodeURIComponent(q))
   });
   const LOJAS = [
-    loja('buscape', 'Buscapé', 'www.buscape.com.br', (q) => '/search?q=' + q, lerBuscape),
+    loja('buscape', 'Buscapé', 'www.buscape.com.br', (q) => '/busca/' + q.replace(/%20/g, '+'), lerBuscape),
     loja('amazon', 'Amazon', 'www.amazon.com.br', (q) => '/s?k=' + q, lerAmazon),
     loja('kabum', 'KaBuM!', 'www.kabum.com.br', (q) => '/busca/' + q.replace(/%20/g, '-'), lerKabum),
     loja('havan', 'Havan', 'www.havan.com.br', (q) => '/catalogsearch/result/?q=' + q, lerHavan),
@@ -193,6 +213,12 @@
 
   const ehUsado = (t) => /\b(usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|open box|refurbished)\b/.test(semAcento(t));
 
+  // Quem vende de verdade: a loja que o Buscapé indicou ou a própria loja pesquisada.
+  function vendedorDe(p) {
+    const v = p.loja === 'buscape' && p.vendedor ? p.vendedor : (LOJAS.find((l) => l.id === p.loja) || {}).nome || p.loja;
+    return /^magazine luiza$/i.test(v) ? 'Magalu' : v;
+  }
+
   function mediana(ns) {
     if (!ns.length) return 0;
     const s = ns.slice().sort((a, b) => a - b), i = s.length >> 1;
@@ -201,7 +227,7 @@
 
   // Filtra e ordena. Preço muito abaixo do normal (menos de 35% da mediana) ganha "suspeito" e não vira a melhor oferta.
   function comparar(produtos, busca, f = {}) {
-    let l = produtos.filter((p) => (!f.lojas || !f.lojas.length || f.lojas.includes(p.loja)));
+    let l = produtos.filter((p) => (!f.lojas || !f.lojas.length || f.lojas.includes(p.loja)) && (!f.vendedor || vendedorDe(p) === f.vendedor));
     if (!f.tudo) l = l.filter((p) => combina(p.titulo, busca) && !ehAcessorio(p.titulo, busca));
     if (!f.usados && !ehUsado(busca)) l = l.filter((p) => !ehUsado(p.titulo));
     const med = mediana(l.map((p) => p.preco));
@@ -214,7 +240,7 @@
     return { lista: l, melhor, mediana: med };
   }
 
-  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, naoTem, comparar, combina, ehAcessorio, ehUsado, endereco };
+  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, lerOfertasBuscape, vendedorDe, naoTem, comparar, combina, ehAcessorio, ehUsado, endereco };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Lojas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
