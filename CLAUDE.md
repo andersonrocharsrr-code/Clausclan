@@ -132,6 +132,8 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   O que a pessoa escreve passa por `ofertas/entender.js` antes da busca: tira a conversa ("quero comprar... barata"), conserta letra errada, separa palavra
   colada e troca jeitos de falar (`TROCAS`). As palavras certas ficam em `ofertas/palavras.js` (faltou produto ou marca: acrescente em `FRASES` ou `COMUNS`).
   Quando conserta, procura também como a pessoa escreveu (`escrito`), porque pode ser marca. Ao mexer, confira se nome certo não é estragado (crocs, realme, wiwu).
+  Só o que foi pedido: palavra vale inteira ("automática" não acha semiautomática, "colar" não acha escolar), "sofá com puff" não é puff (`eComplemento`), "com fio" não é "sem fio" (`contrario`),
+  e tanquinho/semiautomática não é máquina de lavar (`nao` em `NOMES`). "Relacionados" só aparece com menos de 10 ofertas.
   TV num tamanho que ninguém vende (80 polegadas): `buscasPerto` procura também os vizinhos (75 e 85) e o app diz isso na tela. Tamanhos comuns em `TVS`.
   O Buscapé responde 404 para algumas buscas; `outra` repete com "preço" no fim. Não usar o `/search?q=` dele (proibido no robots.txt).
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).

@@ -288,9 +288,9 @@
     { id: 'notebook', loja: 'notebook', re: /\b(note ?books?|laptops?|computador portatil)\b/ },
     { id: 'lavaloucas', loja: 'lava loucas', re: /\b((maquina de lavar|lavadora de|lava) ?loucas?)\b/ },
     { id: 'pressao', loja: 'lavadora de alta pressao', re: /\b(lavadoras? (de )?(alta )?pressao|lava ?jatos?)\b/, titulo: /\blavadora.*\bpressao\b/ },
-    { id: 'lavadora', loja: 'maquina de lavar', re: /\b(maquinas? de lavar( roupas?)?(?! ?louca)|lava ?roupas?|lavadoras? de roupas?)\b/, titulo: /\blavadoras?\b(?!.*(pressao|louca|piso))/ },
+    { id: 'lavadora', loja: 'maquina de lavar', re: /\b(maquinas? de lavar( roupas?)?(?! ?louca)|lava ?roupas?|lavadoras? de roupas?)\b/, titulo: /\blavadoras?\b(?!.*(pressao|louca|piso))/, nao: /\b(tanquinhos?|semiautomatic[ao]s?|centrifugas?)\b/ },
     // Só "lavadora" pode ser qualquer uma: traz todas e o app mostra as opções em cima.
-    { id: 'lavatudo', loja: 'lavadora', re: /\blavadoras?\b/, titulo: /\b(maquinas? de lavar|lava ?(roupa|louca|jato)s?)\b/ },
+    { id: 'lavatudo', loja: 'lavadora', re: /\blavadoras?\b/, titulo: /\b(maquinas? de lavar|lava ?(roupa|louca|jato)s?)\b/, nao: /\b(tanquinhos?|semiautomatic[ao]s?|centrifugas?)\b/ },
     { id: 'capa', re: /\b(capinhas?|capas?|cases?)\b/ },
     { id: 'ar', loja: 'ar condicionado', re: /\b(ar(es)? condicionados?|condicionador de ar|central de ar)\b/, titulo: /\bsplit\b/ },
     { id: 'microondas', loja: 'micro-ondas', re: /\b((forno (de )?)?micro ?ondas?)\b/ },
@@ -355,6 +355,7 @@
       .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2').replace(/(\d)[.,](\d{1,2})(?!\d)/g, '$1d$2')
       .replace(/(\d)\s*(?:litros?|lts?|l)\b/g, '$1l').replace(/(\d)\s*(?:quilos?|kilos?|kgs?)\b/g, '$1kg').replace(/(\d)\s*btus?(\/h)?\b/g, '$1btu')
       .replace(/(\d)\s*(gb|tb|ml|w|v|hz|cm)\b/g, '$1$2').replace(/[^a-z0-9/]+/g, ' ')
+      .replace(/\bsemi (?=automatic)/g, 'semi').replace(/\b(wi) (?=fi\b)|\b(no) (?=break\b)/g, '$1$2') // "semi automática" não é automática
       // "Flip7" e "Flip 7", "Note14" e "Note 14" são o mesmo; "Galaxy A 56" é o A56.
       .replace(/\b(iphone|redmi|note|flip|fold|watch|buds|charge|corre|realme|partybox|vivobook|ideapad)(?=\d)/g, '$1 ')
       .replace(/\b((?:galaxy|moto|poco|samsung) )([a-z]) (?=\d{1,3}\b)/g, '$1$2').trim();
@@ -384,6 +385,8 @@
     if (celularDe(busca)) l = ['=celular', ...l.filter((p) => !/^(=celular|samsung|galaxy|apple|motorola|xiaomi)$/.test(p) || (p === 'xiaomi' && /\bxiaomi \d/.test(arrumar(busca))))];
     // "Console Xbox Series S": os anúncios quase nunca escrevem "console".
     if (l.length > 1 && l.some((x) => /^(xbox|=ps[45]|nintendo|playstation)$/.test(x))) l = l.filter((x) => x !== '=videogame');
+    // Máquina de lavar automática: os anúncios quase nunca dizem "automática" (as outras são "semiautomática" ou tanquinho).
+    if (l.includes('=lavadora') || l.includes('=lavatudo')) l = l.filter((x) => !/^automatic[ao]s?$/.test(x));
     return [...new Set(l)];
   });
   const partesTitulo = lembrar((titulo) => {
@@ -432,27 +435,62 @@
     if (/^\d+(d\d+)?(l|kg|btu|gb|tb|ml|w|v|hz|cm)$/.test(p)) return lista.includes(p);
     // "feminino" vale para "feminina", "preto" para "preta"...
     const raiz = /^(feminin|masculin|pret|branc|vermelh|amarel|rox)[oa]s?$/.test(p) ? p.replace(/[oa]s?$/, '') : p.length > 3 ? p.replace(/s$/, '') : p;
-    return lista.some((t) => t.startsWith(raiz)) || (p.length > 3 && junto.includes(raiz))
+    // Modelo pode continuar ("brm56" → BRM56AKBNA). Palavra tem que ser a palavra toda, no máximo com o fim diferente
+    // ("bota" → botas): pedaço não vale, senão "automática" acha semiautomática e "colar" acha escolar.
+    if (/\d/.test(p)) return lista.some((t) => t.startsWith(raiz)) || (p.length > 3 && junto.includes(raiz));
+    const sobra = raiz.length > 3 ? 2 : 1;
+    return lista.some((t) => t.startsWith(raiz) && /^([a-z]*|\d.*)$/.test(t.slice(raiz.length)) && (t.length - raiz.length <= sobra || /\d/.test(t[raiz.length])))
       || !!solto && p.length >= 5 && /^[a-z]+$/.test(p) && lista.some((t) => t[0] === p[0] && quaseIgual(t.replace(/s$/, ''), raiz));
   }
-  const outraCoisa = (titulo, busca) => NOMES.some((n) => n.nao && partes(busca).includes('=' + n.id) && n.nao.test(arrumar(titulo)) && !n.nao.test(arrumar(busca)));
+  // "Guarda-sol" e "guardasol" são o mesmo: acrescenta ao título as palavras da busca que ele escreveu juntas (ou o contrário).
+  function comJuntas(l, ps) {
+    const mais = [];
+    for (let i = 0; i + 1 < ps.length; i++) if (l.includes(ps[i] + ps[i + 1])) mais.push(ps[i], ps[i + 1]);
+    ps.forEach((p) => { if (p.length > 5 && l.some((t, i) => i + 1 < l.length && t.length > 2 && t + l[i + 1] === p)) mais.push(p); });
+    return mais.length ? [...l, ...mais] : l;
+  }
+  // O produto do título é mesmo o que foi pedido? Em "sofá com puff" e "cabeceira de cama" o puff e a cama são só complemento.
+  const LIGACAO = /^(de|do|da|para|pra|p|com|c)$/, JUNTO = /^(kits?|jogos?|conj|conjuntos?|pares|par|pacotes?|combos?|pecas?|pcs|unidades?|un|duo|trio|garrafas?|frascos?|colecao|caixa|\d+)$/;
+  const MATERIA = /^(moletom|jeans|couro|renda|malha|seda|linho|algodao|colageno|creatina|vitamina|omega|maquiagem|alexa|inox|madeira|vidro|plastico|led|pelucia|lego|vestido|biquini|pijama)s?$/;
+  function eComplemento(titulo, ps) {
+    const n = ps[0][0] === '=' && NOMES.find((x) => '=' + x.id === ps[0]);
+    if (n ? ps[0] === '=capa' : ps[0].length < 4 || /\d/.test(ps[0]) || MATERIA.test(ps[0])) return false;
+    const s = arrumar(titulo), raiz = n ? '' : ps[0].replace(/s$/, ''), re = n ? new RegExp(n.re.source, 'g') : new RegExp('\\b' + raiz + '[a-z]{0,2}\\b', 'g');
+    let achou = false;
+    for (const m of s.matchAll(re)) {
+      achou = true;
+      const a = s.slice(0, m.index).trim().split(' '), liga = a.pop();
+      if (!liga || !LIGACAO.test(liga)) return false;
+      // "Jogo de facas" é faca; "jogo de cama" e "jogo de mesa" não são cama nem mesa.
+      if (a.length && JUNTO.test(a[a.length - 1]) && !/^(cama|mesa|banho|cozinha|berco)$/.test(raiz)) return false;
+    }
+    return achou;
+  }
+  // "Fone com fio" não é "fone sem fio".
+  function contrario(titulo, busca) {
+    const t = ' ' + arrumar(titulo) + ' ';
+    return [...arrumar(busca).matchAll(/\b(com|sem) ([a-z]{3,})/g)].some(([, c, p]) => t.includes(` ${c === 'com' ? 'sem' : 'com'} ${p} `) && !t.includes(` ${c} ${p} `));
+  }
+  const outraCoisa = (titulo, busca) => contrario(titulo, busca) || NOMES.some((n) => n.nao && partes(busca).includes('=' + n.id) && n.nao.test(arrumar(titulo)) && !n.nao.test(arrumar(busca)));
 
   // O título tem tudo que foi buscado? ("128gb" também vale para "128 GB", "televisão" para "Smart TV")
   function combina(titulo, busca) {
-    const l = partesTitulo(titulo), junto = palavras(titulo).join('');
+    const ps = partes(busca), l = comJuntas(partesTitulo(titulo), ps), junto = palavras(titulo).join('');
     return !outraCoisa(titulo, busca) && partes(busca).every((p) => temParte(l, junto, p));
   }
   // Para a lista toda. Palavra que não aparece em título nenhum pode ser erro de digitação: aceita uma letra diferente.
   // Se nem assim vier nada, mostra os que têm o produto e pelo menos metade do resto, avisando que são parecidos.
   function filtrar(produtos, busca) {
     const ps = partes(busca);
-    const l = produtos.filter((p) => !ehAcessorio(p.titulo, busca) && !outraCoisa(p.titulo, busca)).map((p) => ({ p, l: partesTitulo(p.titulo), j: palavras(p.titulo).join('') }));
+    const l = produtos.filter((p) => !ehAcessorio(p.titulo, busca) && !outraCoisa(p.titulo, busca)).map((p) => ({ p, l: comJuntas(partesTitulo(p.titulo), ps), j: palavras(p.titulo).join('') }));
     const soltas = new Set(ps.filter((x) => !l.some((t) => temParte(t.l, t.j, x))));
     const tem = (t, x) => temParte(t.l, t.j, x, soltas.has(x));
     // Quem busca o S23 não quer o S23 Ultra nem o S23 FE: as outras versões vão para "Relacionados".
     const versao = celularDe(busca);
     const outraVersao = (t) => { const v = versao && /\d/.test(busca) && celularDe(t.p.titulo); return !!v && v.some((x) => !versao.includes(x)); };
-    const certos = l.filter((t) => ps.every((x) => tem(t, x)) && !outraVersao(t) && !(versao && !celularDe(t.p.titulo)));
+    let certos = l.filter((t) => ps.every((x) => tem(t, x)) && !outraVersao(t) && !(versao && !celularDe(t.p.titulo)));
+    const principais = ps.length ? certos.filter((t) => !eComplemento(t.p.titulo, ps)) : certos;
+    if (principais.length) certos = principais;
     // Relacionados: têm o produto no nome, mas são acessório ou de outro tamanho. Vão embaixo, separados.
     const dentro = new Set(certos.map((t) => t.p));
     const perto2 = produtos.filter((p) => !dentro.has(p) && ps.length && temParte(partesTitulo(p.titulo), '', ps[0], true));

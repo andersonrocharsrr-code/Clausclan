@@ -180,7 +180,8 @@
     const op = L.opcoesDe(origem);
     $('#opcoes').hidden = !op.length;
     if (op.length) $('#opcoes').innerHTML = `<h2>Qual você procura?</h2><div class="fichas">${L.unicas([origem, ...op]).map((o, i) => `<button class="ficha" data-opcao="${esc(o)}" aria-pressed="${o === busca}">${i ? esc(o) : 'Tudo de ' + esc(L.entender(o))}</button>`).join('')}</div>`;
-    const rel = buscando ? [] : r.relacionados.slice(0, 20);
+    // Com bastante oferta certa, não enche a tela com o que é só parecido.
+    const rel = buscando || n >= 10 ? [] : r.relacionados.slice(0, 20);
     mostrados = [...r.lista, ...rel];
     const ordem = r.melhor ? [r.melhor, ...r.lista.filter((p) => p !== r.melhor)] : r.lista;
     let h = ordem.map((p) => cartao(p, r.lista.indexOf(p), { melhor: p === r.melhor })).join('');
