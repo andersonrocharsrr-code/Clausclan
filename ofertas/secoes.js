@@ -1,4 +1,4 @@
-/* Seções do painel dos 3 pontos: [ícone, nome, buscas]. Para mudar uma seção, é só mexer na linha dela. */
+/* Seções do painel: [ícone, nome, buscas]. Para mudar uma seção, é só mexer na linha dela. */
 window.SECOES = [
   ["tv", "TV e vídeo", ["smart tv", "smart tv 32", "smart tv 43", "smart tv 50", "smart tv 55", "smart tv 65", "tv box", "projetor", "suporte para tv", "antena para tv"]],
   ["smartphone", "Celulares", ["celular samsung", "celular motorola", "celular xiaomi", "iphone", "smartwatch", "carregador portátil", "carregador de celular", "capinha de celular"]],

@@ -12,7 +12,9 @@ h1,h2,h3{margin:0;line-height:1.2}h2{font-size:18px;font-weight:700}h3{font-size
 .linha{display:flex;justify-content:space-between;align-items:center}
 .icone{width:48px;height:48px;display:grid;place-items:center;margin-right:-13px;border-radius:14px}
 
-/* Ao rolar, o título sai e a busca fica. */
+/* Ao rolar, o título sai e a busca fica. A faixa do relógio cobre o título, para um não passar por cima do outro. */
+body:before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--verde);z-index:7}
+.topo .linha{height:48px}
 .topo{position:sticky;top:-48px;z-index:5;background:var(--verde);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 16px 20px;border-radius:0 0 28px 28px}
 .topo>*{max-width:720px;margin-inline:auto}h1{font-size:24px;font-weight:800;letter-spacing:-.01em}
 form{position:relative;margin-top:8px}
@@ -67,7 +69,7 @@ progress::-webkit-progress-bar{background:var(--linha)}progress::-webkit-progres
 .rodape{position:fixed;inset:auto 0 0;z-index:6;background:var(--papel);border-top:1px solid var(--linha);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}
 .rodape button{position:relative;height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12.5px;font-weight:500;color:var(--sub)}
 .rodape .ativa{color:var(--tinta);font-weight:700}
-#qtSalvos:not(:empty){position:absolute;top:8px;left:calc(50% + 6px);background:var(--amarelo);color:#17231d;border-radius:9px;min-width:18px;line-height:18px;padding:0 5px;font-size:11px;font-weight:700}
+#qtSalvos:empty{display:none}#qtSalvos{position:absolute;top:8px;left:calc(50% + 6px);background:var(--amarelo);color:#17231d;border-radius:9px;min-width:18px;line-height:18px;padding:0 5px;font-size:11px;font-weight:700}
 
 .tampa{position:fixed;inset:0;z-index:15;background:#08140ea8;display:flex}
 .folha,.painel{background:var(--fundo);display:flex;flex-direction:column;padding:10px 16px 0}

@@ -129,7 +129,7 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Produto com mais de um nome (televisão = Smart TV, geladeira = refrigerador) fica em `NOMES`; medidas e erro de digitação em `arrumar`/`corrigir`.
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
   Aparência: modelo "Vitrine", aprovado pelo Anderson em dez/2026 (fonte Figtree, topo verde arredondado, dois produtos por linha, menu embaixo, "Filtrar" numa folha).
-  Seções do painel dos 3 pontos e da tela inicial: `ofertas/secoes.js` (cada item é uma busca; confira se traz resultado antes de colocar). Ícones Lucide no mesmo arquivo.
+  Seções (botão "Seções" embaixo e tela inicial; o Anderson pediu para tirar os 3 pontos do topo): `ofertas/secoes.js` (cada item é uma busca; confira se traz resultado antes de colocar). Ícones Lucide no mesmo arquivo.
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`): `hist` (um ponto por dia), `alvo` (quanto quer pagar), `novo` (baixou e ele ainda não viu).
   Ao abrir (no máximo a cada 3 h) `conferirSalvos` procura cada salvo na loja dele; se não achar, mantém o preço antigo e diz a data. Aviso com o app fechado precisaria de APK novo.
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).
