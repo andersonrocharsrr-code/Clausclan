@@ -45,3 +45,6 @@ h2{font-size:17px;margin:4px 0 10px}
 #sugestoes button:last-child{border-bottom:0}
 #opcoes .ficha{opacity:1;border-color:var(--verde)}
 #opcoes .ficha[aria-pressed=true]{background:var(--verde);color:#fff;font-weight:600}
+main{display:flex;flex-direction:column}#versao{order:9;text-align:center}
+#versao .ficha{color:var(--sub);background:none}
+#versao.nova{order:0;margin-bottom:14px}#versao.nova .ir{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--amarelo);color:#17231d;font-weight:700}
