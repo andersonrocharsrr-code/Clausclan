@@ -215,6 +215,8 @@
     if (d.aba) aba(d.aba);
     else if (d.recente) buscar(d.recente);
     else if (d.sugestao) buscar(d.sugestao);
+    else if (d.atualizar) atualizar();
+    else if (d.procurar) verificarAtualizacao(true);
     else if (d.opcao) buscar(d.opcao, origem);
     else if (d.ir) window.open(fonte[d.ir].url, '_blank');
     else if (d.abrir) abrirDentro(lojaDe(d.abrir).pagina(busca));
@@ -233,29 +235,53 @@
     }
   });
 
-  // ---------- Atualização pelas telas (igual ao Clipper), no máximo uma pergunta por dia ----------
+  // ---------- Atualização por dentro do app, sem instalar de novo ----------
+  // Confere ao abrir e ao voltar para o app. A janela aparece uma vez por dia para cada versão;
+  // depois do "Agora não", a faixa "Versão nova" continua na tela até atualizar.
   const URL_VERSAO = 'https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/versao.json';
-  async function verificarAtualizacao() {
-    const UPD = plugin('CapacitorUpdater'), atual = Number(window.OFERTAS_VERSAO) || 0, hoje = new Date().toDateString();
-    if (UPD) UPD.notifyAppReady().catch(() => {});
-    if (!NATIVO || !atual || ler('perguntou', '') === hoje) return;
+  const versaoAtual = Number(window.OFERTAS_VERSAO) || 0;
+  let nova = null, conferiu = 0, baixando = false;
+  function desenharVersao() {
+    $('#versao').innerHTML = !versaoAtual ? '' : nova
+      ? `<button class="ir" data-atualizar="1" ${baixando ? 'disabled' : ''}>${baixando ? 'Atualizando…' : 'Versão nova: tocar para atualizar'}</button>`
+      : `<button class="ficha" data-procurar="1">Versão ${versaoAtual}. Procurar atualização</button>`;
+    $('#versao').classList.toggle('nova', !!nova);
+  }
+  async function verificarAtualizacao(pediu) {
+    if (!NATIVO || !versaoAtual || baixando) return;
+    if (!pediu && Date.now() - conferiu < 10 * 60000) return;
+    conferiu = Date.now();
     let v;
-    try { const r = await plugin('CapacitorHttp').get({ url: URL_VERSAO + '?t=' + Date.now() }); v = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch { return; }
-    if (!(Number(v.versao) > atual)) return;
-    gravar('perguntou', hoje);
+    try {
+      const r = await plugin('CapacitorHttp').get({ url: URL_VERSAO + '?t=' + Date.now(), connectTimeout: 15000, readTimeout: 15000 });
+      v = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+    } catch { conferiu = 0; if (pediu) aviso('Não consegui procurar agora. Confira a internet.'); return; }
+    if (!(Number(v.versao) > versaoAtual)) { nova = null; desenharVersao(); if (pediu) aviso('Você já está com a versão mais nova'); return; }
     let apk = 0;
     try { apk = Number((await plugin('App').getInfo()).build) || 0; } catch { /* segue pelo APK */ }
-    const telas = UPD && apk >= Number(v.apkMin || Infinity), f = $('#fundo');
-    f.innerHTML = `<div class="caixa"><h2>Versão nova</h2><p>${telas ? 'Atualiza em segundos, sem instalar de novo.' : 'Precisa baixar e instalar o app novo. Seus salvos continuam.'}</p><div class="acoes"><button class="ir" id="atuSim">Atualizar</button><button id="atuNao">Agora não</button></div></div>`;
+    nova = { ...v, telas: !!plugin('CapacitorUpdater') && apk >= Number(v.apkMin || Infinity) };
+    desenharVersao();
+    const marca = new Date().toDateString() + ' v' + v.versao;
+    if (!pediu && ler('perguntou', '') === marca) return;
+    gravar('perguntou', marca);
+    const f = $('#fundo');
+    f.innerHTML = `<div class="caixa"><h2>Versão nova</h2><p>${nova.telas ? 'Atualiza em segundos, sem instalar de novo.' : 'Esta precisa baixar e instalar o app novo. Seus salvos continuam.'}</p><div class="acoes"><button class="ir" data-atualizar="1">Atualizar</button><button id="atuNao">Agora não</button></div></div>`;
     f.hidden = false;
     $('#atuNao').onclick = () => { f.hidden = true; };
-    $('#atuSim').onclick = async () => {
-      f.hidden = true;
-      if (!telas) return window.open(v.apk, '_blank');
-      aviso('Baixando a versão nova…');
-      try { await UPD.set(await UPD.download({ url: v.zip, version: String(v.versao), checksum: v.checksum })); } catch { aviso('Não deu para atualizar agora. Tente mais tarde.'); }
-    };
   }
+  async function atualizar() {
+    $('#fundo').hidden = true;
+    if (!nova || baixando) return;
+    if (!nova.telas) return window.open(nova.apk, '_blank');
+    const UPD = plugin('CapacitorUpdater');
+    baixando = true; desenharVersao(); aviso('Baixando a versão nova…');
+    try { await UPD.set(await UPD.download({ url: nova.zip, version: String(nova.versao), checksum: nova.checksum })); }
+    catch { aviso('Não deu para atualizar agora. Toque de novo em "Versão nova".'); }
+    baixando = false; desenharVersao();
+  }
+  if (NATIVO && plugin('CapacitorUpdater')) plugin('CapacitorUpdater').notifyAppReady().catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) verificarAtualizacao(); });
+
   if (NATIVO && plugin('App')) plugin('App').addListener('backButton', () => {
     if (!$('#fundo').hidden) $('#fundo').hidden = true;
     else if (!$('#salvos').hidden) aba('buscar');
@@ -263,5 +289,5 @@
     else plugin('App').exitApp();
   });
 
-  desenhar(); desenharSalvos(); verificarAtualizacao();
+  desenhar(); desenharSalvos(); desenharVersao(); verificarAtualizacao();
 })();

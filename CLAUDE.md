@@ -130,6 +130,8 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`).
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).
+  O Anderson pediu: atualização só por dentro do app, sem baixar APK. Evite mudança nativa em `ofertas-android/`; se for inevitável, avise antes.
+  A janela aparece 1×/dia por versão e a faixa "Versão nova" fica até atualizar.
   Para testar: `cd ofertas && python3 -m http.server 8769`; no navegador comum as lojas bloqueiam, então defina
   `window.OFERTAS_PEGAR = async (url) => html` no Playwright com páginas baixadas por `curl`. Ao mudar, suba o `?v=` no `index.html`.
 A mesma regra vale: testar, PR, merge só quando o Anderson mandar.
