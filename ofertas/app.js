@@ -12,7 +12,7 @@
   const gravar = (k, v) => localStorage.setItem('ofertas.' + k, JSON.stringify(v));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const reais = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const lojaDe = (id) => L.LOJAS.find((l) => l.id === id) || { nome: id };
+  const lojaDe = (id) => [...L.LOJAS, ...L.ATALHOS].find((l) => l.id === id) || { nome: id };
 
   let busca = '', vez = 0, produtos = [], estado = {}, mostrados = [];
   let ligadas = ler('lojas', L.LOJAS.map((l) => l.id)).filter((id) => L.LOJAS.some((l) => l.id === id));
@@ -64,7 +64,8 @@
     return `<article class="item ${extra.includes('selo') ? 'melhor' : ''}">
       ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : '<div class="semfoto"></div>'}
       <div>${extra}<p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}</p>
-      <p class="loja">${esc(lojaDe(p.loja).nome)}</p>
+      <p class="loja">${p.vendedor ? `${esc(p.vendedor)}, pelo ` : ''}${esc(lojaDe(p.loja).nome)}</p>
+      ${p.usado ? '<p class="nota">Produto usado</p>' : ''}
       ${p.suspeito ? '<p class="nota">Preço muito abaixo dos outros. Confira o vendedor antes de pagar.</p>' : ''}
       ${p.precoSalvo && p.preco < p.precoSalvo ? `<p class="baixou">Baixou ${reais(p.precoSalvo - p.preco)} desde que você salvou</p>` : ''}
       <div class="acoes"><button class="ir" data-ir="${i}">Ver na loja</button><button data-salvar="${i}">${salvo ? 'Remover' : 'Salvar'}</button></div></div></article>`;
@@ -79,9 +80,9 @@
     $('#filtros').hidden = !busca;
     const rec = ler('recentes', []);
     $('#inicio').innerHTML = busca ? '' : (rec.length ? `<h2>Buscas recentes</h2><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : '') + '<h2>Lojas pesquisadas</h2>';
-    if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação.'; $('#lista').innerHTML = ''; return; }
+    if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação. O Buscapé já reúne várias lojas, como Magalu e Casas Bahia.'; $('#lista').innerHTML = ''; return; }
 
-    const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, tudo: $('#tudo').checked });
+    const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, tudo: $('#tudo').checked, usados: $('#usados').checked });
     const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id));
     const buscando = vivas.some((l) => estado[l.id] && estado[l.id].fase === 'buscando');
     const falhas = vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'falha');
@@ -96,6 +97,7 @@
         : `<p class="vazio">Não consegui ler: ${falhas.map((l) => esc(l.nome)).join(', ')}. Abra a busca direto na loja:</p>`;
       h += `<div class="fichas">${falhas.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     }
+    h += `<h2>Compare também em</h2><div class="fichas">${L.ATALHOS.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     $('#lista').innerHTML = h;
   }
 
@@ -123,8 +125,10 @@
     scrollTo(0, 0);
   }
 
+  // Foto que não carrega: fica só o espaço em branco.
+  document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
   $('#form').addEventListener('submit', (e) => { e.preventDefault(); buscar($('#q').value); });
-  ['min', 'max', 'ordem', 'tudo'].forEach((id) => $('#' + id).addEventListener('input', desenhar));
+  ['min', 'max', 'ordem', 'tudo', 'usados'].forEach((id) => $('#' + id).addEventListener('input', desenhar));
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;

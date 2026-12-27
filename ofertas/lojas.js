@@ -29,51 +29,46 @@
   }
   const soTexto = (h) => decodificar(String(h || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 
-  // Todos os JSON guardados dentro da página (JSON-LD, __NEXT_DATA__...).
-  function jsons(html) {
-    const lista = [];
-    const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-    let m;
-    while ((m = re.exec(html))) {
-      if (!/application\/(ld\+)?json/i.test(m[1])) continue;
-      try { lista.push(JSON.parse(m[2])); } catch (e) { /* não era JSON inteiro */ }
-    }
-    return lista;
+  // Buscapé: cada cartão traz o menor preço e a loja que vende ("Via Magazine Luiza").
+  function lerBuscape(html, base) {
+    return html.split(/(?=<article\b[^>]*data-testid="product-card")/).slice(1).map((c) => {
+      const pega = (re) => (c.match(re) || [])[1] || '';
+      return {
+        titulo: soTexto(pega(/data-testid="product-card::name"[^>]*>([\s\S]*?)<\/h2>/)),
+        preco: lerPreco(soTexto(pega(/data-testid="product-card::price"[^>]*>([\s\S]*?)<\/div>/))),
+        // "/lead?…" leva direto para a loja e precisa do endereço inteiro; nos outros o "?…" é só rastreio.
+        url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"[^>]*data-testid="product-card::card"/)).replace(/^(?!\/lead)([^?]*)\?.*$/, '$1'), base),
+        imagem: endereco(decodificar(pega(/<img\b[^>]*\ssrc="(https:[^"]+)"/)), base),
+        vendedor: soTexto(pega(/aria-label="Menor preço"[^>]*>([\s\S]*?)<\/div>/)).replace(/^via\s+/i, '')
+      };
+    });
   }
 
-  function percorrer(no, fn, prof = 0) {
-    if (!no || typeof no !== 'object' || prof > 30) return;
-    if (!Array.isArray(no)) fn(no);
-    for (const k of Object.keys(no)) percorrer(no[k], fn, prof + 1);
-  }
-
-  const imagemDe = (i) => (Array.isArray(i) ? imagemDe(i[0]) : i && typeof i === 'object' ? i.url || i.contentUrl || '' : i || '');
-
-  // Leitura padrão: produtos em schema.org (JSON-LD), que as lojas publicam para os buscadores.
-  function lerSchema(html, base) {
-    const out = [];
-    for (const j of jsons(html)) {
-      percorrer(j, (o) => {
-        if (![].concat(o['@type'] || []).includes('Product') || !o.name) return;
-        const of = [].concat(o.offers || [])[0] || {};
-        out.push({
-          titulo: decodificar(o.name), preco: lerPreco(of.price ?? of.lowPrice),
-          url: endereco(o.url || of.url || '', base), imagem: endereco(imagemDe(o.image), base)
-        });
-      });
-    }
-    return out;
+  // Amazon: o preço de venda é o "a-price" sem outra classe (o riscado e a parcela têm "a-text-price").
+  function lerAmazon(html, base) {
+    return html.split(/(?=<div\b[^>]*data-component-type="s-search-result")/).slice(1).map((c) => {
+      const pega = (re) => (c.match(re) || [])[1] || '';
+      const asin = pega(/data-asin="([A-Z0-9]{10})"/);
+      return {
+        // Em roupa e calçado vêm dois <h2>: a marca e depois o nome (os que vêm depois do preço são de outros quadros).
+        titulo: [...c.split('<span class="a-price"')[0].matchAll(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g)].filter((m) => !/header/.test(m[1])).map((m) => soTexto(m[2])).slice(0, 2).join(' '),
+        preco: lerPreco(pega(/<span class="a-price"[^>]*>\s*<span class="a-offscreen">([^<]+)</)),
+        url: asin ? endereco('/dp/' + asin, base) : '',
+        imagem: endereco(decodificar(pega(/<img\b[^>]*class="s-image"[^>]*\ssrc="([^"]+)"/)), base)
+      };
+    });
   }
 
   const LOJAS = [
-    { id: 'ml', nome: 'Mercado Livre', cor: '#b98a00', base: 'https://lista.mercadolivre.com.br',
-      busca: (q) => 'https://lista.mercadolivre.com.br/' + encodeURIComponent(q.trim().replace(/\s+/g, '-')), ler: lerSchema },
-    { id: 'amazon', nome: 'Amazon', cor: '#b85c00', base: 'https://www.amazon.com.br',
-      busca: (q) => 'https://www.amazon.com.br/s?k=' + encodeURIComponent(q), ler: lerSchema },
-    { id: 'magalu', nome: 'Magalu', cor: '#0a6fd6', base: 'https://www.magazineluiza.com.br',
-      busca: (q) => 'https://www.magazineluiza.com.br/busca/' + encodeURIComponent(q) + '/', ler: lerSchema },
-    { id: 'buscape', nome: 'Buscapé', cor: '#7a2fb5', base: 'https://www.buscape.com.br',
-      busca: (q) => 'https://www.buscape.com.br/search?q=' + encodeURIComponent(q), ler: lerSchema }
+    { id: 'buscape', nome: 'Buscapé', base: 'https://www.buscape.com.br',
+      busca: (q) => 'https://www.buscape.com.br/search?q=' + encodeURIComponent(q), ler: lerBuscape },
+    { id: 'amazon', nome: 'Amazon', base: 'https://www.amazon.com.br',
+      busca: (q) => 'https://www.amazon.com.br/s?k=' + encodeURIComponent(q), ler: lerAmazon }
+  ];
+  // Estas não deixam aplicativos lerem a busca (pedem verificação ou recusam): o app só abre a busca pronta nelas.
+  const ATALHOS = [
+    { id: 'ml', nome: 'Mercado Livre', busca: (q) => 'https://lista.mercadolivre.com.br/' + encodeURIComponent(q.trim().replace(/\s+/g, '-')) },
+    { id: 'magalu', nome: 'Magalu', busca: (q) => 'https://www.magazineluiza.com.br/busca/' + encodeURIComponent(q) + '/' }
   ];
 
   function lerLoja(loja, html) {
@@ -105,26 +100,29 @@
     return !!m && !semAcento(busca).includes(m[1]);
   }
 
+  const ehUsado = (t) => /\b(usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|open box|refurbished)\b/.test(semAcento(t));
+
   function mediana(ns) {
     if (!ns.length) return 0;
     const s = ns.slice().sort((a, b) => a - b), i = s.length >> 1;
     return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2;
   }
 
-  // Filtra e ordena. Preço muito abaixo do normal (menos de 45% da mediana) ganha "suspeito" e não vira a melhor oferta.
+  // Filtra e ordena. Preço muito abaixo do normal (menos de 35% da mediana) ganha "suspeito" e não vira a melhor oferta.
   function comparar(produtos, busca, f = {}) {
     let l = produtos.filter((p) => (!f.lojas || !f.lojas.length || f.lojas.includes(p.loja)));
     if (!f.tudo) l = l.filter((p) => combina(p.titulo, busca) && !ehAcessorio(p.titulo, busca));
+    if (!f.usados && !ehUsado(busca)) l = l.filter((p) => !ehUsado(p.titulo));
     const med = mediana(l.map((p) => p.preco));
-    l = l.map((p) => ({ ...p, suspeito: l.length >= 5 && p.preco < med * 0.45 }));
+    l = l.map((p) => ({ ...p, usado: ehUsado(p.titulo), suspeito: l.length >= 5 && p.preco < med * 0.35 }));
     if (f.min) l = l.filter((p) => p.preco >= f.min);
     if (f.max) l = l.filter((p) => p.preco <= f.max);
     l.sort((a, b) => (f.ordem === 'maior' ? b.preco - a.preco : a.preco - b.preco));
-    const melhor = l.filter((p) => !p.suspeito).reduce((m, p) => (!m || p.preco < m.preco ? p : m), null);
+    const melhor = l.filter((p) => !p.suspeito && (!p.usado || ehUsado(busca))).reduce((m, p) => (!m || p.preco < m.preco ? p : m), null);
     return { lista: l, melhor, mediana: med };
   }
 
-  const api = { LOJAS, lerPreco, lerLoja, lerSchema, comparar, combina, ehAcessorio, jsons, percorrer, soTexto, decodificar, endereco };
+  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, comparar, combina, ehAcessorio, ehUsado, endereco };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Lojas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

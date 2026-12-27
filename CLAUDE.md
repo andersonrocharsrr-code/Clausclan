@@ -117,6 +117,13 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   ao abrir (no máximo 1×/dia) ou pelo menu ⋮ "Procurar atualização" (`@capgo/capacitor-updater`). Mudança só em `fotonota/` →
   atualiza pelas telas; mudança nativa em `fotonota-android/` → `apkMin` sobe e precisa instalar o APK novo (avise o Anderson).
   Para testar: `cd fotonota && python3 -m http.server 8768`; ao mudar, suba o `?v=` e o `CACHE` do `sw.js`.
+- **Ofertas** (`ofertas/` + `ofertas-android/`): busca um produto no Buscapé e na Amazon e mostra do menor para o maior preço.
+  `ofertas/lojas.js` lê as páginas (`lerBuscape`, `lerAmazon`) e compara (`comparar`: tira acessórios e usados, avisa preço suspeito).
+  Se uma loja parar de trazer resultado, ela mudou a página: ajuste o leitor dela. Mercado Livre e Magalu recusam leitura por
+  aplicativo: são só atalhos (`ATALHOS`) que abrem a busca pronta. Salvos ficam no aparelho (`localStorage` `ofertas.salvos`).
+  APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).
+  Para testar: `cd ofertas && python3 -m http.server 8769`; no navegador comum as lojas bloqueiam, então defina
+  `window.OFERTAS_PEGAR = async (url) => html` no Playwright com páginas baixadas por `curl`. Ao mudar, suba o `?v=` no `index.html`.
 A mesma regra vale: testar, PR, merge só quando o Anderson mandar.
 
 ## Vídeos documentários (ex.: Pearl Harbor)
