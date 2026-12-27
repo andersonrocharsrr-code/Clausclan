@@ -117,12 +117,13 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   ao abrir (no máximo 1×/dia) ou pelo menu ⋮ "Procurar atualização" (`@capgo/capacitor-updater`). Mudança só em `fotonota/` →
   atualiza pelas telas; mudança nativa em `fotonota-android/` → `apkMin` sobe e precisa instalar o APK novo (avise o Anderson).
   Para testar: `cd fotonota && python3 -m http.server 8768`; ao mudar, suba o `?v=` e o `CACHE` do `sw.js`.
-- **Ofertas** (`ofertas/` + `ofertas-android/`): busca um produto em 7 lojas ao mesmo tempo (Buscapé, Amazon, KaBuM!, Havan,
-  Bemol, Americanas, Colombo) e mostra do menor para o maior preço. `ofertas/lojas.js` tem a lista `LOJAS` (endereço + leitor de cada uma)
+- **Ofertas** (`ofertas/` + `ofertas-android/`): busca um produto em 10 lojas ao mesmo tempo (Buscapé, Amazon, KaBuM!, Havan,
+  Bemol, Americanas, Colombo, C&A, Dafiti, Studio Z) e mostra do menor para o maior preço. `ofertas/lojas.js` tem a lista `LOJAS` (endereço + leitor de cada uma)
   e compara (`comparar`: tira acessórios e usados, avisa preço suspeito). Loja VTEX nova: é só usar `lerVtex`.
   Se uma loja parar de trazer resultado, ela mudou a página: ajuste o leitor dela. As que recusam leitura por aplicativo
-  (Mercado Livre, Magalu, Gazin, Casas Bahia...) ficam em `ATALHOS`: o app só abre a busca pronta. Não burlar o bloqueio delas;
+  (Mercado Livre, Magalu, Gazin, Casas Bahia, Shopee, Renner...) ficam em `ATALHOS`: o app só abre a busca pronta. Não burlar o bloqueio delas;
   o site abre numa janela dentro do app (`@capacitor/browser`). Magalu, Fast Shop etc. entram pelo Buscapé (`lerOfertasBuscape`).
+  Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`).
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).
   Para testar: `cd ofertas && python3 -m http.server 8769`; no navegador comum as lojas bloqueiam, então defina
