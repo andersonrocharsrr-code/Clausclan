@@ -126,9 +126,12 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Preço: tem que ser o mesmo do site. Bemol e Studio Z mandam o preço sem o desconto do Pix (`PIX` lê a porcentagem no site, 1×/dia);
   KaBuM! em promoção vale o `offer`; Americanas traz o Pix em `Installments`. Ao mexer num leitor, compare com a página do produto.
   Opções em cima ("lavadora" → de roupas ou de alta pressão) e sugestões ao digitar: lista `OPCOES` (mais as sugestões da Bemol).
-  Produto com mais de um nome (televisão = Smart TV, geladeira = refrigerador) fica em `NOMES`; medidas e erro de digitação em `arrumar`/`corrigir`.
+  Produto com mais de um nome (televisão = Smart TV, geladeira = refrigerador) fica em `NOMES`; medidas em `arrumar`.
   Modelo de celular ("galaxy s23 ultra", "iphone 15") é reconhecido por `celularDe`: vai para a loja com "smartphone" na frente, tira película/bateria/capa
   e manda outra versão (S23 × S23 FE) para "Relacionados". Celular de marca nova: acrescente em `MODELO`.
+  O que a pessoa escreve passa por `ofertas/entender.js` antes da busca: tira a conversa ("quero comprar... barata"), conserta letra errada, separa palavra
+  colada e troca jeitos de falar (`TROCAS`). As palavras certas ficam em `ofertas/palavras.js` (faltou produto ou marca: acrescente em `FRASES` ou `COMUNS`).
+  Quando conserta, procura também como a pessoa escreveu (`escrito`), porque pode ser marca. Ao mexer, confira se nome certo não é estragado (crocs, realme, wiwu).
   TV num tamanho que ninguém vende (80 polegadas): `buscasPerto` procura também os vizinhos (75 e 85) e o app diz isso na tela. Tamanhos comuns em `TVS`.
   O Buscapé responde 404 para algumas buscas; `outra` repete com "preço" no fim. Não usar o `/search?q=` dele (proibido no robots.txt).
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
