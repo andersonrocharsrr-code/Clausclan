@@ -8,20 +8,17 @@
   <meta name="theme-color" content="#0f5c43">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header class="topo">
     <div class="linha">
       <h1>Ofertas</h1>
-      <nav>
-        <button data-aba="buscar" class="ativa">Buscar</button>
-        <button data-aba="salvos">Salvos <span id="qtSalvos"></span></button>
-      </nav>
+      <button class="icone" data-painel="" aria-label="Abrir as seções"><i data-ic="ellipsis-vertical"></i></button>
     </div>
     <form id="form" role="search">
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="O que você quer comprar?" aria-label="Produto">
-      <button>Buscar</button>
+      <button aria-label="Buscar"><i data-ic="search"></i></button>
     </form>
     <div id="sugestoes" hidden></div>
   </header>
@@ -30,24 +27,54 @@
     <section id="buscar">
       <div id="inicio"></div>
       <div id="opcoes" hidden></div>
-      <div id="lojas" class="fichas" aria-label="Lojas"></div>
-      <div id="filtros" class="filtros" hidden>
-        <label>De R$ <input id="min" inputmode="numeric" placeholder="0"></label>
-        <label>até <input id="max" inputmode="numeric" placeholder="sem limite"></label>
-        <select id="ordem" aria-label="Ordem"><option value="menor">Menor preço</option><option value="maior">Maior preço</option></select>
-        <select id="vend" aria-label="Quem vende"></select>
-        <label class="marcar"><input id="tudo" type="checkbox"> Mostrar parecidos e acessórios</label>
-        <label class="marcar"><input id="usados" type="checkbox"> Incluir usados</label>
+      <div id="barra" hidden>
+        <h2 id="total" role="status"></h2>
+        <button id="filtrar" data-folha="1"><i data-ic="sliders-horizontal"></i>Filtrar<b id="qtFiltros" hidden></b></button>
       </div>
-      <p id="resumo" class="resumo" role="status"></p>
+      <progress id="andamento" aria-label="Lojas que já responderam" hidden></progress>
+      <p id="resumo" class="resumo"></p>
       <div id="lista"></div>
     </section>
     <section id="salvos" hidden></section>
   </main>
+  <nav class="rodape">
+    <button data-aba="buscar" class="ativa"><i data-ic="house"></i>Início</button>
+    <button data-painel=""><i data-ic="layout-grid"></i>Seções</button>
+    <button data-aba="salvos"><i data-ic="heart"></i>Salvos<span id="qtSalvos"></span></button>
+  </nav>
+
+  <div id="folha" class="tampa" hidden>
+    <div class="folha" role="dialog" aria-modal="true" aria-label="Filtrar">
+      <div class="linha"><h2>Filtrar</h2><button class="icone" data-fechar="1" aria-label="Fechar"><i data-ic="x"></i></button></div>
+      <div class="rola">
+        <label class="campo">Ordem<select id="ordem"><option value="menor">Menor preço primeiro</option><option value="maior">Maior preço primeiro</option></select></label>
+        <label class="campo">Quem vende<select id="vend"></select></label>
+        <div class="dupla">
+          <label class="campo">De R$<input id="min" inputmode="numeric" placeholder="0"></label>
+          <label class="campo">Até R$<input id="max" inputmode="numeric" placeholder="sem limite"></label>
+        </div>
+        <label class="marcar"><input id="tudo" type="checkbox">Mostrar parecidos e acessórios</label>
+        <label class="marcar"><input id="usados" type="checkbox">Incluir usados</label>
+        <h3>Lojas pesquisadas</h3>
+        <p class="resumo">Toque para tirar ou colocar. O número é de ofertas que combinam com a busca.</p>
+        <div id="lojas" class="fichas"></div>
+      </div>
+      <div class="pe"><button id="limpar" class="botao">Limpar</button><button id="verOfertas" class="botao forte" data-fechar="1">Ver ofertas</button></div>
+    </div>
+  </div>
+
+  <div id="painel" class="tampa" hidden>
+    <div class="painel" role="dialog" aria-modal="true" aria-label="Seções">
+      <div class="linha"><h2>Seções</h2><button class="icone" data-fechar="1" aria-label="Fechar"><i data-ic="x"></i></button></div>
+      <div class="rola" id="secoes"></div>
+    </div>
+  </div>
+
   <div id="aviso" role="status" hidden></div>
   <div id="fundo" hidden></div>
   <script src="versao-app.js?v=1"></script>
+  <script src="secoes.js?v=1"></script>
   <script src="lojas.js?v=4"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
