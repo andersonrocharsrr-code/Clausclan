@@ -1,0 +1,182 @@
+/* Ofertas: busca nas lojas ao mesmo tempo, mostra do menor para o maior preço e guarda os salvos no aparelho. */
+(function () {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const L = window.Lojas;
+  const Cap = window.Capacitor;
+  const NATIVO = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+  const plugin = (n) => (Cap && Cap.Plugins && Cap.Plugins[n]) || null;
+  const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+
+  const ler = (k, p) => { try { return JSON.parse(localStorage.getItem('ofertas.' + k)) ?? p; } catch { return p; } };
+  const gravar = (k, v) => localStorage.setItem('ofertas.' + k, JSON.stringify(v));
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const reais = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const lojaDe = (id) => L.LOJAS.find((l) => l.id === id) || { nome: id };
+
+  let busca = '', vez = 0, produtos = [], estado = {}, mostrados = [];
+  let ligadas = ler('lojas', L.LOJAS.map((l) => l.id)).filter((id) => L.LOJAS.some((l) => l.id === id));
+  if (!ligadas.length) ligadas = L.LOJAS.map((l) => l.id);
+  let salvos = ler('salvos', []);
+
+  let tAviso;
+  function aviso(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, 3500); }
+
+  // A página da loja vem direto pelo celular (CapacitorHttp). No navegador comum as lojas não deixam (CORS).
+  async function pegar(url) {
+    if (window.OFERTAS_PEGAR) return window.OFERTAS_PEGAR(url); // testes
+    if (!NATIVO) throw new Error('so-no-app');
+    const r = await plugin('CapacitorHttp').get({ url, headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html' }, responseType: 'text', connectTimeout: 15000, readTimeout: 20000 });
+    if (r.status !== 200) throw new Error('http ' + r.status);
+    return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
+  }
+
+  async function buscarNa(loja, minhaVez) {
+    estado[loja.id] = { fase: 'buscando' };
+    try {
+      const achados = L.lerLoja(loja, await pegar(loja.busca(busca)));
+      if (minhaVez !== vez) return;
+      produtos = produtos.filter((p) => p.loja !== loja.id).concat(achados);
+      // Página veio, mas sem nenhum produto: pode ser bloqueio. Não dizer "não tem".
+      estado[loja.id] = achados.length ? { fase: 'ok' } : { fase: 'falha' };
+      atualizarSalvos(achados);
+    } catch (e) {
+      if (minhaVez !== vez) return;
+      estado[loja.id] = { fase: 'falha', erro: e.message };
+    }
+    desenhar();
+  }
+
+  function buscar(q) {
+    q = q.trim();
+    if (!q) return;
+    busca = q; vez++; produtos = []; estado = {};
+    $('#q').value = q; $('#q').blur();
+    $('#min').value = $('#max').value = '';
+    gravar('recentes', [q, ...ler('recentes', []).filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, 8));
+    aba('buscar');
+    L.LOJAS.filter((l) => ligadas.includes(l.id)).forEach((l) => buscarNa(l, vez));
+    desenhar();
+  }
+
+  function cartao(p, i, extra = '') {
+    const salvo = salvos.some((s) => s.url === p.url);
+    return `<article class="item ${extra.includes('selo') ? 'melhor' : ''}">
+      ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : '<div class="semfoto"></div>'}
+      <div>${extra}<p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}</p>
+      <p class="loja">${esc(lojaDe(p.loja).nome)}</p>
+      ${p.suspeito ? '<p class="nota">Preço muito abaixo dos outros. Confira o vendedor antes de pagar.</p>' : ''}
+      ${p.precoSalvo && p.preco < p.precoSalvo ? `<p class="baixou">Baixou ${reais(p.precoSalvo - p.preco)} desde que você salvou</p>` : ''}
+      <div class="acoes"><button class="ir" data-ir="${i}">Ver na loja</button><button data-salvar="${i}">${salvo ? 'Remover' : 'Salvar'}</button></div></div></article>`;
+  }
+
+  function desenhar() {
+    $('#lojas').innerHTML = L.LOJAS.map((l) => {
+      const e = estado[l.id], n = produtos.filter((p) => p.loja === l.id).length;
+      const t = !e ? '' : e.fase === 'buscando' ? '…' : e.fase === 'falha' ? '!' : n;
+      return `<button class="ficha ${e && e.fase === 'falha' ? 'falha' : ''}" data-loja="${l.id}" aria-pressed="${ligadas.includes(l.id)}">${esc(l.nome)}<b>${t}</b></button>`;
+    }).join('');
+    $('#filtros').hidden = !busca;
+    const rec = ler('recentes', []);
+    $('#inicio').innerHTML = busca ? '' : (rec.length ? `<h2>Buscas recentes</h2><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : '') + '<h2>Lojas pesquisadas</h2>';
+    if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação.'; $('#lista').innerHTML = ''; return; }
+
+    const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, tudo: $('#tudo').checked });
+    const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id));
+    const buscando = vivas.some((l) => estado[l.id] && estado[l.id].fase === 'buscando');
+    const falhas = vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'falha');
+    $('#resumo').textContent = (buscando ? 'Buscando nas lojas… ' : '') + (r.lista.length ? `${r.lista.length} ${r.lista.length === 1 ? 'oferta' : 'ofertas'}. O frete não está incluído.` : '');
+    mostrados = r.lista;
+    const ordem = r.melhor ? [r.melhor, ...r.lista.filter((p) => p !== r.melhor)] : r.lista;
+    let h = ordem.map((p) => cartao(p, r.lista.indexOf(p), p === r.melhor ? '<span class="selo">Melhor oferta</span>' : '')).join('');
+    if (!h && !buscando && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou marque "Mostrar parecidos".</p>';
+    if (falhas.length && !buscando) {
+      h += falhas.every((l) => estado[l.id].erro === 'so-no-app')
+        ? '<p class="vazio">A busca funciona no app instalado no celular. No navegador, as lojas não deixam consultar.</p>'
+        : `<p class="vazio">Não consegui ler: ${falhas.map((l) => esc(l.nome)).join(', ')}. Abra a busca direto na loja:</p>`;
+      h += `<div class="fichas">${falhas.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
+    }
+    $('#lista').innerHTML = h;
+  }
+
+  // Um salvo que aparece de novo numa busca ganha o preço de agora.
+  function atualizarSalvos(achados) {
+    let mudou = false;
+    for (const s of salvos) {
+      const a = achados.find((p) => p.url === s.url);
+      if (a) { s.preco = a.preco; s.visto = Date.now(); mudou = true; }
+    }
+    if (mudou) { gravar('salvos', salvos); desenharSalvos(); }
+  }
+  function desenharSalvos() {
+    $('#qtSalvos').textContent = salvos.length || '';
+    $('#salvos').innerHTML = salvos.length
+      ? '<p class="resumo">O preço é o da última vez que o produto apareceu numa busca.</p>' + salvos.map((p, i) => cartao(p, i, `<p class="loja">Visto em ${new Date(p.visto).toLocaleDateString('pt-BR')}</p>`)
+        + `<div class="fichas"><button class="ficha" data-recente="${esc(p.busca)}">Buscar de novo: ${esc(p.busca)}</button></div>`).join('')
+      : '<p class="vazio">Toque em "Salvar" numa oferta para guardar aqui e ver se o preço baixou.</p>';
+  }
+
+  function aba(n) {
+    document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === n));
+    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos';
+    if (n === 'salvos') desenharSalvos();
+    scrollTo(0, 0);
+  }
+
+  $('#form').addEventListener('submit', (e) => { e.preventDefault(); buscar($('#q').value); });
+  ['min', 'max', 'ordem', 'tudo'].forEach((id) => $('#' + id).addEventListener('input', desenhar));
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset, fonte = b.closest('#salvos') ? salvos : mostrados;
+    if (d.aba) aba(d.aba);
+    else if (d.recente) buscar(d.recente);
+    else if (d.ir) window.open(fonte[d.ir].url, '_blank');
+    else if (d.abrir) window.open(lojaDe(d.abrir).busca(busca), '_blank');
+    else if (d.salvar) {
+      const p = fonte[d.salvar], tem = salvos.some((s) => s.url === p.url);
+      salvos = tem ? salvos.filter((s) => s.url !== p.url) : [{ ...p, precoSalvo: p.preco, busca, visto: Date.now() }, ...salvos];
+      gravar('salvos', salvos); desenharSalvos(); desenhar();
+      aviso(tem ? 'Removido dos salvos' : 'Oferta salva');
+    } else if (d.loja) {
+      const tem = ligadas.includes(d.loja);
+      if (tem && ligadas.length === 1) return aviso('Deixe pelo menos uma loja');
+      ligadas = tem ? ligadas.filter((x) => x !== d.loja) : [...ligadas, d.loja];
+      gravar('lojas', ligadas);
+      if (!tem && busca && !estado[d.loja]) buscarNa(lojaDe(d.loja), vez);
+      desenhar();
+    }
+  });
+
+  // ---------- Atualização pelas telas (igual ao Clipper), no máximo uma pergunta por dia ----------
+  const URL_VERSAO = 'https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/versao.json';
+  async function verificarAtualizacao() {
+    const UPD = plugin('CapacitorUpdater'), atual = Number(window.OFERTAS_VERSAO) || 0, hoje = new Date().toDateString();
+    if (UPD) UPD.notifyAppReady().catch(() => {});
+    if (!NATIVO || !atual || ler('perguntou', '') === hoje) return;
+    let v;
+    try { const r = await plugin('CapacitorHttp').get({ url: URL_VERSAO + '?t=' + Date.now() }); v = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch { return; }
+    if (!(Number(v.versao) > atual)) return;
+    gravar('perguntou', hoje);
+    let apk = 0;
+    try { apk = Number((await plugin('App').getInfo()).build) || 0; } catch { /* segue pelo APK */ }
+    const telas = UPD && apk >= Number(v.apkMin || Infinity), f = $('#fundo');
+    f.innerHTML = `<div class="caixa"><h2>Versão nova</h2><p>${telas ? 'Atualiza em segundos, sem instalar de novo.' : 'Precisa baixar e instalar o app novo. Seus salvos continuam.'}</p><div class="acoes"><button class="ir" id="atuSim">Atualizar</button><button id="atuNao">Agora não</button></div></div>`;
+    f.hidden = false;
+    $('#atuNao').onclick = () => { f.hidden = true; };
+    $('#atuSim').onclick = async () => {
+      f.hidden = true;
+      if (!telas) return window.open(v.apk, '_blank');
+      aviso('Baixando a versão nova…');
+      try { await UPD.set(await UPD.download({ url: v.zip, version: String(v.versao), checksum: v.checksum })); } catch { aviso('Não deu para atualizar agora. Tente mais tarde.'); }
+    };
+  }
+  if (NATIVO && plugin('App')) plugin('App').addListener('backButton', () => {
+    if (!$('#fundo').hidden) $('#fundo').hidden = true;
+    else if (!$('#salvos').hidden) aba('buscar');
+    else if (busca) { busca = ''; vez++; $('#q').value = ''; desenhar(); }
+    else plugin('App').exitApp();
+  });
+
+  desenhar(); desenharSalvos(); verificarAtualizacao();
+})();
