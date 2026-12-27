@@ -34,12 +34,25 @@
     return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
   }
 
+  // Desconto do Pix lido no site da loja, guardado por um dia. Se não der para ler, usa o último que valeu.
+  const lendoPix = {};
+  async function taxaPix(lojaId, achados) {
+    const g = ler('pix', {})[lojaId], hoje = new Date().toLocaleDateString('en-CA');
+    if (g && g.dia === hoje) return g.taxa;
+    try {
+      const taxa = await (lendoPix[lojaId] = lendoPix[lojaId] || L.PIX[lojaId](pegar, achados));
+      if (taxa !== null) { gravar('pix', { ...ler('pix', {}), [lojaId]: { taxa, dia: hoje } }); return taxa; }
+    } catch (e) { /* fica com o último */ } finally { delete lendoPix[lojaId]; }
+    return g ? g.taxa : 0;
+  }
+
   async function buscarNa(loja, minhaVez) {
     if (!loja.busca(busca)) { estado[loja.id] = { fase: 'fora' }; desenhar(); return; }
     estado[loja.id] = { fase: 'buscando' };
     try {
       const pagina = await pegar(loja.busca(busca));
-      const achados = L.lerLoja(loja, pagina);
+      let achados = L.lerLoja(loja, pagina);
+      if (L.PIX[loja.id] && achados.length) achados = L.comPix(achados, await taxaPix(loja.id, achados));
       if (minhaVez !== vez) return;
       produtos = produtos.filter((p) => p.loja !== loja.id).concat(achados);
       // Página veio, mas sem nenhum produto: pode ser bloqueio. Não dizer "não tem".
@@ -74,9 +87,12 @@
     else window.open(url, '_blank');
   }
 
-  function buscar(q) {
+  // "de": a busca que mostrou as opções, para elas continuarem em cima depois de escolher uma.
+  let origem = '';
+  function buscar(q, de) {
     q = q.trim();
     if (!q) return;
+    origem = de || q; esconderSugestoes();
     busca = q; vez++; produtos = []; estado = {};
     $('#q').value = q; $('#q').blur();
     $('#min').value = $('#max').value = $('#vend').value = '';
@@ -90,7 +106,7 @@
     const salvo = salvos.some((s) => id(s) === id(p));
     return `<article class="item ${extra.includes('selo') ? 'melhor' : ''}">
       ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : '<div class="semfoto"></div>'}
-      <div>${extra}<p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}${p.pix ? ' <small>no Pix ou à vista</small>' : ''}</p>
+      <div>${extra}<p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}${p.pix ? ` <small>no Pix${p.normal > p.preco ? `, ou ${reais(p.normal)}` : ' ou à vista'}</small>` : ''}</p>
       <p class="loja">${p.vendedor && p.vendedor.toLowerCase() !== lojaDe(p.loja).nome.toLowerCase() ? `${esc(p.loja === 'buscape' ? L.vendedorDe(p) : p.vendedor)}, pelo ` : ''}${esc(lojaDe(p.loja).nome)}</p>
       ${p.usado ? '<p class="nota">Produto usado</p>' : ''}
       ${p.suspeito ? '<p class="nota">Preço muito abaixo dos outros. Confira o vendedor antes de pagar.</p>' : ''}
@@ -99,14 +115,17 @@
   }
 
   function desenhar() {
+    // O número é o de ofertas que combinam com a busca, não tudo o que a loja mandou.
+    const valem = busca ? L.comparar(produtos, busca, { tudo: $('#tudo').checked, usados: $('#usados').checked }).lista : [];
     $('#lojas').innerHTML = L.LOJAS.map((l) => {
-      const e = estado[l.id], n = produtos.filter((p) => p.loja === l.id).length;
+      const e = estado[l.id], n = valem.filter((p) => p.loja === l.id).length;
       const t = !e ? '' : e.fase === 'buscando' ? '…' : e.fase === 'falha' ? '!' : e.fase === 'fora' ? '–' : n;
       return `<button class="ficha ${e && e.fase === 'falha' ? 'falha' : ''}" data-loja="${l.id}" aria-pressed="${ligadas.includes(l.id)}">${esc(l.nome)}<b>${t}</b></button>`;
     }).join('');
     $('#filtros').hidden = !busca;
     const rec = ler('recentes', []);
     $('#inicio').innerHTML = busca ? '' : (rec.length ? `<h2>Buscas recentes</h2><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : '') + '<h2>Lojas pesquisadas</h2>';
+    $('#opcoes').hidden = true;
     if (!busca) { $('#resumo').textContent = 'Toque numa loja para tirar ou colocar na busca. Quanto mais exato o nome (marca, modelo, tamanho), melhor a comparação. O Buscapé já reúne outras lojas, como Magalu e Fast Shop.'; $('#lista').innerHTML = ''; return; }
 
     const vend = $('#vend').value;
@@ -115,12 +134,22 @@
     const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, vendedor: vend, tudo: $('#tudo').checked, usados: $('#usados').checked });
     const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id));
     const buscando = vivas.some((l) => estado[l.id] && estado[l.id].fase === 'buscando');
+    // Parecidos só depois que todas responderam: a oferta certa ainda pode chegar.
+    if (r.parecidos && buscando) r.lista = [];
+    const enviado = L.paraLoja(busca);
     const falhas = vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'falha');
-    $('#resumo').textContent = (buscando ? 'Buscando nas lojas… ' : '') + (r.lista.length ? `${r.lista.length} ${r.lista.length === 1 ? 'oferta' : 'ofertas'}. O frete não está incluído.` : '');
-    mostrados = r.lista;
+    $('#resumo').textContent = (buscando ? 'Buscando nas lojas… ' : '') + (r.lista.length ? `${r.lista.length} ${r.lista.length === 1 ? 'oferta' : 'ofertas'}. O frete não está incluído.` : '')
+      + (enviado.toLowerCase() !== busca.trim().toLowerCase() ? ` Procurei nas lojas por “${enviado}”.` : '');
+    const op = busca ? L.opcoesDe(origem) : [];
+    $('#opcoes').hidden = !op.length;
+    if (op.length) $('#opcoes').innerHTML = `<h2>Qual você procura?</h2><div class="fichas">${L.unicas([origem, ...op]).map((o, i) => `<button class="ficha" data-opcao="${esc(o)}" aria-pressed="${o === busca}">${i ? esc(o) : 'Tudo de ' + esc(o)}</button>`).join('')}</div>`;
+    const rel = buscando ? [] : r.relacionados.slice(0, 20);
+    mostrados = [...r.lista, ...rel];
     const ordem = r.melhor ? [r.melhor, ...r.lista.filter((p) => p !== r.melhor)] : r.lista;
     let h = ordem.map((p) => cartao(p, r.lista.indexOf(p), p === r.melhor ? '<span class="selo">Melhor oferta</span>' : '')).join('');
+    if (r.parecidos && h) h = `<p class="vazio">Não achei exatamente “${esc(busca)}”. Estes são parecidos:</p>` + h;
     if (!h && !buscando && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou marque "Mostrar parecidos".</p>';
+    if (rel.length) h += '<h2>Relacionados</h2>' + rel.map((p, i) => cartao(p, r.lista.length + i)).join('');
     if (falhas.length && !buscando) {
       h += falhas.every((l) => estado[l.id].erro === 'so-no-app')
         ? '<p class="vazio">A busca funciona no app instalado no celular. No navegador, as lojas não deixam consultar.</p>'
@@ -157,14 +186,36 @@
 
   // Foto que não carrega: fica só o espaço em branco.
   document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
+  // Sugestões ao digitar: as do app na hora e as da Bemol logo depois.
+  let vezSug = 0, espera;
+  function esconderSugestoes() { vezSug++; clearTimeout(espera); $('#sugestoes').hidden = true; }
+  function mostrarSugestoes(l) {
+    $('#sugestoes').hidden = !l.length;
+    $('#sugestoes').innerHTML = l.map((s) => `<button type="button" data-sugestao="${esc(s)}">${esc(s)}</button>`).join('');
+  }
+  $('#q').addEventListener('input', () => {
+    esconderSugestoes();
+    const t = $('#q').value, v = vezSug, minhas = L.sugerir(t, ler('recentes', []));
+    mostrarSugestoes(minhas);
+    if (t.trim().length < 3) return;
+    espera = setTimeout(async () => {
+      try {
+        const j = JSON.parse(await pegar('https://www.bemol.com.br/api/io/_v/api/intelligent-search/autocomplete_suggestions?query=' + encodeURIComponent(t.trim())));
+        if (v === vezSug) mostrarSugestoes(L.unicas([...minhas, ...(j.searches || []).map((s) => s.term)]).slice(0, 10));
+      } catch (e) { /* sem internet ou no navegador: ficam as do app */ }
+    }, 300);
+  });
   $('#form').addEventListener('submit', (e) => { e.preventDefault(); buscar($('#q').value); });
   ['min', 'max', 'ordem', 'vend', 'tudo', 'usados'].forEach((id) => $('#' + id).addEventListener('input', desenhar));
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
+    if (!e.target.closest('#form,#sugestoes')) esconderSugestoes();
     if (!b) return;
     const d = b.dataset, fonte = b.closest('#salvos') ? salvos : mostrados;
     if (d.aba) aba(d.aba);
     else if (d.recente) buscar(d.recente);
+    else if (d.sugestao) buscar(d.sugestao);
+    else if (d.opcao) buscar(d.opcao, origem);
     else if (d.ir) window.open(fonte[d.ir].url, '_blank');
     else if (d.abrir) abrirDentro(lojaDe(d.abrir).pagina(busca));
     else if (d.salvar) {

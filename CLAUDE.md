@@ -123,6 +123,10 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Se uma loja parar de trazer resultado, ela mudou a página: ajuste o leitor dela. As que recusam leitura por aplicativo
   (Mercado Livre, Magalu, Gazin, Casas Bahia, Shopee, Renner...) ficam em `ATALHOS`: o app só abre a busca pronta. Não burlar o bloqueio delas;
   o site abre numa janela dentro do app (`@capacitor/browser`). Magalu, Fast Shop etc. entram pelo Buscapé (`lerOfertasBuscape`).
+  Preço: tem que ser o mesmo do site. Bemol e Studio Z mandam o preço sem o desconto do Pix (`PIX` lê a porcentagem no site, 1×/dia);
+  KaBuM! em promoção vale o `offer`; Americanas traz o Pix em `Installments`. Ao mexer num leitor, compare com a página do produto.
+  Opções em cima ("lavadora" → de roupas ou de alta pressão) e sugestões ao digitar: lista `OPCOES` (mais as sugestões da Bemol).
+  Produto com mais de um nome (televisão = Smart TV, geladeira = refrigerador) fica em `NOMES`; medidas e erro de digitação em `arrumar`/`corrigir`.
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`).
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).
