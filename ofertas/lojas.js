@@ -37,7 +37,7 @@
         titulo: soTexto(pega(/data-testid="product-card::name"[^>]*>([\s\S]*?)<\/h2>/)),
         preco: lerPreco(soTexto(pega(/data-testid="product-card::price"[^>]*>([\s\S]*?)<\/div>/))),
         // "/lead?…" leva direto para a loja e precisa do endereço inteiro; nos outros o "?…" é só rastreio.
-        url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"[^>]*data-testid="product-card::card"/)).replace(/^(?!\/lead)([^?]*)\?.*$/, '$1'), base),
+        url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"[^>]*data-testid="product-card::card"/)).replace(/\?.*$/, (q, i, u) => (/\/lead$/.test(u.slice(0, i)) ? q : '')), base),
         imagem: endereco(decodificar(pega(/<img\b[^>]*\ssrc="(https:[^"]+)"/)), base),
         vendedor: soTexto(pega(/aria-label="Menor preço"[^>]*>([\s\S]*?)<\/div>/)).replace(/^via\s+/i, '')
       };
