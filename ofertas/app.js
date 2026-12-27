@@ -49,17 +49,22 @@
     return g ? g.taxa : 0;
   }
 
+  // Produtos de uma busca, já com o preço do Pix. "leu" falso: a página veio sem nenhum produto e pode ser bloqueio; não dizer "não tem".
+  async function lerBusca(loja, url) {
+    const pagina = await pegar(url);
+    let achados = L.lerLoja(loja, pagina);
+    if (L.PIX[loja.id] && achados.length) achados = L.comPix(achados, await taxaPix(loja.id, achados));
+    return { achados, leu: !!achados.length || L.naoTem(loja, pagina) };
+  }
+
   async function buscarNa(loja, minhaVez) {
     if (!loja.busca(busca)) { estado[loja.id] = { fase: 'fora' }; desenhar(); return; }
     estado[loja.id] = { fase: 'buscando' };
     try {
-      const pagina = await pegar(loja.busca(busca));
-      let achados = L.lerLoja(loja, pagina);
-      if (L.PIX[loja.id] && achados.length) achados = L.comPix(achados, await taxaPix(loja.id, achados));
+      const { achados, leu } = await lerBusca(loja, loja.busca(busca));
       if (minhaVez !== vez) return;
       produtos = produtos.filter((p) => p.loja !== loja.id).concat(achados);
-      // Página veio, mas sem nenhum produto: pode ser bloqueio. Não dizer "não tem".
-      estado[loja.id] = achados.length || L.naoTem(loja, pagina) ? { fase: 'ok' } : { fase: 'falha' };
+      estado[loja.id] = { fase: leu ? 'ok' : 'falha' };
       atualizarSalvos(achados);
       if (loja.id === 'buscape') detalharBuscape(achados, minhaVez);
     } catch (e) {
@@ -116,16 +121,18 @@
       <button class="foto" data-ir="${i}" tabindex="-1" aria-hidden="true">${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : ''}</button>
       <div class="tx"><p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(p.preco)}</p>
       ${p.pix ? `<p class="pgto">no Pix${p.normal > p.preco ? `, ou ${reais(p.normal)}` : ' ou à vista'}</p>` : ''}
-      <p class="loja">${esc(quem + lojaDe(p.loja).nome)}${deitado ? `, visto em ${new Date(p.visto).toLocaleDateString('pt-BR')}` : ''}</p>
+      <p class="loja">${esc(quem + lojaDe(p.loja).nome)}${deitado ? `, preço de ${quando(p.visto)}` : ''}</p>
       ${p.usado ? '<p class="nota">Produto usado</p>' : ''}
       ${p.suspeito ? '<p class="nota">Preço muito abaixo dos outros. Confira o vendedor antes de pagar.</p>' : ''}
-      ${p.precoSalvo && p.preco < p.precoSalvo ? `<p class="baixou">Baixou ${reais(p.precoSalvo - p.preco)} desde que você salvou</p>` : ''}
-      ${deitado ? `<div class="acoes"><button class="ir" data-ir="${i}">Ver na loja</button><button class="denovo" data-recente="${esc(p.busca)}">Buscar de novo</button></div>` : `<button class="ir" data-ir="${i}">Ver na loja</button>`}</div></article>`;
+      ${deitado ? situacao(p) : ''}
+      ${deitado ? `<div class="acoes"><button class="ir" data-ir="${i}">Ver na loja</button><button class="denovo" data-acompanhar="${esc(id(p))}">${p.alvo ? 'Meu preço' : 'Acompanhar'}</button></div>` : `<button class="ir" data-ir="${i}">Ver na loja</button>`}</div></article>`;
   }
 
   function desenharInicio() {
     const rec = ler('recentes', []);
-    $('#inicio').innerHTML = `<div class="titulo"><h2>Seções</h2><button data-painel="">Ver todas</button></div>
+    const bom = salvos.filter((s) => s.novo || chegou(s));
+    $('#inicio').innerHTML = `${bom.length ? `<button class="boa" data-aba="salvos">${ic('trending-down')}<span><b>${bom.length === 1 ? 'Um salvo baixou de preço' : `${bom.length} salvos baixaram de preço`}</b>${esc(bom[0].titulo)}: ${reais(bom[0].preco)}</span></button>` : ''}
+      <div class="titulo"><h2>Seções</h2><button data-painel="">Ver todas</button></div>
       <div class="secoes">${window.SECOES.slice(0, 8).map((s, i) => `<button data-painel="${i}"><i>${ic(s[0])}</i><span>${esc(s[1]).replace("Eletrodo", "Eletro&shy;do")}</span></button>`).join('')}</div>
       ${rec.length ? `<div class="titulo"><h2>Buscas recentes</h2></div><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
       ${salvos.length ? `<div class="titulo"><h2>Seus salvos</h2><button data-aba="salvos">Ver todos</button></div>${salvos.slice(0, 2).map((p, i) => cartao(p, i, { deitado: true })).join('')}` : ''}`;
@@ -183,28 +190,165 @@
     $('#lista').innerHTML = h;
   }
 
-  // Um salvo que aparece de novo numa busca ganha o preço de agora.
+  // ---- Salvos: acompanhar o preço ----
+  const dia = (t) => new Date(t || Date.now()).toLocaleDateString('en-CA');
+  const curta = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const quando = (t) => (dia(t) === dia() ? 'hoje' : new Date(t).toLocaleDateString('pt-BR'));
+  const chegou = (s) => !!s.alvo && s.preco <= s.alvo;
+  // O link direto do Buscapé pode mudar: aí vale o mesmo nome na mesma loja.
+  const mesmo = (s, p) => id(s) === id(p) || (s.loja === 'buscape' && p.loja === 'buscape' && s.titulo === p.titulo && s.vendedor === p.vendedor);
+
+  function situacao(s) {
+    const dif = s.precoSalvo ? s.preco - s.precoSalvo : 0, h = s.hist || [];
+    const l = [];
+    if (chegou(s)) l.push(`<p class="chegou">Chegou no seu preço de ${reais(s.alvo)}</p>`);
+    else if (s.alvo) l.push(`<p class="pgto">Esperando chegar a ${reais(s.alvo)}</p>`);
+    if (dif <= -0.01) l.push(`<p class="baixou">Baixou ${reais(-dif)} desde que você salvou</p>`);
+    else if (dif >= 0.01) l.push(`<p class="pgto">Subiu ${reais(dif)} desde que você salvou</p>`);
+    // Queda enorme de um dia para o outro costuma ser outro vendedor ou erro da loja.
+    if (h.length > 1 && s.preco < h[h.length - 2].p * 0.5) l.push('<p class="nota">Queda muito grande. Confira na loja antes de pagar.</p>');
+    if (s.falta === 'sumiu') l.push('<p class="nota">Não apareceu mais na busca da loja. Pode ter acabado.</p>');
+    else if (s.falta) l.push('<p class="nota">Não consegui conferir agora.</p>');
+    return l.join('');
+  }
+
+  // Guarda o preço de agora: um ponto por dia no histórico.
+  function anotar(s, a) {
+    const antes = s.preco;
+    if (!s.hist) s.hist = [{ d: dia(s.visto), p: antes }];
+    Object.assign(s, { preco: a.preco, normal: a.normal, pix: a.pix, url: a.url, chave: a.chave, imagem: a.imagem || s.imagem, visto: Date.now(), falta: '' });
+    const u = s.hist[s.hist.length - 1];
+    if (u.d === dia()) u.p = a.preco; else s.hist.push({ d: dia(), p: a.preco });
+    s.hist = s.hist.slice(-400);
+    if (a.preco < antes - 0.009) s.novo = { de: s.novo ? s.novo.de : antes };
+    else if (s.novo && a.preco >= s.novo.de) delete s.novo;
+  }
   function atualizarSalvos(achados) {
     let mudou = false;
     for (const s of salvos) {
-      const a = achados.find((p) => id(p) === id(s));
-      if (a) { s.preco = a.preco; s.url = a.url; s.visto = Date.now(); mudou = true; }
+      const a = achados.find((p) => id(p) === id(s)) || achados.find((p) => mesmo(s, p));
+      if (a) { anotar(s, a); mudou = true; }
     }
     if (mudou) { gravar('salvos', salvos); desenharSalvos(); }
   }
+
+  // Confere o preço de cada salvo na loja dele, três por vez. Ao abrir o app, no máximo a cada 3 horas.
+  let conferindo = null;
+  async function conferirSalvos(pediu) {
+    if (conferindo || !salvos.length || (!NATIVO && !window.OFERTAS_PEGAR)) return;
+    if (!pediu && Date.now() - ler('conferido', 0) < 3 * 3600000) return;
+    const fila = salvos.slice().sort((a, b) => a.visto - b.visto).slice(0, 40), feitas = {};
+    const comecou = Date.now(); let deu = 0;
+    conferindo = { feitos: 0, total: fila.length }; desenharSalvos();
+    const umaBusca = (loja, url) => (feitas[url] = feitas[url] || lerBusca(loja, url));
+    const conferir = async (s) => {
+      const loja = L.LOJAS.find((l) => l.id === s.loja);
+      if (!loja || s.visto >= comecou) return;
+      const achou = () => s.visto >= comecou;
+      let leu = false;
+      const tentar = async (f) => { if (achou()) return; try { const r = await f(); leu = leu || r.leu; atualizarSalvos(r.achados); } catch (e) { /* tenta o próximo jeito */ } };
+      const pagina = s.loja === 'buscape' && String(s.chave).split('|')[0];
+      if (pagina && !/\/lead\b/.test(pagina)) await tentar(async () => { const achados = L.lerOfertasBuscape(await pegar(pagina), { titulo: s.titulo, url: pagina, imagem: s.imagem }); return { achados, leu: !!achados.length }; });
+      const asin = s.loja === 'amazon' && (s.url.match(/\/dp\/([A-Z0-9]{10})/) || [])[1];
+      if (asin) await tentar(() => umaBusca(loja, loja.base + '/s?k=' + asin));
+      // Busca antiga, código do modelo (ex.: CRM44MB), nome inteiro e começo do nome: tem loja que não acha nome comprido.
+      const modelo = (s.titulo.match(/\b(?=[\w-]*\d)(?=[\w-]*[a-z][\w-]*[a-z])[\w-]{5,}\b/gi) || []).filter((m) => !/^\d+(litros|btus|polegadas|watts|volts|\w{1,3})$/i.test(m)).pop();
+      for (const q of [s.busca, modelo, s.titulo, s.titulo.split(/\s+/).slice(1, 6).join(' ')]) { const url = q && loja.busca(q); if (url) await tentar(() => umaBusca(loja, url)); }
+      if (leu) deu++;
+      if (!achou()) s.falta = leu ? 'sumiu' : 'falha';
+    };
+    await Promise.all([0, 1, 2].map(async () => { while (fila.length) { await conferir(fila.shift()); conferindo.feitos++; desenharSalvos(); } }));
+    conferindo = null;
+    if (deu) gravar('conferido', Date.now()); // sem internet não conta: tenta de novo quando voltar
+    gravar('salvos', salvos); desenharSalvos();
+    const n = salvos.filter((s) => s.novo).length;
+    if (pediu) aviso(!deu ? 'Não consegui conferir. Veja a internet.' : n ? `${n} ${n === 1 ? 'baixou' : 'baixaram'} de preço` : 'Conferido: nenhum baixou de preço');
+  }
+
   function desenharSalvos() {
     $('#qtSalvos').textContent = salvos.length || '';
+    const c = conferindo, ordem = salvos.map((p, i) => [p, i]).sort((a, b) => chegou(b[0]) - chegou(a[0]) || !!b[0].novo - !!a[0].novo);
     $('#salvos').innerHTML = '<h2>Salvos</h2>' + (salvos.length
-      ? '<p class="resumo">O preço é o da última vez que o produto apareceu numa busca.</p>' + salvos.map((p, i) => cartao(p, i, { deitado: true })).join('')
-      : '<p class="vazio">Toque no coração de uma oferta para guardar aqui e ver se o preço baixou.</p>');
+      ? `<div class="conferir"><p class="resumo">${c ? `Conferindo os preços: ${c.feitos} de ${c.total}` : 'O app confere os preços sozinho quando você abre.'}</p><button data-conferir="1" ${c ? 'disabled' : ''}>Conferir agora</button></div>` + ordem.map(([p, i]) => cartao(p, i, { deitado: true })).join('')
+      : '<p class="vazio">Toque no coração de uma oferta para guardar aqui. O app confere o preço e mostra quando baixar.</p>');
     if (!busca) desenharInicio();
+  }
+
+  // Folha de um salvo: histórico do preço e "quanto quero pagar".
+  let vendo = '';
+  function abrirAcompanhar(chave) {
+    const s = salvos.find((x) => id(x) === chave);
+    if (!s) return;
+    vendo = chave;
+    const h = s.hist || [{ d: dia(s.visto), p: s.preco }], ps = h.map((x) => x.p), menor = Math.min(...ps), maior = Math.max(...ps);
+    const frase = h.length < 2 ? 'O histórico começa agora. Cada dia em que você abrir o app vira um ponto no gráfico.'
+      : menor === maior ? 'O preço não mudou desde que o app acompanha.'
+        : s.preco <= menor ? 'Este é o menor preço que o app já viu.' : `Está ${reais(s.preco - menor)} acima do menor preço que o app já viu.`;
+    const mudancas = h.filter((x, i) => !i || x.p !== h[i - 1].p).reverse();
+    $('#acompanha').innerHTML = `<p class="nome">${esc(s.titulo)}</p><p class="preco">${reais(s.preco)}</p><p class="loja">${esc(lojaDe(s.loja).nome)}, preço de ${quando(s.visto)}</p>
+      <h3>Histórico do preço</h3><p class="resumo">${frase}</p>
+      ${h.length > 1 ? grafico(h, s.alvo) : ''}
+      ${mudancas.length > 1 ? `<details class="tabela"><summary>Ver as mudanças de preço</summary><table>${mudancas.map((x) => `<tr><td>${x.d.split('-').reverse().join('/')}</td><td>${reais(x.p)}</td></tr>`).join('')}</table></details>` : ''}
+      <label class="campo">Quanto quero pagar (R$)<input id="alvo" inputmode="decimal" placeholder="Ex.: ${Math.floor(s.preco * 0.9)}" value="${s.alvo ? s.alvo.toLocaleString('pt-BR') : ''}"></label>
+      <p class="resumo dica">Quando chegar nesse valor, o app avisa na tela inicial ao abrir.</p>
+      <button class="ficha" data-recente="${esc(s.busca)}">Buscar de novo: ${esc(s.busca)}</button>`;
+    $('#tirarAlvo').hidden = !s.alvo;
+    if ($('#folhaSalvo').hidden) abrirJanela($('#folhaSalvo'));
+    ligarGrafico(h);
+  }
+  function guardarAlvo(v) {
+    const s = salvos.find((x) => id(x) === vendo);
+    if (!s) return;
+    if (v === null) return aviso('Escreva o valor que você quer pagar');
+    if (v) s.alvo = v; else delete s.alvo;
+    gravar('salvos', salvos); fechar(); desenharSalvos();
+    aviso(!v ? 'Valor retirado' : chegou(s) ? 'Já está nesse preço ou menos' : `Combinado: aviso quando chegar a ${reais(v)}`);
+  }
+
+  // Linha em degraus: o preço vale até o dia em que o app viu outro.
+  const G = { l: 340, a: 170, e: 8, d: 8, c: 22, b: 24 };
+  const curto = (n) => 'R$ ' + n.toLocaleString('pt-BR', { maximumFractionDigits: n < 100 ? 2 : 0 });
+  function pontos(h, alvo) {
+    const t = h.map((x) => Date.parse(x.d)), ps = h.map((x) => x.p).concat(alvo || []), lo = Math.min(...ps), hi = Math.max(...ps), f = (hi - lo) || hi * 0.1 || 1;
+    const x = (v) => G.e + (v - t[0]) / ((t[t.length - 1] - t[0]) || 1) * (G.l - G.e - G.d), y = (p) => G.a - G.b - 8 - (p - lo) / f * (G.a - G.b - G.c - 8);
+    return { p: h.map((o, i) => [x(t[i]), y(o.p)]), y };
+  }
+  function grafico(h, alvo) {
+    const { p, y } = pontos(h, alvo), ps = h.map((x) => x.p), hi = Math.max(...ps), lo = Math.min(...ps), fim = G.l - G.d;
+    const linha = p.map(([a, b], i) => (i ? `H${a.toFixed(1)}V${b.toFixed(1)}` : `M${a.toFixed(1)} ${b.toFixed(1)}`)).join('');
+    const guia = (v) => `<line class="guia" x1="${G.e}" x2="${fim}" y1="${y(v)}" y2="${y(v)}"/>`;
+    return `<p id="leitura" class="leitura" aria-live="polite"></p><svg id="grafico" class="grafico" viewBox="0 0 ${G.l} ${G.a}" role="img" aria-label="Preço de ${curta(h[0].d)} a ${curta(h[h.length - 1].d)}: menor ${reais(lo)}, maior ${reais(hi)}">
+      ${guia(hi)}${lo === hi ? '' : guia(lo)}${alvo ? `<line class="meta" x1="${G.e}" x2="${fim}" y1="${y(alvo)}" y2="${y(alvo)}"/>` : ''}
+      <path d="${linha}"/><line id="mira" class="mira" y1="${G.c - 8}" y2="${G.a - G.b}"/><circle id="bola" r="5"/>
+      <text x="${G.e}" y="${G.a - 6}">${curta(h[0].d)}</text><text x="${fim}" y="${G.a - 6}" text-anchor="end">${curta(h[h.length - 1].d)}</text></svg>
+      <p class="legenda"><span>Menor: <b>${curto(lo)}</b></span><span>Maior: <b>${curto(hi)}</b></span>${alvo ? `<span class="tracejo">Meu preço: <b>${curto(alvo)}</b></span>` : ''}</p>`;
+  }
+  function ligarGrafico(h) {
+    const g = $('#grafico');
+    if (!g) return;
+    const s = salvos.find((x) => id(x) === vendo), { p } = pontos(h, s && s.alvo);
+    const marcar = (i) => {
+      $('#mira').setAttribute('x1', p[i][0]); $('#mira').setAttribute('x2', p[i][0]);
+      $('#bola').setAttribute('cx', p[i][0]); $('#bola').setAttribute('cy', p[i][1]);
+      $('#leitura').textContent = `${curta(h[i].d)}: ${reais(h[i].p)}`;
+    };
+    const mover = (e) => {
+      const r = g.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * G.l;
+      marcar(p.reduce((m, o, i) => (Math.abs(o[0] - x) < Math.abs(p[m][0] - x) ? i : m), 0));
+    };
+    g.addEventListener('pointerdown', mover); g.addEventListener('pointermove', mover);
+    marcar(h.length - 1);
   }
 
   function marcarAba() { document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === ($('#salvos').hidden ? 'buscar' : 'salvos'))); }
   function aba(n) {
     fechar();
     $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos'; marcarAba();
-    if (n === 'salvos') desenharSalvos();
+    if (n === 'salvos') {
+      desenharSalvos();
+      // Já viu a novidade: o aviso da tela inicial some (o cartão continua dizendo quanto baixou).
+      if (salvos.some((s) => s.novo || chegou(s))) { salvos.forEach((s) => { delete s.novo; }); gravar('salvos', salvos); desenharInicio(); }
+    }
     scrollTo(0, 0);
   }
   function irInicio() { busca = ''; vez++; $('#q').value = ''; desenhar(); aba('buscar'); }
@@ -213,8 +357,8 @@
   let voltarPara = null;
   function abrirJanela(j) { voltarPara = document.activeElement; j.hidden = false; document.body.classList.add('preso'); j.querySelector('button').focus({ preventScroll: true }); }
   function fechar() {
-    const aberta = !$('#folha').hidden || !$('#painel').hidden;
-    $('#folha').hidden = $('#painel').hidden = true; document.body.classList.remove('preso');
+    const janelas = [...document.querySelectorAll('.tampa')], aberta = janelas.some((j) => !j.hidden);
+    janelas.forEach((j) => { j.hidden = true; }); document.body.classList.remove('preso');
     if (aberta && voltarPara && voltarPara.isConnected) voltarPara.focus({ preventScroll: true });
     return aberta;
   }
@@ -248,6 +392,8 @@
   });
   $('#form').addEventListener('submit', (e) => { e.preventDefault(); buscar($('#q').value); });
   ['min', 'max', 'ordem', 'vend', 'tudo', 'usados'].forEach((id) => $('#' + id).addEventListener('input', desenhar));
+  $('#guardarAlvo').onclick = () => guardarAlvo(L.lerPreco($('#alvo').value));
+  $('#tirarAlvo').onclick = () => guardarAlvo(0);
   $('#limpar').onclick = () => {
     $('#min').value = $('#max').value = $('#vend').value = ''; $('#ordem').value = 'menor'; $('#tudo').checked = $('#usados').checked = false;
     ligadas = L.LOJAS.map((l) => l.id); gravar('desligadas', []);
@@ -266,6 +412,8 @@
     else if ('painel' in d) abrirPainel(d.painel);
     else if (d.folha) { fechar(); abrirJanela($('#folha')); }
     else if (d.fechar) fechar();
+    else if (d.conferir) conferirSalvos(true);
+    else if (d.acompanhar) abrirAcompanhar(d.acompanhar);
     else if (d.secao) buscar(d.secao);
     else if (d.recente) buscar(d.recente);
     else if (d.sugestao) buscar(d.sugestao);
@@ -276,9 +424,9 @@
     else if (d.abrir) abrirDentro(lojaDe(d.abrir).pagina(busca));
     else if (d.salvar) {
       const p = fonte[d.salvar], tem = salvos.some((s) => id(s) === id(p));
-      salvos = tem ? salvos.filter((s) => id(s) !== id(p)) : [{ ...p, precoSalvo: p.preco, busca, visto: Date.now() }, ...salvos];
+      salvos = tem ? salvos.filter((s) => id(s) !== id(p)) : [{ ...p, precoSalvo: p.preco, hist: [{ d: dia(), p: p.preco }], busca, visto: Date.now() }, ...salvos];
       gravar('salvos', salvos); desenharSalvos(); desenhar();
-      aviso(tem ? 'Removido dos salvos' : 'Oferta salva');
+      aviso(tem ? 'Removido dos salvos' : 'Salvo. O app vai acompanhar o preço');
     } else if (d.loja) {
       const tem = ligadas.includes(d.loja);
       if (tem && ligadas.length === 1) return aviso('Deixe pelo menos uma loja');
@@ -334,7 +482,7 @@
     baixando = false; desenharVersao();
   }
   if (NATIVO && plugin('CapacitorUpdater')) plugin('CapacitorUpdater').notifyAppReady().catch(() => {});
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) verificarAtualizacao(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { verificarAtualizacao(); conferirSalvos(); } });
 
   if (NATIVO && plugin('App')) plugin('App').addListener('backButton', () => {
     if (!$('#fundo').hidden) $('#fundo').hidden = true;
@@ -345,5 +493,5 @@
     else plugin('App').exitApp();
   });
 
-  desenhar(); desenharSalvos(); desenharVersao(); verificarAtualizacao();
+  desenhar(); desenharSalvos(); desenharVersao(); verificarAtualizacao(); conferirSalvos();
 })();

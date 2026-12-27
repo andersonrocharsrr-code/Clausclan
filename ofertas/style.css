@@ -91,3 +91,16 @@ progress::-webkit-progress-bar{background:var(--linha)}progress::-webkit-progres
 #aviso{position:fixed;left:16px;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:#17231d;color:#fff;border-radius:14px;padding:14px 16px;z-index:20}
 #fundo{position:fixed;inset:0;background:#08140ea8;z-index:16;display:grid;place-items:center;padding:20px}
 .caixa{background:var(--papel);border-radius:22px;padding:22px;max-width:400px}.caixa .acoes{display:flex;gap:10px}.caixa .acoes button{min-height:48px;border-radius:14px;padding:0 20px;font-weight:700;border:1px solid var(--linha)}.caixa .acoes .ir{background:var(--verde);color:#fff;border:0}
+
+/* Acompanhar o preço */
+.boa{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--amarelo);color:#17231d;border-radius:18px;padding:14px 16px;margin-bottom:22px;font-size:14px}.boa svg{flex:none;width:26px;height:26px}
+.boa span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.boa b{display:block;font-size:16px}
+.conferir{display:flex;justify-content:space-between;align-items:center;gap:12px}.conferir .resumo{margin:0}.conferir button{flex:none;min-height:44px;color:var(--tinta);font-weight:700}.conferir button:disabled{opacity:.5}
+.chegou{align-self:flex-start;background:var(--amarelo);color:#17231d;font-weight:700;font-size:13px;border-radius:8px;padding:4px 9px;margin:6px 0 0}
+#acompanha .nome{min-height:0;margin-top:6px}#acompanha h3{margin-top:22px}#acompanha .ficha{text-align:left}.dica{margin-top:6px}
+.leitura{margin:0;font-weight:700}.grafico{width:100%;max-width:520px;height:auto;touch-action:pan-y;overflow:visible}
+.grafico path{stroke:var(--tinta);stroke-width:2}.grafico .guia{stroke:var(--linha);stroke-width:1}.grafico .mira{stroke:var(--sub);stroke-width:1}
+.grafico circle{fill:var(--tinta);stroke:var(--fundo);stroke-width:2}.grafico text{fill:var(--sub);stroke:none;font-size:12px}.grafico .meta{stroke:var(--texto);stroke-width:1.5;stroke-dasharray:4 4}
+.legenda{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 8px;font-size:13px;color:var(--sub)}.legenda b{color:var(--texto)}.tracejo:before{content:"";display:inline-block;width:16px;border-top:2px dashed var(--texto);margin-right:6px;vertical-align:middle}
+.tabela summary{min-height:44px;display:flex;align-items:center;color:var(--tinta);font-weight:600;cursor:pointer}.tabela table{width:100%;border-collapse:collapse}.tabela td{padding:9px 0;border-bottom:1px solid var(--linha)}.tabela td+td{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.lado .loja{margin-bottom:0}.lado .acoes{margin-top:12px}

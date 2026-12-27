@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0f5c43">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header class="topo">
@@ -70,11 +70,19 @@
     </div>
   </div>
 
+  <div id="folhaSalvo" class="tampa" hidden>
+    <div class="folha" role="dialog" aria-modal="true" aria-label="Acompanhar o preço">
+      <div class="linha"><h2>Acompanhar o preço</h2><button class="icone" data-fechar="1" aria-label="Fechar"><i data-ic="x"></i></button></div>
+      <div class="rola" id="acompanha"></div>
+      <div class="pe"><button id="tirarAlvo" class="botao">Tirar valor</button><button id="guardarAlvo" class="botao forte">Guardar valor</button></div>
+    </div>
+  </div>
+
   <div id="aviso" role="status" hidden></div>
   <div id="fundo" hidden></div>
   <script src="versao-app.js?v=1"></script>
-  <script src="secoes.js?v=1"></script>
+  <script src="secoes.js?v=2"></script>
   <script src="lojas.js?v=4"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
