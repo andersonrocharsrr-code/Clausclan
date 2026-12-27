@@ -64,8 +64,8 @@
     if (!loja.busca(busca)) { estado[loja.id] = { fase: 'fora' }; desenhar(); return; }
     estado[loja.id] = { fase: 'buscando' };
     try {
-      // TV de 80 polegadas quase não existe: procura junto as de 75 e 85.
-      const [certa, ...perto] = await Promise.all([lerBusca(loja, loja.busca(busca)), ...L.buscasPerto(busca).map((q) => lerBusca(loja, loja.busca(q)).catch(() => ({ achados: [] })))]);
+      // Escrita consertada: procura também como a pessoa escreveu. TV de 80 polegadas quase não existe: procura junto as de 75 e 85.
+      const [certa, ...perto] = await Promise.all([lerBusca(loja, loja.busca(busca)), ...[...L.buscasPerto(busca), ...(L.escrito(busca) ? [L.escrito(busca)] : [])].map((q) => (loja.busca(q, true) ? lerBusca(loja, loja.busca(q, true)) : Promise.reject()).catch(() => ({ achados: [] })))]);
       const vistos = new Set(), achados = [certa, ...perto].flatMap((x) => x.achados).filter((p) => !vistos.has(id(p)) && vistos.add(id(p)));
       const leu = certa.leu || !!achados.length;
       if (minhaVez !== vez) return;

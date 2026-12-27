@@ -15,12 +15,12 @@
   const TROCAS = [
     [/\b(pra|p\/)(?= )/g, 'para'], [/\b(d|p) (?=\w)/g, ''],
     [/(\d) ?mil( ?btus?)?\b/g, '$1000 btus'], [/(\d) ?(teras?|terabytes?)\b/g, '$1tb'], [/(\d) ?(gigas?|gigabytes?|gbs)\b/g, '$1gb'],
-    [/\b(ps|play|playstation|play station|plaisteixon|pley|pleisteition) ?([2345])\b/g, 'playstation $2'],
+    [/\b(play|playstation|play station|plaisteixon|pley|pleisteition) ?([2345])\b/g, 'playstation $2'],
     [/\b(?:(?:ai|hi|i|e|ae|ay)(?:phones?|fones?|phoni|fony|foni|foune|pone)|i (?:phone|fone))(?=\d|\b)/g, 'iphone'], [/\biphone(?=\d)/g, 'iphone '],
     [/\b(galaxi|galax|galaxe|galaquisi|galaxya)\b/g, 'galaxy'],
     [/\bs(?:anba|ansu|ansun|ansung|ansug|amsug|amsum|amsun|amsumg|amsungue|ansungue|amisung|anssung)\b/g, 'samsung'],
     [/\b(feminin[oa]?|masculin[oa]?)s? (?:de|para) (mulher|homem)\b/g, '$1'],
-    [/\b(?:de|para|p) (?:mulher(es)?|moca|senhora)\b/g, 'feminino'], [/\b(?:de|para|p) (?:homem|homens|rapaz|macho|senhor)\b/g, 'masculino'], [/ mulher(es)?$/, ' feminino'], [/ (homem|homens)$/, ' masculino'],
+    [/\b(?:de|para|p) (?:mulher(es)?|moca|senhora)\b(?! (?:maravilha|gato))/g, 'feminino'], [/\b(?:de|para|p) (?:homem|homens|rapaz|macho|senhor)\b(?! (?:aranha|de ferro))/g, 'masculino'], [/ mulher(es)?$/, ' feminino'], [/ (homem|homens)$/, ' masculino'],
     [/\b(carrinho|berco|banheira|cadeirinha|roupa|cadeira|roupinha) (de |para )?(nenem|neném|bb|baby|recem nascido)\b/g, '$1 de bebe'],
     [/^maquina? (?:de )?lava\b/, 'maquina de lavar'], [/\baspirado de po\b/g, 'aspirador de po'],
     [/^(?:pneus?|pineus?) (?:de )?(1[2-9]|2[0-2])$/, 'pneu aro $1'], [/^(bicicletas?|bikes?) (?:de )?(1[2-9]|2\d)$/, '$1 aro $2'],
@@ -78,9 +78,13 @@
       const igual = som1(c) === s, d = igual ? 0.6 : letras(p, c, max);
       if (d > max) continue;
       // "ventilado" é palavra que existe: só troca se a certa combina com o resto ("ventilado de mesa").
-      if (existe && !outras.some((o) => PARES.has(o + ' ' + c))) continue;
+      // Nome raro pode ser marca (Wiwu, Bluetti): só conserta para palavra bem usada ou que combina com o resto.
+      const junto = outras.some((o) => PARES.has(o + ' ' + c));
+      if (!junto && !NAS_FRASES.has(c) && i > 2500) continue;
+      if (p.length < 6 && c[0] !== p[0] && !igual && !junto) continue;
+      if (existe && !junto) continue;
       // Primeira letra diferente é raro; palavra muito usada e que combina com as outras da busca ganha o empate.
-      const n = d + (c[0] !== p[0] && !igual ? 0.7 : 0) + 0.5 * i / lista.length - (outras.some((o) => PARES.has(o + ' ' + c)) ? 0.8 : 0) - (NAS_FRASES.has(c) ? 0.35 : 0);
+      const n = d + (c[0] !== p[0] && !igual ? 0.7 : 0) + 0.5 * i / lista.length - (junto ? 0.8 : 0) - (NAS_FRASES.has(c) ? 0.35 : 0);
       if (n < nota) { nota = n; melhor = c; }
     }
     if (melhor || existe) return melhor || p;
@@ -90,7 +94,7 @@
   const guardaSom = new Map(), som1 = (p) => { let s = guardaSom.get(p); if (s === undefined) guardaSom.set(p, s = som(p)); return s; };
   const NAS_FRASES = new Set(frases.flatMap((f) => f.split(/[^a-z]+/).filter((x) => x.length > 3)));
 
-  const memoria = new Map();
+  const memoria = new Map(), escritos = new Map();
   function entender(busca) {
     if (memoria.has(busca)) return memoria.get(busca);
     const original = String(busca || '').trim();
@@ -101,6 +105,7 @@
     // Título inteiro de produto (os Salvos procuram assim): não mexe.
     if (s.split(' ').length <= 14) {
       for (let i = 0; i < 6; i++) { const a = s; s = s.replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; }
+      escritos.set(busca, s);
       TROCAS.forEach(([de, por]) => { s = s.replace(de, por); });
       const w = s.split(/[^a-z0-9]+/).filter(Boolean);
       // "para fusadeira", "guar da roupa": duas partes que juntas são uma palavra certa.
@@ -112,16 +117,19 @@
       for (let i = 0; i < 3; i++) { const a = s; s = s.replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; }
     }
     const r = s && s !== inicio ? s.replace(/\s+/g, ' ').trim() : original.replace(/^[\s"'“”#.,;:!?*-]+|[\s.,;:!?*#-]+$/g, '') || original;
-    if (memoria.size > 2000) memoria.clear();
+    if (memoria.size > 2000) { memoria.clear(); escritos.clear(); }
     memoria.set(busca, r); memoria.set(r, r);
     return r;
   }
   // A pessoa pediu para procurar do jeito que escreveu.
-  entender.semConserto = (busca) => memoria.set(busca, busca);
+  entender.semConserto = (busca) => { memoria.set(busca, busca); escritos.delete(busca); };
   // Trocou alguma palavra? (Só tirar "quero comprar", acento ou plural não conta.)
   entender.consertou = (busca) => {
     const antes = semAcento(busca), junto = antes.replace(/[^a-z0-9]/g, '');
     return entender(busca) !== busca && semAcento(entender(busca)).split(/[^a-z0-9]+/).some((p) => p.length > 2 && !junto.includes(p.replace(/(ao|m|l|s)$/, '')));
   };
+  // Sem a conversa, mas com as palavras que a pessoa escreveu: o app procura também assim, porque podia estar certo.
+  entender.som = som;
+  entender.escrito = (busca) => (entender.consertou(busca) && escritos.get(busca)) || '';
   if (no) module.exports = entender; else raiz.entender = entender;
 })(typeof window !== 'undefined' ? window : globalThis);
