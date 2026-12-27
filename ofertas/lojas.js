@@ -435,12 +435,15 @@
     if (/^\d+$/.test(p)) return lista.some((t) => new RegExp('^' + p + '(d\\d+)?[a-z]*$').test(t));
     if (/^\d+(d\d+)?(l|kg|btu|gb|tb|ml|w|v|hz|cm)$/.test(p)) return lista.includes(p);
     // "feminino" vale para "feminina", "preto" para "preta"...
-    const raiz = /^(feminin|masculin|pret|branc|vermelh|amarel|rox)[oa]s?$/.test(p) ? p.replace(/[oa]s?$/, '') : p.length > 3 ? p.replace(/s$/, '') : p;
+    const cor = /^(feminin|masculin|pret|branc|vermelh|amarel|rox)[oa]s?$/.test(p);
+    const raiz = cor ? p.replace(/[oa]s?$/, '') : p.length > 3 ? p.replace(/s$/, '') : p;
     // Modelo pode continuar ("brm56" → BRM56AKBNA). Palavra tem que ser a palavra toda, no máximo com o fim diferente
     // ("bota" → botas): pedaço não vale, senão "automática" acha semiautomática e "colar" acha escolar.
     if (/\d/.test(p)) return lista.some((t) => t.startsWith(raiz)) || (p.length > 3 && junto.includes(raiz));
-    const sobra = raiz.length > 3 ? 2 : 1;
-    return lista.some((t) => t.startsWith(raiz) && /^([a-z]*|\d.*)$/.test(t.slice(raiz.length)) && (t.length - raiz.length <= sobra || /\d/.test(t[raiz.length])))
+    // Final diferente só o do plural e parecidos ("solda" → soldar): "remo" não acha remoto, "roupa" não acha roupão, "gel" não acha gelo.
+    const final = /^(secador|estabilizador)$/.test(raiz) ? /^(es|\d.*)?$/ : cor ? /^([oa]s?|\d.*)?$/ : /^(e?s|as?|ns?|r|\d.*)?$/;
+    const plural = raiz.length > 3 && /([aeou]l|il|ao|m)$/.test(raiz) ? raiz.replace(/([aeou])l$/, '$1is').replace(/il$/, 'is').replace(/ao$/, 'oes').replace(/m$/, 'ns') : '';
+    return lista.some((t) => t === plural || t.startsWith(raiz) && final.test(t.slice(raiz.length)))
       || !!solto && p.length >= 5 && /^[a-z]+$/.test(p) && lista.some((t) => t[0] === p[0] && quaseIgual(t.replace(/s$/, ''), raiz));
   }
   // "Guarda-sol" e "guardasol" são o mesmo: acrescenta ao título as palavras da busca que ele escreveu juntas (ou o contrário).
@@ -470,8 +473,8 @@
   // O que o anúncio vende: o primeiro produto citado no título. Quem busca "ssd" não quer "PC Gamer ... SSD 1TB",
   // quem busca "xícara" não quer "Cafeteira 15 xícaras". Cada linha é uma família; nomes na mesma linha servem um pelo outro.
   const FAMILIAS = [
-    'livros?|biblias?',
-    'camisetas?|camisas?|blusas?|blus(ao|oes)|casacos?|jaquetas?|calcas?|shorts?|bermudas?|saias?|vestidos?|macac(ao|oes)|body(?! splash)|bodies|pijamas?|cuecas?|calcinhas?|sutias?|sungas?|biquinis?|maios?|leggings?|molet(om|ons)|regatas?|cropped|fantasias?|roup(ao|oes)|kimonos?|ternos?|blazers?|coletes?|cardigas?|sueters?|roupas? (infantil|feminina|masculina)',
+    'livros?|biblias?|mangas?|gibis?|hqs?',
+    'camisetas?|camisas?|blusas?|blus(ao|oes)|casacos?|jaquetas?|calcas?|shorts?|bermudas?|saias?|vestidos?|macac(ao|oes)|body(?! splash)|bodies|pijamas?|cuecas?|calcinhas?|sutias?|sungas?|biquinis?|maios?|leggings?|molet(om|ons)|regatas?|cropped|fantasias?|roup(ao|oes)|kimonos?|ternos?|blazers?|coletes?|cardigan?s?|sueters?|roupas? (infantil|feminina|masculina)',
     'meias?(?! (noite|pata|malha))',
     'tenis(?! de mesa)|sandalias?|sapat(o|os|ilhas?|enis)|botas?|botinas?|chinelos?|chuteiras?|tamancos?|rasteir(a|inha)s?|coturnos?|mocassim|pantufas?|galochas?|alpargatas?|scarpins?|saltos? altos?',
     'cintos?', 'gravatas?|suspensorios?', 'bones?|chapeus?|viseiras?', 'oculos', 'colar(es)?|brincos?|pulseiras?|aneis|anel(?! (de )?(iluminador|luz|led|ring))|aliancas?|tornozeleiras?|gargantilhas?',
@@ -484,17 +487,23 @@
     'liquidificador(es)?|batedeiras?|mixers?|processador(es)? de alimentos?|espremedor(es)?', 'facas?|faqueiros?|fac(ao|oes)', 'lava ?loucas?|lavadoras? de loucas?|maquinas? de lavar loucas?', 'detergentes?', 'lavadoras?|maquinas? de lavar|tanquinhos?|lava ?jatos?|lava e seca', 'cestos?', 'lixeiras?', 'baldes?', 'mops?', 'aspirador(es)?|robo aspirador', 'depurador(es)?|exaustor(es)?|coifas?',
     'balc(ao|oes)', 'pias?|cubas?', 'torneiras?', 'fechaduras?|macanetas?|travas?( de)? porta', 'mangueiras?', 'cadeados?', 'capacetes?', 'espelhos?',
     'guarda ?roupas?|roupeiros?|closets?', 'comodas?|gaveteiros?', 'racks?|pain(el|eis) para tv|estantes?', 'escrivaninhas?', 'cadeiras?|poltronas?', 'sofas?( cama)?', 'almofadas?', 'puffs?|pufes?', 'penteadeiras?', 'mesas?', 'sapateiras?', 'escadas?',
-    '(jogos?|roupas?)( \\d+ pecas)?( de)? cama(?! box)|lenc(ol|ois)|fronhas?|edredom|edredons|colchas?|cobre leitos?|cobertor(es)?|mantas?', '(?<!porta )toalhas?', 'cortinas?|persianas?', 'travesseiros?', 'colch(ao|oes)', 'camas?|beliches?|treliches?|bicamas?', '(mini ?)?bercos?|moises',
-    'shampoos?|condicionador(es)?(?! de ar)|cremes?|loc(ao|oes)|hidratantes?|sabonetes?|serum|mascaras? (facial|capilar)|protetor(es)? solar(es)?|desodorantes?|perfumes?', 'colageno|whey|creatina|omega 3|vitamina c|suplementos?',
+    '(jogos?|roupas?)( \\d+ pecas)?( de)? cama(?! box)|lenc(ol|ois)|fronhas?|edredom|edredons|colchas?|cobre leitos?|cobertor(es)?|mantas?', '(?<!porta )toalhas?', 'cortinas?|persianas?', 'travesseiros?', 'colch(ao|oes)', 'camas? elasticas?|pula pula|trampol(im|ins)', 'camas?|beliches?|treliches?|bicamas?', '(mini ?)?bercos?|moises',
+    'shampoos?|condicionador(es)?(?! de ar)|cremes?|loc(ao|oes)|hidratantes?|sabonetes?|serum|mascaras? (facial|capilar)|protetor(es)? solar(es)?|desodorantes?|repelentes?|perfumes?', 'colageno|whey|creatina|omega 3|vitamina c|suplementos?',
     'bonecas?|bonecos?|barbie|blocos? (de montar|lego)|lego|pelucias?|quebra cabecas?|massinhas?|caminh(ao|oes)|tratores|trator|carrinhos? (de brinquedo|infantil)', 'skates?|patins|patinetes?', 'bicicletas?|bikes?', 'piscinas?', 'guarda ?s(ol|ois)|ombrelones?', 'guarda ?chuvas?',
     'estabilizador(es)?|nobreaks?', 'bieletas?|bandejas? balanca|buchas? bandeja|coxim|pivos?|amortecedor(es)?', 'furadeiras?|parafusadeiras?|marteletes?', 'pisca pisca', 'lampadas?', 'ring lights?|iluminador(es)?', 'tripes?', 'halter(es)?', 'canetas?', 'refrigerantes?',
+    // "Porta guardanapo" não é guardanapo, "Suporte para galão" não é galão ("1 porta" é só detalhe de móvel).
+    '(?<!\\b1 )porta( [a-z]+)?|suportes?|dispensers?',
+    'papel( de parede)?', 'canecas?|copos?|tacas?', 'vasos?', 'churrasqueiras?', 'coleiras?|peitora(l|is)', 'escovas?(?! progressiva)', 'janelas?', 'esmaltes?', 'tintas?', 'cabeceiras?', 'bombas?|compressor(es)?', 'armarios?',
   ];
   // Só para saber o que foi pedido ("varal" não é "Livro ... no varal"); no título, sozinhos, não dizem que é outra coisa.
-  const SOZINHOS = ['varal|varais', 'flautas?', 'gaiolas?', 'pipas?', 'vassouras?', 'cadernos?', 'agendas?', 'coleiras?', 'aquarios?', 'enxadas?', 'ukuleles?', 'pinceis|pincel', 'retificas?', 'sementes?',
-    'registros?', 'betoneiras?', 'balancas?', 'compressor(es)?', 'tomadas?', 'interruptor(es)?', 'disjuntor(es)?', 'espetos?', 'grelhas?', 'alarmes?', 'silicones?', 'toalheiros?', 'puxador(es)?',
-    'nichos?', 'binoculos?', 'arvores? de natal', 'bolas?', 'chupetas?', 'copos?', 'garrafas?', 'barracas?', 'tabuas? de passar', 'ferros? de passar', 'porta temperos?', 'calculadoras?', 'telefones? sem fio', 'dobradicas?',
-    'chaves? inglesas?', 'martelos?', 'alicates?', 'vasos?', 'potes?', 'pratos?', 'talheres', 'violinos?', 'baterias?', 'antenas?', 'binoculos?', 'lanternas?', 'pneus?', 'regador(es)?', 'telescopios?', 'abajur(es)?',
+  const SOZINHOS = ['varal|varais', 'flautas?', 'gaiolas?', 'pipas?', 'vassouras?', 'cadernos?', 'agendas?', 'aquarios?', 'enxadas?', 'ukuleles?', 'pinceis|pincel', 'retificas?', 'sementes?',
+    'registros?', 'betoneiras?', 'balancas?', 'tomadas?', 'interruptor(es)?', 'disjuntor(es)?', 'espetos?', 'grelhas?', 'alarmes?', 'silicones?', 'puxador(es)?',
+    'nichos?', 'binoculos?', 'arvores? de natal', 'bolas?', 'chupetas?', 'garrafas?', 'barracas?', 'tabuas? de passar', 'ferros? de passar', 'calculadoras?', 'telefones? sem fio', 'dobradicas?',
+    'chaves? inglesas?', 'martelos?', 'alicates?', 'potes?', 'pratos?', 'talheres', 'violinos?', 'baterias?', 'antenas?', 'binoculos?', 'lanternas?', 'pneus?', 'regador(es)?', 'telescopios?', 'abajur(es)?',
     // Estas também são cor, estampa, material ou sabor: "cola" não é refrigerante, "blush" não é iPhone rosa.
+    'tijolos?', 'telhas?', 'cimentos?', 'carvao', 'limas?', 'arames?', 'cordas?', 'verniz', 'velas?', 'incensos?', 'chas?', 'chocolates?', 'cervejas?', 'cuias?', 'sombras?', 'pregos?', 'eletrodos?', 'selador',
+    'ioio', 'trenzinhos?', 'baralhos?', 'guilhotinas?', 'avental|aventais', 'alpiste', 'trompetes?', 'gangorras?', 'form(ao|oes)', 'slimes?', 'jogos? da memoria', 'jogos? americanos?', 'serras?', 'cavaletes?',
+    'esquadros?', 'funil|funis', 'rodos?', 'guardanapos?', 'gal(ao|oes)', 'inseticidas?', 'amaciantes?', 'argamassas?', 'steps?', 'garfos?', 'travessas?', 'elipticos?', 'joelheiras?', 'cotoveleiras?',
     'algodao', 'blush', 'gel', 'cola', 'xadrez', 'correntes?', 'clipes', 'fio dental', 'canguru', 'borrachas?', 'palhetas?', 'tambor(es)?', 'pentes?', 'remos?', 'lapis de cor', 'canetinhas?', 'reguas?', 'bengalas?', 'curativos?', 'bancos?'];
   const PRODUTOS = [...FAMILIAS, ...SOZINHOS].map((x) => new RegExp('\\b(' + x + ')\\b', 'g'));
   // A família que aparece primeiro no texto (no mesmo lugar, ganha o nome mais comprido: "jogo de cama" antes de "cama").
@@ -505,7 +514,7 @@
     return l.filter((x, n) => !l.slice(0, n).some((y) => x.i < y.fim && y.f !== x.f));
   }
   const guardaPedido = lembrar((busca) => {
-    const b = arrumar(busca), l = b === 'processador' ? [] : produtosDe(b); // só "processador" pode ser o do computador ou o de alimentos
+    const b = arrumar(busca).replace(/\bgarrafas? de tinta\b/g, 'tinta'), l = b === 'processador' ? [] : produtosDe(b); // só "processador" pode ser o do computador ou o de alimentos
     // "Mouse e teclado" pede os dois; em "suporte para tv" e "capa de celular" o produto é outro.
     return l.length && l[0].i === 0 ? l.filter((x, n) => !n || !/\b(de|da|do|para|pra|p|com)$/.test(b.slice(0, x.i).trim())).map((x) => x.f) : [];
   });
@@ -541,7 +550,7 @@
   function filtrar(produtos, busca) {
     const ps = partes(busca);
     const l = produtos.filter((p) => !ehAcessorio(p.titulo, busca) && !outraCoisa(p.titulo, busca)).map((p) => ({ p, l: comJuntas(partesTitulo(p.titulo), ps), j: palavras(p.titulo).join('') }));
-    const soltas = new Set(ps.filter((x) => !l.some((t) => temParte(t.l, t.j, x))));
+    const soltas = new Set(ps.filter((x) => !entender.conhece(x) && !l.some((t) => temParte(t.l, t.j, x))));
     const tem = (t, x) => temParte(t.l, t.j, x, soltas.has(x));
     // Quem busca o S23 não quer o S23 Ultra nem o S23 FE: as outras versões vão para "Relacionados".
     const versao = celularDe(busca);

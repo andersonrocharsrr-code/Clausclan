@@ -121,12 +121,17 @@
     memoria.set(busca, r); memoria.set(r, r);
     return r;
   }
+  // Nome de produto escrito certo: não precisa procurar por outra parecida ("tamanco" não é "tamanho").
+  entender.conhece = (p) => NAS_FRASES.has(p);
   // A pessoa pediu para procurar do jeito que escreveu.
   entender.semConserto = (busca) => { memoria.set(busca, busca); escritos.delete(busca); };
   // Trocou alguma palavra? (Só tirar "quero comprar", acento ou plural não conta.)
   entender.consertou = (busca) => {
     const antes = semAcento(busca), junto = antes.replace(/[^a-z0-9]/g, '');
-    return entender(busca) !== busca && semAcento(entender(busca)).split(/[^a-z0-9]+/).some((p) => p.length > 2 && !junto.includes(p.replace(/(ao|m|l|s)$/, '')));
+    const base = (x) => x.replace(/oes$/, 'ao').replace(/ns$/, 'm').replace(/([aeou])is$/, '$1l').replace(/([rz])es$|s$/, '$1'), eram = antes.split(/[^a-z0-9]+/);
+    // Tirar letra do fim também é trocar: "bombay" → "bomba", "grillo" → "grill".
+    const cortou = (p) => !eram.includes(p) && eram.some((x) => x.startsWith(p) && x.length - p.length <= 2 && base(x) !== base(p));
+    return entender(busca) !== busca && semAcento(entender(busca)).split(/[^a-z0-9]+/).some((p) => p.length > 2 && (!junto.includes(p.replace(/(ao|m|l|s)$/, '')) || cortou(p)));
   };
   // Sem a conversa, mas com as palavras que a pessoa escreveu: o app procura também assim, porque podia estar certo.
   entender.som = som;
