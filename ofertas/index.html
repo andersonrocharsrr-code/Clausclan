@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ofertas</title>
+  <meta name="description" content="Compara o preço de um produto em várias lojas.">
+  <meta name="theme-color" content="#0f5c43">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header class="topo">
+    <div class="linha">
+      <h1>Ofertas</h1>
+      <nav>
+        <button data-aba="buscar" class="ativa">Buscar</button>
+        <button data-aba="salvos">Salvos <span id="qtSalvos"></span></button>
+      </nav>
+    </div>
+    <form id="form" role="search">
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="O que você quer comprar?" aria-label="Produto">
+      <button>Buscar</button>
+    </form>
+  </header>
+  <main>
+    <section id="buscar">
+      <div id="inicio"></div>
+      <div id="lojas" class="fichas" aria-label="Lojas"></div>
+      <div id="filtros" class="filtros" hidden>
+        <label>De R$ <input id="min" inputmode="numeric" placeholder="0"></label>
+        <label>até <input id="max" inputmode="numeric" placeholder="sem limite"></label>
+        <select id="ordem" aria-label="Ordem"><option value="menor">Menor preço</option><option value="maior">Maior preço</option></select>
+        <select id="vend" aria-label="Quem vende"></select>
+        <label class="marcar"><input id="tudo" type="checkbox"> Mostrar parecidos e acessórios</label>
+        <label class="marcar"><input id="usados" type="checkbox"> Incluir usados</label>
+      </div>
+      <p id="resumo" class="resumo" role="status"></p>
+      <div id="lista"></div>
+    </section>
+    <section id="salvos" hidden></section>
+  </main>
+  <div id="aviso" role="status" hidden></div>
+  <div id="fundo" hidden></div>
+  <script src="versao-app.js?v=1"></script>
+  <script src="lojas.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
