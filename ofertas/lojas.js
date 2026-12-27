@@ -3,6 +3,8 @@
    ela mudou a página: ajuste o "ler" dela aqui. */
 (function (raiz) {
   'use strict';
+  // Conserta e limpa o que a pessoa escreveu (entender.js). Tudo aqui trabalha com a busca já entendida.
+  const entender = typeof module !== 'undefined' && module.exports ? require('./entender.js') : raiz.entender;
 
   const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -212,9 +214,10 @@
   }));
 
   const loja = (id, nome, host, caminho, ler, pagina) => ({
-    id, nome, base: 'https://' + host, ler, busca: (q) => 'https://' + host + caminho(encodeURIComponent(paraLoja(q))),
+    id, nome, base: 'https://' + host, ler, // "exata": procurar do jeito que está (título de um produto salvo).
+    busca: (q, exata) => 'https://' + host + caminho(encodeURIComponent(paraLoja(exata ? q : entender(q)))),
     // Endereço para a pessoa abrir (diferente quando a busca do app usa JSON).
-    pagina: (q) => 'https://' + host + (pagina || caminho)(encodeURIComponent(paraLoja(q)))
+    pagina: (q) => 'https://' + host + (pagina || caminho)(encodeURIComponent(paraLoja(entender(q))))
   });
   const LOJAS = [
     // O Buscapé responde "não existe" para algumas buscas ("galaxy s23 ultra", "smartphone xiaomi"); com "preço" no fim, traz.
@@ -228,7 +231,7 @@
     loja('cea', 'C&A', 'www.cea.com.br', (q) => `/api/io/_v/api/intelligent-search/product_search/?query=${q}&count=40&page=1`, lerVtex, (q) => `/${q}?_q=${q}&map=ft`),
     loja('dafiti', 'Dafiti', 'www.dafiti.com.br', (q) => '/catalog/?q=' + q, lerDafiti),
     // "busca" vazia = a loja não vende esse tipo de produto; o app nem consulta.
-    { ...loja('studioz', 'Studio Z', 'www.stz.com.br', (q) => '/busca?q=' + q, lerStz), busca: paginaStz }
+    { ...loja('studioz', 'Studio Z', 'www.stz.com.br', (q) => '/busca?q=' + q, lerStz), busca: (q, exata) => paginaStz(exata ? q : entender(q)) }
   ];
   // Estas não deixam aplicativos lerem os preços (recusam o acesso ou só montam a lista na tela):
   // o app abre a busca pronta nelas. Muitas aparecem também dentro do Buscapé.
@@ -298,7 +301,31 @@
     { id: 'smartwatch', loja: 'smartwatch', re: /\b(smart ?watch(es)?|relogios? inteligentes?)\b/ },
     { id: 'bicicleta', loja: 'bicicleta', re: /\b(bicicletas?|bikes?)\b/ },
     { id: 'pendrive', loja: 'pen drive', re: /\b(pen ?drives?)\b/ },
-    { id: 'chapinha', loja: 'chapinha', re: /\b(chapinhas?|pranchas? (de cabelo|alisadora|modeladora))\b/ },
+    { id: 'chapinha', loja: 'chapinha', re: /\b(chapinhas?|piastras?|pranchas? (de cabelo|alisadora|modeladora))\b/ },
+    { id: 'powerbank', loja: 'carregador portatil', re: /\b(power ?banks?|carregador(es)? portat(il|eis)|baterias? (portatil|externa))\b/ },
+    { id: 'sanduicheira', loja: 'sanduicheira', re: /\b(sanduicheiras?|misteiras?)\b/ },
+    { id: 'barbeador', loja: 'barbeador', re: /\b(barbeador(es)?|(maquinas?|aparelhos?) de barbear)\b/ },
+    { id: 'nebulizador', loja: 'nebulizador', re: /\b(nebulizador(es)?|inalador(es)?)\b/ },
+    { id: 'vaso', loja: 'vaso sanitario', re: /\b(vasos? sanitarios?|privadas?|bacias? sanitarias?)\b/ },
+    { id: 'esmerilhadeira', loja: 'esmerilhadeira', re: /\b(esmerilhadeiras?|lixadeiras? angular(es)?)\b/ },
+    { id: 'arterial', loja: 'medidor de pressao', re: /\b((medidor|aparelho|monitor|aferidor)(es)? (digital )?(de )?(medir )?pressao( arterial)?)\b/, titulo: /\bpressao arterial\b/ },
+    { id: 'cadeirinha', loja: 'cadeirinha para carro', re: /\b(cadeirinhas? (de |para )?(bebe )?(de |para )?(carro|auto)|bebe ?conforto|cadeiras? (para |de )?(auto|carro))\b/, titulo: /\b(cadeir(a|inha)s?.*\b(auto|carros?|isofix)|dispositivo de retencao)\b/ },
+    { id: 'projetor', loja: 'projetor', re: /\b(projetor(es)?|data ?shows?|retroprojetor(es)?)\b/ },
+    { id: 'coluna', loja: 'ventilador de coluna', re: /\b(ventilador(es)? (de )?(coluna|pedestal|pe))\b/, titulo: /\bventilador\b.*\b(coluna|pedestal)\b/ },
+    { id: 'edredom', loja: 'edredom', re: /\bedred(om|on|ons)\b/ },
+    { id: 'cobertor', loja: 'cobertor', re: /\b(cobertor(es)?|cobertas?)\b/ },
+    { id: 'halter', loja: 'halteres', re: /\b(halter(es)?|pesos? (de |para )?(academia|musculacao))\b/ },
+    { id: 'sulfite', loja: 'papel sulfite a4', re: /\b(papel( sulfite)? a4|folhas? a4|resmas?( de papel)?( a4)?|papel sulfite)\b/, titulo: /\b(sulfite|papel.* a4)\b/ },
+    { id: 'fechadura', loja: 'fechadura digital', re: /\b(fechaduras? (digital|digitais|eletronicas?|inteligentes?|biometricas?))\b/ },
+    { id: 'camera', loja: 'camera de seguranca', re: /\b(cameras? (de )?(seguranca|vigilancia|monitoramento|ip|wifi))\b/, titulo: /\bcamera\b.*\b(seguranca|vigilancia|monitoramento|ip|wi ?fi)\b/ },
+    { id: 'escritorio', loja: 'cadeira de escritorio', re: /\b(cadeiras? (de |para )?(escritorio|computador))\b/, titulo: /\bcadeira\b.*\bescritorio\b/ },
+    { id: 'escrivaninha', loja: 'escrivaninha', re: /\b(escrivaninhas?|mesas? (de |para )?(escritorio|computador|estudos?))\b/, titulo: /\bmesa\b.*\b(escritorio|computador|estudos?)\b/ },
+    { id: 'computador', loja: 'computador', re: /\b(computador(es)?|desktop|pc(?= (gamer|completo|de mesa)|$))\b/, titulo: /\b(pc|mini pc)\b/, nao: /\b(mesa|escrivaninha|cadeira|caixa de som|gabinete|suporte|mouse|teclado|monitor|headset|fone|webcam|placa|fonte|cooler|cabo|adaptador|jogo|estante)\b/ },
+    { id: 'velotrol', loja: 'triciclo infantil', re: /\b(velotrol|velocipedes?|totocas?|motocas?|triciclos? infantil)\b/, titulo: /\btriciclo\b/ },
+    { id: 'galocha', loja: 'bota de borracha', re: /\b(botas? de borracha|galochas?|botas? sete leguas)\b/ },
+    { id: 'botina', loja: 'botina de seguranca', re: /\b(bot(a|ina)s? de (seguranca|trabalho)|botinas?)\b/, titulo: /\bbota\b.*\b(seguranca|epi|bico)\b/ },
+    { id: 'cortar', loja: 'maquina de cortar cabelo', re: /\b(maquin(a|inha)s? (de |para )?(cortar |corte de |corta )?cabelos?)\b/, titulo: /\b(maquina.*(cabelo|corte)|aparador.*cabelo)\b/ },
+    { id: 'duplex', loja: 'duplex', re: /\b(duplex|(2|duas) portas)\b/ },
     { id: 'motosserra', loja: 'motosserra', re: /\b(moto ?ss?erras?)\b/ }
   ];
   // Palavras que o app corrige quando vêm com uma letra errada ("televizão", "geladera").
@@ -545,7 +572,9 @@
     return { lista: l, tamanhos, usadosFora, melhor, mediana: med, parecidos, relacionados: relacionados.filter((p) => (f.usados || !ehUsado(p.titulo)) && !(f.min && p.preco < f.min) && !(f.max && p.preco > f.max)) };
   }
 
-  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, lerOfertasBuscape, vendedorDe, naoTem, comparar, combina, paraLoja, buscasPerto, opcoesDe, sugerir, unicas, PIX, comPix, ehAcessorio, ehUsado, endereco };
+  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, lerOfertasBuscape, vendedorDe, naoTem, sugerir, unicas, PIX, comPix, ehUsado, entender, consertou: entender.consertou,
+    comparar: (produtos, busca, f) => comparar(produtos, entender(busca), f), combina: (t, busca) => combina(t, entender(busca)), paraLoja: (busca) => paraLoja(entender(busca)),
+    buscasPerto: (busca) => buscasPerto(entender(busca)), opcoesDe: (busca) => opcoesDe(entender(busca)), ehAcessorio: (t, busca) => ehAcessorio(t, entender(busca)), endereco };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Lojas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

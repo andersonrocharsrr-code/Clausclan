@@ -174,9 +174,12 @@
     $('#qtFiltros').hidden = !usadosF; $('#qtFiltros').textContent = usadosF;
     $('#resumo').textContent = [buscando ? `${vivas.length - faltam} de ${vivas.length} lojas responderam.` : n ? 'O frete não está incluído.' : '',
       enviado.toLowerCase() !== busca.trim().toLowerCase() ? `Procurei nas lojas por “${enviado}”.` : ''].filter(Boolean).join(' ');
+    // Consertou letra errada? Diz e deixa procurar do jeito que a pessoa escreveu.
+    const mudou = L.consertou(busca);
+    $('#comoEscrevi').hidden = !mudou; $('#comoEscrevi').textContent = 'Procurar do jeito que escrevi';
     const op = L.opcoesDe(origem);
     $('#opcoes').hidden = !op.length;
-    if (op.length) $('#opcoes').innerHTML = `<h2>Qual você procura?</h2><div class="fichas">${L.unicas([origem, ...op]).map((o, i) => `<button class="ficha" data-opcao="${esc(o)}" aria-pressed="${o === busca}">${i ? esc(o) : 'Tudo de ' + esc(o)}</button>`).join('')}</div>`;
+    if (op.length) $('#opcoes').innerHTML = `<h2>Qual você procura?</h2><div class="fichas">${L.unicas([origem, ...op]).map((o, i) => `<button class="ficha" data-opcao="${esc(o)}" aria-pressed="${o === busca}">${i ? esc(o) : 'Tudo de ' + esc(L.entender(o))}</button>`).join('')}</div>`;
     const rel = buscando ? [] : r.relacionados.slice(0, 20);
     mostrados = [...r.lista, ...rel];
     const ordem = r.melhor ? [r.melhor, ...r.lista.filter((p) => p !== r.melhor)] : r.lista;
@@ -185,6 +188,7 @@
     else if (buscando) h = `<div class="grade">${'<div class="vulto"></div>'.repeat(4)}</div>`;
     const tm = r.tamanhos, lista = tm && tm.achados.join(', ').replace(/, (\d+)$/, ' e $1');
     if (r.parecidos && n) h = `<p class="vazio">${tm ? `Não achei TV de ${tm.pedido} polegadas nas lojas. Estas são as de tamanho mais próximo: ${lista} polegadas.` : `Não achei exatamente “${esc(busca)}”. Estes são parecidos:`}</p>` + h;
+    if (!h && r.usadosFora && !buscando) h = '<p class="vazio">Novo eu não achei. Só tem usado ou seminovo:</p>';
     if (!h && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou, em Filtrar, marque "Mostrar parecidos".</p>';
     if (r.usadosFora && !buscando) h += `<div class="fichas mais"><button class="ficha" data-usados="1">Ver também ${r.usadosFora} ${r.usadosFora === 1 ? 'usado ou seminovo' : 'usados e seminovos'}</button></div>`;
     if (rel.length) h += `<h2>Relacionados</h2><div class="grade">${rel.map((p, i) => cartao(p, r.lista.length + i)).join('')}</div>`;
@@ -261,7 +265,7 @@
       if (asin) await tentar(() => umaBusca(loja, loja.base + '/s?k=' + asin));
       // Busca antiga, código do modelo (ex.: CRM44MB), nome inteiro e começo do nome: tem loja que não acha nome comprido.
       const modelo = (s.titulo.match(/\b(?=[\w-]*\d)(?=[\w-]*[a-z][\w-]*[a-z])[\w-]{5,}\b/gi) || []).filter((m) => !/^\d+(litros|btus|polegadas|watts|volts|\w{1,3})$/i.test(m)).pop();
-      for (const q of [s.busca, modelo, s.titulo, s.titulo.split(/\s+/).slice(1, 6).join(' ')]) { const url = q && loja.busca(q); if (url) await tentar(() => umaBusca(loja, url)); }
+      for (const q of [s.busca, modelo, s.titulo, s.titulo.split(/\s+/).slice(1, 6).join(' ')]) { const url = q && loja.busca(q, q !== s.busca); if (url) await tentar(() => umaBusca(loja, url)); }
       if (leu) deu++;
       if (!achou()) s.falta = leu ? 'sumiu' : 'falha';
     };
@@ -429,6 +433,7 @@
     else if (d.atualizar) atualizar();
     else if (d.procurar) verificarAtualizacao(true);
     else if (d.opcao) buscar(d.opcao, origem);
+    else if (b.id === 'comoEscrevi') { L.entender.semConserto(busca); buscar(busca); }
     else if (d.ir) window.open(fonte[d.ir].url, '_blank');
     else if (d.abrir) abrirDentro(lojaDe(d.abrir).pagina(busca));
     else if (d.salvar) {
