@@ -355,6 +355,7 @@
       .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2').replace(/(\d)[.,](\d{1,2})(?!\d)/g, '$1d$2')
       .replace(/(\d)\s*(?:litros?|lts?|l)\b/g, '$1l').replace(/(\d)\s*(?:quilos?|kilos?|kgs?)\b/g, '$1kg').replace(/(\d)\s*btus?(\/h)?\b/g, '$1btu')
       .replace(/(\d)\s*(gb|tb|ml|w|v|hz|cm)\b/g, '$1$2').replace(/[^a-z0-9/]+/g, ' ')
+      .replace(/\b(mickey|minnie) mouse\b/g, '$1') // estampa do Mickey Mouse não é mouse
       .replace(/\bsemi (?=automatic)/g, 'semi').replace(/\b(wi) (?=fi\b)|\b(no) (?=break\b)/g, '$1$2') // "semi automática" não é automática
       // "Flip7" e "Flip 7", "Note14" e "Note 14" são o mesmo; "Galaxy A 56" é o A56.
       .replace(/\b(iphone|redmi|note|flip|fold|watch|buds|charge|corre|realme|partybox|vivobook|ideapad)(?=\d)/g, '$1 ')
@@ -466,6 +467,63 @@
     }
     return achou;
   }
+  // O que o anúncio vende: o primeiro produto citado no título. Quem busca "ssd" não quer "PC Gamer ... SSD 1TB",
+  // quem busca "xícara" não quer "Cafeteira 15 xícaras". Cada linha é uma família; nomes na mesma linha servem um pelo outro.
+  const FAMILIAS = [
+    'livros?|biblias?',
+    'camisetas?|camisas?|blusas?|blus(ao|oes)|casacos?|jaquetas?|calcas?|shorts?|bermudas?|saias?|vestidos?|macac(ao|oes)|body(?! splash)|bodies|pijamas?|cuecas?|calcinhas?|sutias?|sungas?|biquinis?|maios?|leggings?|molet(om|ons)|regatas?|cropped|fantasias?|roup(ao|oes)|kimonos?|ternos?|blazers?|coletes?|cardigas?|sueters?|roupas? (infantil|feminina|masculina)',
+    'meias?(?! (noite|pata|malha))',
+    'tenis(?! de mesa)|sandalias?|sapat(o|os|ilhas?|enis)|botas?|botinas?|chinelos?|chuteiras?|tamancos?|rasteir(a|inha)s?|coturnos?|mocassim|pantufas?|galochas?|alpargatas?|scarpins?|saltos? altos?',
+    'cintos?', 'gravatas?|suspensorios?', 'bones?|chapeus?|viseiras?', 'oculos', 'colar(es)?|brincos?|pulseiras?|aneis|anel(?! (de )?(iluminador|luz|led|ring))|aliancas?|tornozeleiras?|gargantilhas?',
+    'mochilas?', 'estojos?', 'lancheiras?', 'malas?', 'bolsas?', 'carteiras?',
+    'computador(es)?|pc|desktops?|all in one', 'notebooks?|laptops?|macbooks?|chromebooks?', 'monitor(es)?(?! (digital |automatico )?(de |da )?(pressao|arterial|cardiaco|glicose))', 'ssds?|hds?(?! ?(tv|\\d))',
+    'placas? de video|geforce|radeon', 'placas? mae', 'processador(es)?(?! (de alimento|e tri))|ryzen|core i\\d', 'gabinetes?', 'fontes?|carregador(es)?', 'teclados?', 'mouse ?pads?', 'mouses?', 'coolers?(?! cervejeir)', '(camera )?webcams?', 'impressoras?',
+    'celular(es)?|smartphones?|iphones?', 'tablets?|ipads?', 'smartwatch(es)?|relogios?', 'televis(ao|oes|or|ores)|smart ?tvs?|tvs?', 'consoles?|playstation \\d|xbox', 'controles?(?! remoto)|dualsense|dualshock',
+    'fones?|headsets?|headphones?', 'microfones?', 'caixas? de som|soundbars?|home theaters?|aparelhos? de som|radios?(?! relogio)', 'cameras?', 'guitarras?|viol(ao|oes)', 'projetor(es)?',
+    'geladeiras?|refrigerador(es)?|cervejeiras?|frigobar', 'freezers?', 'adegas?', 'cristaleiras?', '(forno )?micro ?ondas', 'air ?fryers?|fritadeiras?', 'fornos?', 'fog(ao|oes)|cooktops?|fogareiros?', 'sanduicheiras?|grills?|misteiras?', 'cafeteiras?', 'xicaras?', 'jarras?', 'panelas?|caldeir(ao|oes)|frigideiras?',
+    'liquidificador(es)?|batedeiras?|mixers?|processador(es)? de alimentos?|espremedor(es)?', 'facas?|faqueiros?|fac(ao|oes)', 'lava ?loucas?|lavadoras? de loucas?|maquinas? de lavar loucas?', 'detergentes?', 'lavadoras?|maquinas? de lavar|tanquinhos?|lava ?jatos?|lava e seca', 'cestos?', 'lixeiras?', 'baldes?', 'mops?', 'aspirador(es)?|robo aspirador', 'depurador(es)?|exaustor(es)?|coifas?',
+    'balc(ao|oes)', 'pias?|cubas?', 'torneiras?', 'fechaduras?|macanetas?|travas?( de)? porta', 'mangueiras?', 'cadeados?', 'capacetes?', 'espelhos?',
+    'guarda ?roupas?|roupeiros?|closets?', 'comodas?|gaveteiros?', 'racks?|pain(el|eis) para tv|estantes?', 'escrivaninhas?', 'cadeiras?|poltronas?', 'sofas?( cama)?', 'almofadas?', 'puffs?|pufes?', 'penteadeiras?', 'mesas?', 'sapateiras?', 'escadas?',
+    '(jogos?|roupas?)( \\d+ pecas)?( de)? cama(?! box)|lenc(ol|ois)|fronhas?|edredom|edredons|colchas?|cobre leitos?|cobertor(es)?|mantas?', '(?<!porta )toalhas?', 'cortinas?|persianas?', 'travesseiros?', 'colch(ao|oes)', 'camas?|beliches?|treliches?|bicamas?', '(mini ?)?bercos?|moises',
+    'shampoos?|condicionador(es)?(?! de ar)|cremes?|loc(ao|oes)|hidratantes?|sabonetes?|serum|mascaras? (facial|capilar)|protetor(es)? solar(es)?|desodorantes?|perfumes?', 'colageno|whey|creatina|omega 3|vitamina c|suplementos?',
+    'bonecas?|bonecos?|barbie|blocos? (de montar|lego)|lego|pelucias?|quebra cabecas?|massinhas?|caminh(ao|oes)|tratores|trator|carrinhos? (de brinquedo|infantil)', 'skates?|patins|patinetes?', 'bicicletas?|bikes?', 'piscinas?', 'guarda ?s(ol|ois)|ombrelones?', 'guarda ?chuvas?',
+    'estabilizador(es)?|nobreaks?', 'bieletas?|bandejas? balanca|buchas? bandeja|coxim|pivos?|amortecedor(es)?', 'furadeiras?|parafusadeiras?|marteletes?', 'pisca pisca', 'lampadas?', 'ring lights?|iluminador(es)?', 'tripes?', 'halter(es)?', 'canetas?', 'refrigerantes?',
+  ];
+  // Só para saber o que foi pedido ("varal" não é "Livro ... no varal"); no título, sozinhos, não dizem que é outra coisa.
+  const SOZINHOS = ['varal|varais', 'flautas?', 'gaiolas?', 'pipas?', 'vassouras?', 'cadernos?', 'agendas?', 'coleiras?', 'aquarios?', 'enxadas?', 'ukuleles?', 'pinceis|pincel', 'retificas?', 'sementes?',
+    'registros?', 'betoneiras?', 'balancas?', 'compressor(es)?', 'tomadas?', 'interruptor(es)?', 'disjuntor(es)?', 'espetos?', 'grelhas?', 'alarmes?', 'silicones?', 'toalheiros?', 'puxador(es)?',
+    'nichos?', 'binoculos?', 'arvores? de natal', 'bolas?', 'chupetas?', 'copos?', 'garrafas?', 'barracas?', 'tabuas? de passar', 'ferros? de passar', 'porta temperos?', 'calculadoras?', 'telefones? sem fio', 'dobradicas?',
+    'chaves? inglesas?', 'martelos?', 'alicates?', 'vasos?', 'potes?', 'pratos?', 'talheres', 'violinos?', 'baterias?', 'antenas?', 'binoculos?', 'lanternas?', 'pneus?', 'regador(es)?', 'telescopios?', 'abajur(es)?',
+    // Estas também são cor, estampa, material ou sabor: "cola" não é refrigerante, "blush" não é iPhone rosa.
+    'algodao', 'blush', 'gel', 'cola', 'xadrez', 'correntes?', 'clipes', 'fio dental', 'canguru', 'borrachas?', 'palhetas?', 'tambor(es)?', 'pentes?', 'remos?', 'lapis de cor', 'canetinhas?', 'reguas?', 'bengalas?', 'curativos?', 'bancos?'];
+  const PRODUTOS = [...FAMILIAS, ...SOZINHOS].map((x) => new RegExp('\\b(' + x + ')\\b', 'g'));
+  // A família que aparece primeiro no texto (no mesmo lugar, ganha o nome mais comprido: "jogo de cama" antes de "cama").
+  function produtosDe(texto) {
+    const l = [];
+    PRODUTOS.forEach((re, f) => { for (const m of texto.matchAll(re)) l.push({ f, i: m.index, fim: m.index + m[0].length }); });
+    l.sort((a, b) => a.i - b.i || b.fim - a.fim);
+    return l.filter((x, n) => !l.slice(0, n).some((y) => x.i < y.fim && y.f !== x.f));
+  }
+  const guardaPedido = lembrar((busca) => {
+    const b = arrumar(busca), l = b === 'processador' ? [] : produtosDe(b); // só "processador" pode ser o do computador ou o de alimentos
+    // "Mouse e teclado" pede os dois; em "suporte para tv" e "capa de celular" o produto é outro.
+    return l.length && l[0].i === 0 ? l.filter((x, n) => !n || !/\b(de|da|do|para|pra|p|com)$/.test(b.slice(0, x.i).trim())).map((x) => x.f) : [];
+  });
+  const guardaVende = lembrar((titulo) => {
+    const t = arrumar(titulo).replace(/\bgarrafas? de tinta\b/g, 'tinta').replace(/\d+ ?pcs?\b/g, ''); // "2 pçs" não é PC
+    const l = produtosDe(t);
+    // Em "Bebedouro de mesa" a mesa não é o produto; em "Jogo de facas" a faca é.
+    const a = l.length ? t.slice(0, l[0].i).trim().split(' ') : [], liga = a.pop();
+    if (liga && LIGACAO.test(liga) && a.length && !JUNTO.test(a[a.length - 1])) return null;
+    return l.length && l[0].f < FAMILIAS.length ? { f: l[0].f, forno: /air ?fryer/.test(t), cama: /^camas?\b/.test(t.slice(l[0].i)) && /\bcolch(ao|oes)\b/.test(t), celular: !!celularDe(titulo) } : null;
+  });
+  function outroProduto(titulo, busca) {
+    const pede = guardaPedido(busca), v = pede.length && guardaVende(titulo);
+    if (!v || pede.includes(v.f)) return false;
+    if (v.celular && pede.some((f) => PRODUTOS[f].source.includes('smartphone'))) return false; // "Motorola Moto G06, câmera 50MP"
+    if (v.cama && pede.some((f) => PRODUTOS[f].source.includes('colch(ao'))) return false; // "Cama box conjugada: colchão ortopédico"
+    return !(v.forno && pede.some((f) => PRODUTOS[f].source.includes('air ?fryer'))); // "Forno Air Fryer" também é air fryer
+  }
   // "Fone com fio" não é "fone sem fio".
   function contrario(titulo, busca) {
     const t = ' ' + arrumar(titulo) + ' ';
@@ -489,11 +547,13 @@
     const versao = celularDe(busca);
     const outraVersao = (t) => { const v = versao && /\d/.test(busca) && celularDe(t.p.titulo); return !!v && v.some((x) => !versao.includes(x)); };
     let certos = l.filter((t) => ps.every((x) => tem(t, x)) && !outraVersao(t) && !(versao && !celularDe(t.p.titulo)));
-    const principais = ps.length ? certos.filter((t) => !eComplemento(t.p.titulo, ps)) : certos;
+    const principais = ps.length ? certos.filter((t) => !eComplemento(t.p.titulo, ps) && !outroProduto(t.p.titulo, busca)) : certos;
     if (principais.length) certos = principais;
+    // Só veio produto de outro tipo ("lava-louças" e só tem detergente): mostra, mas avisando que não é o que foi pedido.
+    else if (certos.length && certos.every((t) => outroProduto(t.p.titulo, busca))) return { lista: certos.map((t) => t.p), parecidos: true, relacionados: [] };
     // Relacionados: têm o produto no nome, mas são acessório ou de outro tamanho. Vão embaixo, separados.
     const dentro = new Set(certos.map((t) => t.p));
-    const perto2 = produtos.filter((p) => !dentro.has(p) && ps.length && temParte(partesTitulo(p.titulo), '', ps[0], true));
+    const perto2 = produtos.filter((p) => !dentro.has(p) && ps.length && !outroProduto(p.titulo, busca) && temParte(partesTitulo(p.titulo), '', ps[0], true));
     if (certos.length || ps.length < 2) return { lista: certos.map((t) => t.p), parecidos: false, relacionados: perto2 };
     const tv = tamanhoTv(ps);
     if (tv) {
