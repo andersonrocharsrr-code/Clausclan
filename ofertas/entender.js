@@ -10,9 +10,24 @@
 
   // Conversa em volta do produto. Só tira se sobrar alguma coisa.
   const COMECO = /^(oi|ola|bom dia|boa (tarde|noite)|eu|por favor|(estou|to|tou|tava|estava) (procurando|precisando|querendo|atras|buscando|a procura)( de)?|(quero|queria|gostaria( de)?|preciso|vou|desejo|posso|quer|querendo|precisando)( de)?( (comprar|ver|achar|encontrar|procurar|buscar|saber|adquirir|pesquisar))?|procur(o|ar|e|ando)( por)?|busc(o|ar|a|que|ando)( por)?|pesquis(o|ar|a|e)|compr(ar|o|a)|achar|ach(e|a)|encontr(e|ar|a)|ver|mostr(a|e|ar)|me (mostr(a|e)|ve|da|ache|acha|manda)|tem|onde (tem|compr(ar|o|a)|(eu )?(acho|encontro|encontrar|achar|vende))|quanto (custa|e|ta|esta|sai|fica)|qual (o|a) (melhor|menor|preco|valor)( preco)?|(ver )?(o )?(menor |melhor |bom )?(preco|precos|valor|valores)( d[aeo]s?)?|(as )?(melhores|melhor|boas|boa|bom|otim[ao]|super)?\s*(ofertas?|promoc(ao|oes)|descontos?|liquidac(ao|oes))( d[aeo]s?| em| para)?|(os |as |o |a )?(melhor(es)?|mais barat[ao]s?|barat[ao]s?)( marcas? d[aeo]s?)?|algum(a)?|uns|umas|uma?|o|a|os|as|d[aeo]s?|loja d[ae]) +/;
-  const FIM = / +(por favor|pfv?|obrigad[oa]|(com |em |na |no |de )?(super |boa |bom |otim[ao] )?(promoc(ao|oes)|ofertas?|descontos?|liquidac(ao|oes)|precos? (bom|baixo|bacana)|bom preco|preco)|(bem |mais |muito |super |bom e |boa e |bons e |boas e )*(barat(o|a|os|as|inho|inha|inhos|inhas)|em conta)|(com )?(frete|entrega) (gratis|rapida)|de (boa |otima )?qualidade|(muito )?(bom|boa|bons|boas|otim[oa]s?)|(o )?melhor(es)?( preco| marca)?|menor preco|preco( baixo)?|valor|perto de mim|na internet|online|para comprar|pra comprar|a venda|a pronta entrega|nov[oa]s?|original|hoje|urgente|agora)$/;
+  const FIM = /(?<!\b(?:de|para|pra|mata|contra|anti)) +(por favor|pfv?|obrigad[oa]|(com |em |na |no |de )?(super |boa |bom |otim[ao] )?(promoc(ao|oes)|ofertas?|descontos?|liquidac(ao|oes)|precos? (bom|baixo|bacana)|bom preco|preco)|(bem |mais |muito |super |bom e |boa e |bons e |boas e )*(barat(o|a|os|as|inho|inha|inhos|inhas)|em conta)|(com )?(frete|entrega) (gratis|rapida)|de (boa |otima )?qualidade|(muito )?(bom|boa|bons|boas|otim[oa]s?)|(o )?melhor(es)?( preco| marca)?|menor preco|preco( baixo)?|valor|perto de mim|na internet|online|para comprar|pra comprar|a venda|a pronta entrega|nov[oa]s?|original|hoje|urgente|agora)$/;
   // Jeitos de escrever que não são letra errada. O lado direito é como as lojas escrevem.
   const TROCAS = [
+    // Jeito falado: quem não lembra o nome diz para que serve.
+    [/\bdi (?=(lava|corta|cabelo|som|roupa))/g, 'de '],
+    [/^(?:negocio|coisa|trem|aparelho|maquina|maquininha|aquele negocio) (?:(?:de|para|pra|que) )(?:cort[ae]r?|apar[ae]r?) (?:a )?grama\b/, 'cortador de grama'],
+    [/^(?:negocio|coisa|trem|aparelho|maquina|maquininha) (?:(?:de|para|pra|que) )(?:sec[ae]r?) (?:o )?cabelo\b/, 'secador de cabelo'], [/^(?:negocio|coisa|trem|aparelho|maquina) (?:(?:de|para|pra|que) )(?:sec[ae]r?) (?:a )?roupas?\b/, 'secadora de roupa'],
+    [/^(?:negocio|coisa|trem|aparelho|maquina) (?:(?:de|para|pra|que) )(?:faz(?:er)?) (?:o )?cafe\b/, 'cafeteira'], [/^(?:negocio|coisa|trem|aparelho|maquina) (?:(?:de|para|pra|que) )(?:faz(?:er)?) (?:o )?pao\b/, 'panificadora'],
+    [/^(?:negocio|coisa|trem|aparelho|maquina) (?:(?:de|para|pra|que) )(?:med(?:ir|e)|ver) (?:a )?pressao\b/, 'medidor de pressao'], [/^(?:negocio|coisa|trem|aparelho|maquina) (?:(?:de|para|pra|que) )(?:(?:med(?:ir|e)|ver) (?:a )?)?(?:glicose|glicemia|diabetes?)\b/, 'medidor de glicose'],
+    [/^panela (?:que|de|para|pra) (?:cozinhar?|fazer?|faz) (?:o )?arroz\b/, 'panela de arroz'], [/^(maquina de lavar|lavadora)(?: de)?(?: roupas?)? (?:que|e) (?:seca|secar)( roupas?)?\b/, 'lava e seca'],
+    [/ que nao (?:tem|usa|precisa de) fio\b/, ' sem fio'], [/ que nao faz (?:barulho|zoada)\b/, ' silencioso'], [/^(ar condicionado) que (?:gasta pouco|economiza)( energia)?\b/, '$1 inverter'], [/ que (?:gasta pouco|economiza)( energia)?$/, ''],
+    [/ que acende (?:sozinh[ao]|automatic[ao])\b/, ' com sensor'], [/\b(?:de|para|pra) criancas?\b/g, 'infantil'], [/^(computador|pc|notebook|cadeira|mouse|teclado|monitor|mesa|fone|celular) (?:de|para|pra) (?:jogar|jogos?|joguinhos?)\b/, '$1 gamer'],
+    [/^(tenis) (?:de|para|pra) (?:correr)\b/, '$1 corrida'], [/^(carr(?:o|inho)) (?:de|com) controle$/, '$1 de controle remoto'], [/\bseminov(o|a)s?\b/g, 'usad$1'], [/ ?\bblack ?friday\b ?/g, ' '],
+    [/^cooler (?=(com|de) (rodinhas?|rodas?|\d+ (litros?|latas?))|para (praia|cerveja))/, 'caixa termica '],
+    [/^placas? (solar|fotovoltaica)(es|s)?\b/, 'painel solar'],
+    [/^(?:consoles?|video ?games?) (?=(playstation|ps ?\d|xbox|nintendo))/, ''],
+    [/^forminhas? (de|para|pra) (brigadeiros?|docinhos?|doces?)\b/, 'forminha de papel'], [/^andador (de |para |pra )?(idos[oa]s?|adultos?)\b/, 'andador de aluminio'],
+    [/^ventilado$/, 'ventilador'], [/^carregado (?=(de|do|da|para|pra|port|cel|turbo|iphone|tipo|rapido)[a-z]*\b)/, 'carregador '], [/^(oculos) de so[ul]\b/, '$1 de sol'], [/^(wey|uei|uey|way) ?(prot[a-z]+)?$/, 'whey protein'], [/^bonequ?as?$/, 'boneca'], [/\bsuper bonder\b/g, 'cola super bonder'],
     [/\b(pra|p\/)(?= )/g, 'para'], [/\b(d|p) (?=\w)/g, ''],
     [/(\d) ?mil( ?btus?)?\b/g, '$1000 btus'], [/(\d) ?(teras?|terabytes?)\b/g, '$1tb'], [/(\d) ?(gigas?|gigabytes?|gbs)\b/g, '$1gb'],
     [/\b(play|playstation|play station|plaisteixon|pley|pleisteition) ?([2345])\b/g, 'playstation $2'],
@@ -96,6 +111,14 @@
   const NAS_FRASES = new Set(frases.flatMap((f) => f.split(/[^a-z]+/).filter((x) => x.length > 3)));
 
   const memoria = new Map(), escritos = new Map();
+  // "celular até 1000 reais": o valor vira limite de preço, não palavra da busca.
+  const LIMITE = / +(?:de |por |custando )?(?:ate|menos de|abaixo de|no maximo)(?: uns)? (?:r\$ ?)?(\d{1,3}(?:\.\d{3})+|\d{2,5}|\d{1,2} mil)( reais| real| contos?)?$/;
+  function limite(busca) {
+    const m = semAcento(busca).trim().match(LIMITE);
+    if (!m) return 0;
+    const v = / mil$/.test(m[1]) ? parseInt(m[1], 10) * 1000 : +m[1].replace('.', '');
+    return v >= 200 || m[2] ? v : 0; // "suporte para tv até 65" é tamanho
+  }
   function entender(busca) {
     if (memoria.has(busca)) return memoria.get(busca);
     const original = String(busca || '').trim();
@@ -106,6 +129,7 @@
     // Título inteiro de produto (os Salvos procuram assim): não mexe.
     if (s.split(' ').length <= 14) {
       for (let i = 0; i < 6; i++) { const a = s; s = s.replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; }
+      if (limite(busca)) s = s.replace(LIMITE, '').trim();
       escritos.set(busca, s);
       TROCAS.forEach(([de, por]) => { s = s.replace(de, por); });
       const w = s.split(/[^a-z0-9]+/).filter(Boolean);
@@ -126,13 +150,14 @@
   entender.conhece = (p) => NAS_FRASES.has(p);
   // A pessoa pediu para procurar do jeito que escreveu.
   entender.semConserto = (busca) => { memoria.set(busca, busca); escritos.delete(busca); };
+  entender.limite = limite;
   // Trocou alguma palavra? (Só tirar "quero comprar", acento ou plural não conta.)
   entender.consertou = (busca) => {
     const antes = semAcento(busca), junto = antes.replace(/[^a-z0-9]/g, '');
     const base = (x) => x.replace(/oes$/, 'ao').replace(/ns$/, 'm').replace(/([aeou])is$/, '$1l').replace(/([rz])es$|s$/, '$1'), eram = antes.split(/[^a-z0-9]+/);
     // Tirar ou trocar letra no fim também é trocar ("bombay" → "bomba", "orak" → "oral"); juntar partes ("guar da roupa") não é.
     const trocou = (p) => !eram.some((x) => base(x) === base(p)) && (!junto.includes(p) || eram.some((x) => x.includes(p)));
-    return entender(busca) !== busca && semAcento(entender(busca)).split(/[^a-z0-9]+/).some((p) => p.length > 2 && trocou(p));
+    return entender(busca) !== busca && semAcento(entender(busca)).split(/[^a-z0-9]+/).some((p) => p.length > 2 && !LIGA.has(p) && trocou(p));
   };
   // Sem a conversa, mas com as palavras que a pessoa escreveu: o app procura também assim, porque podia estar certo.
   entender.som = som;
