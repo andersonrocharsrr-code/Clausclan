@@ -20,9 +20,9 @@ window.SECOES = [
   ["car", "Carro e moto", ["pneu", "capacete", "compressor de ar", "som automotivo", "óleo de motor", "bateria de carro", "aspirador para carro", "carregador veicular", "suporte veicular"]]
 ];
 
-/* Destaques da tela Seções: [nome da seção, cor, foto]. Fotos que o Anderson mandou, sem fundo, em `fotos/`. Sem foto, vai um desenho em 120x84. */
+/* Destaques da tela Seções: [nome da seção, cor, foto]. Fotos que o Anderson mandou, sem fundo, em `fotos/`. */
 window.DESTAQUES = [
-  ["Eletrodomésticos", "#7cc9a4", '<linearGradient id="dGel" x2="1"><stop stop-color="#eef1f3"/><stop offset=".5" stop-color="#c3cad0"/><stop offset="1" stop-color="#98a2aa"/></linearGradient><rect x="42" y="4" width="36" height="74" rx="4" fill="url(#dGel)"/><path d="M42 29h36" stroke="#6e7982" stroke-width="1.6"/><rect x="46" y="13" width="2.6" height="12" rx="1.3" fill="#5a656e"/><rect x="46" y="34" width="2.6" height="20" rx="1.3" fill="#5a656e"/><rect x="58" y="11" width="13" height="8" rx="1.6" fill="#26323a"/><path d="M60.500 15h5" stroke="#7fe0b4" stroke-width="1.4"/><path d="M46 78v3h6v-3m16 0v3h6v-3" fill="#4a555d"/>'],
+  ["Eletrodomésticos", "#7cc9a4", 'fotos/geladeira.webp'],
   ["Celulares", "#ffd75e", 'fotos/celulares.webp'],
   ["TV e vídeo", "#b794f0", 'fotos/tv.webp'],
   ["Cozinha", "#ff9f7a", 'fotos/cozinha.webp'],
