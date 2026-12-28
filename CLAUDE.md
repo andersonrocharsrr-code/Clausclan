@@ -138,6 +138,8 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   linha de `FAMILIAS`; palavra que só importa quando é pedida (varal, algodão, cola) vai em `SOZINHOS`. Marca não entra nessas listas. Se só vier produto de outro tipo, o app avisa "Não achei exatamente".
   Fim de palavra: só vale plural ("remo" não acha remoto, "roupa" não acha roupão). "Porta/suporte/dispenser X" não é X. Se o conserto da escrita mexer em marca, o app procura também como foi escrito (`consertou`).
   Escritas diferentes da mesma coisa (espresso/expresso, gaming/gamer, tricot/tricô, d'água/água, 1,80 m/180 cm) ficam em `arrumar` e `temParte`. Nome certo que o app "conserta" errado (formão → forma): acrescente em `FRASES`.
+  Jeito falado ("negócio de cortar grama", "console xbox", "placa solar", "cooler com rodinhas") vira o nome do produto em `TROCAS`. Preço na frase ("celular até 1000 reais") vira limite (`limite` em `entender.js`);
+  se nada couber, mostra os outros com o aviso. Só "ps5" ou "xbox series s" é o videogame, não o jogo nem o fone (`SO_CONSOLE`). "Charge 5" não traz a Charge 6 (`outroNumero`), e "capa de moto" não traz capa do Moto G.
   TV num tamanho que ninguém vende (80 polegadas): `buscasPerto` procura também os vizinhos (75 e 85) e o app diz isso na tela. Tamanhos comuns em `TVS`.
   O Buscapé responde 404 para algumas buscas; `outra` repete com "preço" no fim. Não usar o `/search?q=` dele (proibido no robots.txt).
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
