@@ -143,7 +143,7 @@
         const noPix = (o.Installments || []).filter((x) => /^pix/i.test(x.PaymentSystemName || '') && x.NumberOfInstallments === 1).map((x) => lerPreco(x.Value)).filter(Boolean);
         if (!normal || !o.AvailableQuantity) continue;
         const preco = Math.min(normal, avista || normal, ...noPix);
-        if (!melhor || preco < melhor.preco) melhor = { preco, normal, pix: preco < normal, vendedor: s.sellerName, imagem: ((it.images || [])[0] || {}).imageUrl };
+        if (!melhor || preco < melhor.preco) melhor = { preco, normal, pix: preco < normal, vendedor: s.sellerName, sku: it.itemId, seller: s.sellerId, imagem: ((it.images || [])[0] || {}).imageUrl };
       }
       if (/^(garantia|servico|instalacao)\b/.test(semAcento(p.productName))) return null; // não é o aparelho
       return melhor && { ...melhor, titulo: p.productName, url: endereco(`/${p.linkText}/p`, base), imagem: endereco(melhor.imagem, base) };
