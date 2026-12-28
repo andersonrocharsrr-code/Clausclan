@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0f5c43">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <header class="topo">
@@ -36,6 +36,7 @@
       <button id="comoEscrevi" class="ficha" hidden></button>
       <div id="lista"></div>
     </section>
+    <section id="secoes" hidden></section>
     <section id="compras" hidden></section>
     <section id="cupons" hidden></section>
     <section id="promos" hidden></section>
@@ -43,7 +44,7 @@
   </main>
   <nav class="rodape">
     <button data-aba="buscar" class="ativa"><i data-ic="house"></i>Início</button>
-    <button data-painel=""><i data-ic="layout-grid"></i>Seções</button>
+    <button data-aba="secoes"><i data-ic="layout-grid"></i>Seções</button>
     <button data-aba="compras"><i data-ic="list-checks"></i>Lista<span id="qtLista" class="qt"></span></button>
     <button data-aba="salvos"><i data-ic="heart"></i>Salvos<span id="qtSalvos" class="qt"></span></button>
   </nav>
@@ -68,13 +69,6 @@
     </div>
   </div>
 
-  <div id="painel" class="tampa" hidden>
-    <div class="painel" role="dialog" aria-modal="true" aria-label="Seções">
-      <div class="linha"><h2>Seções</h2><button class="icone" data-fechar="1" aria-label="Fechar"><i data-ic="x"></i></button></div>
-      <div class="rola" id="secoes"></div>
-    </div>
-  </div>
-
   <div id="folhaSalvo" class="tampa" hidden>
     <div class="folha" role="dialog" aria-modal="true" aria-label="Acompanhar o preço">
       <div class="linha"><h2>Acompanhar o preço</h2><button class="icone" data-fechar="1" aria-label="Fechar"><i data-ic="x"></i></button></div>
@@ -94,12 +88,12 @@
   <div id="aviso" role="status" hidden></div>
   <div id="fundo" hidden></div>
   <script src="versao-app.js?v=1"></script>
-  <script src="secoes.js?v=6"></script>
+  <script src="secoes.js?v=7"></script>
   <script src="palavras.js?v=5"></script>
   <script src="entender.js?v=6"></script>
   <script src="lojas.js?v=17"></script>
   <script src="lista.js?v=2"></script>
   <script src="cupons.js?v=1"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
