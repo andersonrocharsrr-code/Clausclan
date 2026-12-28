@@ -678,7 +678,8 @@
   let promo = { cat: null, item: '', n: LEVA, ordem: 'taxa' }, promoVista = [], promoFila = [], promoAndando = 0, promoTempo = 0;
   const achadas = new Map(Object.entries(ler('promos', {}))); // item → { visto, l, faltam }
   const itensPromo = () => (promo.item ? [promo.item] : window.SECOES[promo.cat][2].slice(0, promo.n));
-  const promoValida = (a) => a && !a.faltam && Date.now() - a.visto < 3 * 3600e3;
+  // Virou o dia, procura de novo: a promoção de ontem pode ter acabado.
+  const promoValida = (a) => a && !a.faltam && Date.now() - a.visto < 3 * 3600e3 && new Date(a.visto).toDateString() === new Date().toDateString();
   function guardarPromos() {
     const l = [...achadas].filter(([, a]) => promoValida(a)).sort((a, b) => b[1].visto - a[1].visto).slice(0, 40);
     try { gravar('promos', Object.fromEntries(l)); } catch (e) { /* sem espaço: procura de novo na próxima vez */ }
@@ -754,6 +755,12 @@
     if (innerHeight + scrollY > document.documentElement.scrollHeight - 1400) escolherPromo({ n: promo.n + LEVA });
   }
   addEventListener('scroll', seguirPromos, { passive: true });
+  // Deixou o app aberto na tela de promoções e voltou mais tarde ou no outro dia.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || $('#promos').hidden || promo.cat === null) return;
+    if (itensPromo().every((q) => { const a = achadas.get(q); return !a || a.faltam || promoValida(a); })) return;
+    escolherPromo({ n: LEVA }); scrollTo(0, 0);
+  });
   function escolherPromo(m) { promo = { ...promo, ...m }; if (promo.cat !== null) procurarPromos(); else promoFila.length = 0; desenharPromos(); }
   function voltarPromos() { if (promo.cat === null) return aba('buscar'); escolherPromo({ cat: null, item: '', n: LEVA }); [...achadas].forEach(([q, a]) => { if (a.faltam) achadas.delete(q); }); scrollTo(0, 0); }
 
