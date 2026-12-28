@@ -117,9 +117,13 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   ao abrir (no máximo 1×/dia) ou pelo menu ⋮ "Procurar atualização" (`@capgo/capacitor-updater`). Mudança só em `fotonota/` →
   atualiza pelas telas; mudança nativa em `fotonota-android/` → `apkMin` sobe e precisa instalar o APK novo (avise o Anderson).
   Para testar: `cd fotonota && python3 -m http.server 8768`; ao mudar, suba o `?v=` e o `CACHE` do `sw.js`.
-- **Ofertas** (`ofertas/` + `ofertas-android/`): busca um produto em 10 lojas ao mesmo tempo (Buscapé, Amazon, KaBuM!, Havan,
-  Bemol, Americanas, Colombo, C&A, Dafiti, Studio Z) e mostra do menor para o maior preço. `ofertas/lojas.js` tem a lista `LOJAS` (endereço + leitor de cada uma)
+- **Ofertas** (`ofertas/` + `ofertas-android/`): busca um produto em até 25 lojas ao mesmo tempo (Buscapé, Amazon, KaBuM!, Havan,
+  Bemol, Americanas, Colombo, C&A, Dafiti, Studio Z e 15 especializadas) e mostra do menor para o maior preço. `ofertas/lojas.js` tem a lista `LOJAS` (endereço + leitor de cada uma)
   e compara (`comparar`: tira acessórios e usados, avisa preço suspeito). Loja VTEX nova: é só usar `lerVtex`.
+  Especializadas (`so(...)`: Brastemp, Consul, Electrolux, Midea, Motorola, Waz, Kalunga, Mobly, Telhanorte, Loja do Mecânico, Dutra, Decathlon, Hering, Cobasi, Época):
+  só são consultadas quando a busca é do ramo delas (a lista de palavras fica junto da loja) e, nas de marca, quando não pediram outra marca. Faltou um produto: acrescente a palavra ali.
+  Antes de pôr loja nova, confira o `robots.txt`: Philco, Britânia e Polishop proíbem `/api`; Pichau, Terabyte, Petz, Petlove e Droga Raia recusam aplicativo. Ficam só em `ATALHOS` (as do ramo vêm primeiro: `atalhosDe`).
+  Dutra é ISO-8859-1 (`latin`). VTEX que responde só `redirect` cai na busca antiga (`outra` + `soSeDesviar`). A Loja do Mecânico às vezes pede verificação: aí o app só oferece abrir o site.
   Se uma loja parar de trazer resultado, ela mudou a página: ajuste o leitor dela. As que recusam leitura por aplicativo
   (Mercado Livre, Magalu, Gazin, Casas Bahia, Shopee, Renner...) ficam em `ATALHOS`: o app só abre a busca pronta. Não burlar o bloqueio delas;
   o site abre numa janela dentro do app (`@capacitor/browser`). Magalu, Fast Shop etc. entram pelo Buscapé (`lerOfertasBuscape`).

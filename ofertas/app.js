@@ -29,11 +29,13 @@
   function aviso(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, 3500); }
 
   // A página da loja vem direto pelo celular (CapacitorHttp). No navegador comum as lojas não deixam (CORS).
-  async function pegar(url) {
-    if (window.OFERTAS_PEGAR) return window.OFERTAS_PEGAR(url); // testes
+  // "latin": página antiga, em ISO-8859-1; vem em bytes para os acentos não quebrarem.
+  async function pegar(url, latin) {
+    if (window.OFERTAS_PEGAR) return window.OFERTAS_PEGAR(url, latin); // testes
     if (!NATIVO) throw new Error('so-no-app');
-    const r = await plugin('CapacitorHttp').get({ url, headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html,application/json' }, responseType: 'text', connectTimeout: 15000, readTimeout: 20000 });
+    const r = await plugin('CapacitorHttp').get({ url, headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html,application/json' }, responseType: latin ? 'arraybuffer' : 'text', connectTimeout: 15000, readTimeout: 20000 });
     if (r.status < 200 || r.status > 299) throw new Error('http ' + r.status);
+    if (latin) return new TextDecoder('windows-1252').decode(Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)));
     return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
   }
 
@@ -52,8 +54,8 @@
   // Produtos de uma busca, já com o preço do Pix. "leu" falso: a página veio sem nenhum produto e pode ser bloqueio; não dizer "não tem".
   async function lerBusca(loja, url) {
     let pagina = '', achados = [], erro = null;
-    try { pagina = await pegar(url); achados = L.lerLoja(loja, pagina); } catch (e) { if (!loja.outra || !/^http 404/.test(e.message)) throw e; erro = e; }
-    if (!achados.length && loja.outra) {
+    try { pagina = await pegar(url, loja.latin); achados = L.lerLoja(loja, pagina); } catch (e) { if (!loja.outra || !/^http 404/.test(e.message)) throw e; erro = e; }
+    if (!achados.length && loja.outra && (!loja.soSeDesviar || /"redirect":"/.test(pagina))) {
       try { pagina = await pegar(loja.outra(url)); achados = L.lerLoja(loja, pagina); } catch (e) { throw erro || e; }
     }
     if (L.PIX[loja.id] && achados.length) achados = L.comPix(achados, await taxaPix(loja.id, achados));
@@ -161,7 +163,8 @@
     const nomes = [...new Set([...L.comparar(produtos, busca, { lojas: ligadas, tudo: $('#tudo').checked, usados: $('#usados').checked }).lista.map(L.vendedorDe), ...(vend ? [vend] : [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     $('#vend').innerHTML = `<option value="">Todas as lojas</option>${nomes.map((n) => `<option ${n === vend ? 'selected' : ''}>${esc(n)}</option>`).join('')}`;
     const r = L.comparar(produtos, busca, { lojas: ligadas, min: L.lerPreco($('#min').value), max: L.lerPreco($('#max').value), ordem: $('#ordem').value, vendedor: vend, tudo: $('#tudo').checked, usados: $('#usados').checked });
-    const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id));
+    // As que não vendem esse tipo de produto não contam.
+    const vivas = L.LOJAS.filter((l) => ligadas.includes(l.id) && !(estado[l.id] && estado[l.id].fase === 'fora'));
     const faltam = vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'buscando').length, buscando = faltam > 0;
     // Parecidos só depois que todas responderam: a oferta certa ainda pode chegar.
     if (r.parecidos && buscando) r.lista = [];
@@ -199,7 +202,7 @@
         : `<p class="vazio">Não consegui ler: ${falhas.map((l) => esc(l.nome)).join(', ')}. Abra a busca direto na loja:</p>`;
       h += `<div class="fichas">${falhas.map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     }
-    if (!buscando) h += `<h2>Compare também em</h2><p class="resumo">Estas não deixam o app ler os preços. O site delas abre aqui dentro, com a busca pronta.</p><div class="fichas">${[...vivas.filter((l) => estado[l.id] && estado[l.id].fase === 'fora'), ...L.ATALHOS].map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
+    if (!buscando) h += `<h2>Compare também em</h2><p class="resumo">Estas não deixam o app ler os preços. O site delas abre aqui dentro, com a busca pronta.</p><div class="fichas">${L.atalhosDe(busca).map((l) => `<button class="ficha" data-abrir="${l.id}">Abrir ${esc(l.nome)}</button>`).join('')}</div>`;
     $('#lista').innerHTML = h;
   }
 

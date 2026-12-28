@@ -145,8 +145,61 @@
         const preco = Math.min(normal, avista || normal, ...noPix);
         if (!melhor || preco < melhor.preco) melhor = { preco, normal, pix: preco < normal, vendedor: s.sellerName, imagem: ((it.images || [])[0] || {}).imageUrl };
       }
+      if (/^(garantia|servico|instalacao)\b/.test(semAcento(p.productName))) return null; // não é o aparelho
       return melhor && { ...melhor, titulo: p.productName, url: endereco(`/${p.linkText}/p`, base), imagem: endereco(melhor.imagem, base) };
     }).filter(Boolean);
+  }
+
+  // Decathlon: a lista vem em ld+json; "a vista" no cartão do produto quer dizer preço do Pix.
+  function lerDecathlon(html, base) {
+    const j = jsonDaPagina(html, 'ld+json');
+    return ((j && j.itemListElement) || []).map((x) => x.item || {}).filter((p) => p.offers && !/OutOfStock/.test(p.offers.availability || '')).map((p) => {
+      const url = endereco(p.url, base), i = html.indexOf(`href="${url.replace(base, '')}"`), cartao = i < 0 ? '' : html.slice(i, i + 4000).split('</a>')[0];
+      return { titulo: p.name, preco: lerPreco(p.offers.price), pix: /<span[^>]*>\s*[aà] vista/i.test(cartao), url, imagem: endereco([].concat(p.image || [])[0], base) };
+    });
+  }
+
+  // Loja do Mecânico: "cash" é o preço no Pix ou boleto, o que aparece grande no site.
+  function lerMecanico(html, base) {
+    const m = html.match(/window\.__SERVER_STATE__\s*=\s*(\{[\s\S]*?\})\s*;?\s*(?:<\/script>|\n)/);
+    if (!m) return [];
+    return Object.values(JSON.parse(m[1]).initialResults || {}).flatMap((x) => ((x.results || [])[0] || {}).hits || []).filter((p) => p.available && !p.outOfLine && p.price).map((p) => {
+      const vista = lerPreco(p.price.cash), cartao = lerPreco(p.price.term);
+      const s = p.marketplace && p.marketplace.sellerName;
+      return { titulo: p.title, preco: vista || cartao, normal: cartao, pix: !!vista && vista < cartao, vendedor: s === 'LojaDoMecanico' ? '' : s, url: endereco(p.url, base), imagem: (p.images || [])[0] ? 'https://img.lojadomecanico.com.br/256/' + p.images[0] : '' };
+    });
+  }
+
+  function lerDutra(html, base) {
+    return html.split('class="produto list"').slice(1).map((c) => {
+      const pega = (re) => (c.match(re) || [])[1] || '';
+      return {
+        titulo: soTexto(pega(/<h3>\s*<a\b[^>]*\stitle="([^"]*)"/)), preco: lerPreco(soTexto(pega(/class="valor-total[^>]*>([\s\S]*?)<\/div>/)).replace(/\s+/g, '')),
+        url: endereco(pega(/<h3>\s*<a\b[^>]*href="([^"]+)"/), base), imagem: endereco(pega(/data-original="([^"]+)"/), base)
+      };
+    });
+  }
+
+  function lerKalunga(html, base) {
+    return html.split('<a class="blocoproduto__link"').slice(1).map((c) => {
+      const pega = (re) => (c.match(re) || [])[1] || '';
+      const url = pega(/href="([^"]+)"/), codigo = (url.match(/\/(\d+)$/) || [])[1];
+      return {
+        titulo: soTexto(pega(/\stitle="([^"]*)"/)), preco: lerPreco(pega(/blocoproduto__price">([^<]+)</)),
+        url: endereco(url, base), imagem: codigo ? `https://img.kalunga.com.br/fotosdeprodutos/${codigo}.jpg` : ''
+      };
+    });
+  }
+
+  // Mobly: o preço "Por" vale no Pix ou em 1x no cartão.
+  function lerMobly(html, base) {
+    return html.split('class="new-product').slice(1).map((c) => {
+      const pega = (re) => (c.match(re) || [])[1] || '';
+      return {
+        titulo: soTexto(pega(/<h4[^>]*>([\s\S]*?)<\/h4>/)), preco: lerPreco(soTexto(pega(/<p class="special[^>]*>([\s\S]*?)<\/p>/))),
+        url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"/)), base), imagem: endereco(decodificar(pega(/<img\b[^>]*\ssrc="([^"]+)"/)), base)
+      };
+    });
   }
 
   // Dafiti: a lista vem num "window.__PRELOADED_STATE__" dentro da página.
@@ -219,6 +272,25 @@
     // Endereço para a pessoa abrir (diferente quando a busca do app usa JSON).
     pagina: (q) => 'https://' + host + (pagina || caminho)(encodeURIComponent(paraLoja(entender(q))))
   });
+  // Loja especializada: só é consultada quando a busca é do tipo de produto dela (as outras respondem sempre).
+  // "marcas": loja de uma marca só; se a pessoa pediu outra marca, nem adianta consultar.
+  const CASA_GRANDE = /\b(geladeiras?|refrigerador(es)?|freezers?|frigobar|fogao|fogoes|cooktops?|fornos?|micro ?-?ondas|lavadoras?|maquinas? de lavar|lava (e )?seca|lava ?-?loucas?|lava ?-?roupas?|secadora|coifas?|depurador|adega|cervejeira|ar[- ]condicionado|purificador|climatizador)\b/;
+  const CASA_PEQUENA = /\b(aspirador|liquidificador|air ?fryer|fritadeira|cafeteira|batedeira|ferro de passar|torradeira|sanduicheira|processador|mixer|chaleira|panela|ventilador|umidificador|aquecedor)\b/;
+  const INFORMATICA = /\b(ssd|hd|memorias?|ram|placas?|processador|notebook|laptop|monitor|gabinete|fonte|cooler|teclado|mouse|headset|webcam|roteador|switch|impressora|nobreak|pen ?drive|ryzen|intel|core i\d|rtx|gtx|radeon|geforce|computador|pc|gamer|servidor|windows)\b/;
+  const OUTRAS_MARCAS = 'brastemp|consul|electrolux|midea|samsung|lg|panasonic|philco|esmaltec|atlas|mondial|britania|arno|oster|philips|continental|dako|mueller|colormaq|wanke|newmaq|hisense|tcl|gree|elgin|springer|daikin|fujitsu|agratto|bosch|fischer|suggar|venax|itatiaia|iphone|apple|galaxy|xiaomi|redmi|poco|realme|infinix|asus|nokia|motorola|wap|black ?decker|cadence|gama|multilaser|jbl|karcher|vonder|tramontina|positivo|philishave|walita';
+  const so = (l, tipos, marca) => {
+    const outra = marca && new RegExp(`\\b(?!(?:${marca})\\b)(?:${OUTRAS_MARCAS})\\b`), propria = marca && new RegExp(`\\b(?:${marca})\\b`);
+    const vende = (q) => { const b = semAcento(q); return !(outra && outra.test(b)) && (tipos.some((re) => re.test(b)) || !!(propria && propria.test(b))); };
+    const busca = l.busca;
+    return { ...l, so: true, tipos: tipos[0], vende: (q) => vende(entender(q)), busca: (q, exata) => (exata || vende(entender(q)) ? busca(q, exata) : '') };
+  };
+  // Palavra que tem página própria no site ("vestido" na Hering) volta sem produtos; a busca antiga da mesma loja traz.
+  const vtex = (id, nome, host) => ({
+    ...loja(id, nome, host, (q) => `/api/io/_v/api/intelligent-search/product_search/?query=${q}&count=40&page=1`, lerVtex, (q) => `/${q}?_q=${q}&map=ft`),
+    outra: (url) => `https://${host}/api/catalog_system/pub/products/search?ft=${url.match(/query=([^&]*)/)[1]}&_from=0&_to=39`, soSeDesviar: true
+  });
+  const FERRAMENTA = /\b(furadeiras?|parafusadeiras?|serras?|esmerilhadeira|lixadeira|lixa|compressor|solda|soldar|inversora|martelete|rompedor|chaves?|alicate|martelo|marreta|trena|ferramentas?|gerador|motosserra|rocadeira|cortador de grama|aparador|soprador|podador|alta pressao|lavadora|motobomba|bomba|macaco|morsa|nivel|escada|pulverizador|betoneira|talha|guincho|paquimetro|multimetro|plaina|tupia|retifica|politriz|pistola|carrinho|broca|discos?|aspirador|cavalete|bancada|calibrador|torno|formao|serrote|arco de serra|talhadeira|estilete|epi|luvas?|botina|capacete|extensao|makita|bosch|dewalt|vonder|stihl|toyama|karcher|wap|tramontina|motor|picador|triturador|enxada|cortadora?)\b/;
+  const ROUPA = /\b(camisetas?|camisas?|blusas?|calcas?|bermudas?|shorts?|vestidos?|saias?|moletom|moletons|jaquetas?|casacos?|cuecas?|calcinhas?|sutias?|pijamas?|meias?|polo|regatas?|body|legging|cardigan|sueter|cropped)\b|^roupas?\b/;
   const LOJAS = [
     // O Buscapé responde "não existe" para algumas buscas ("galaxy s23 ultra", "smartphone xiaomi"); com "preço" no fim, traz.
     { ...loja('buscape', 'Buscapé', 'www.buscape.com.br', (q) => '/busca/' + q.replace(/%20/g, '+'), lerBuscape), outra: (url) => url + '+pre%C3%A7o' },
@@ -231,7 +303,23 @@
     loja('cea', 'C&A', 'www.cea.com.br', (q) => `/api/io/_v/api/intelligent-search/product_search/?query=${q}&count=40&page=1`, lerVtex, (q) => `/${q}?_q=${q}&map=ft`),
     loja('dafiti', 'Dafiti', 'www.dafiti.com.br', (q) => '/catalog/?q=' + q, lerDafiti),
     // "busca" vazia = a loja não vende esse tipo de produto; o app nem consulta.
-    { ...loja('studioz', 'Studio Z', 'www.stz.com.br', (q) => '/busca?q=' + q, lerStz), busca: (q, exata) => paginaStz(exata ? q : entender(q)) }
+    { ...loja('studioz', 'Studio Z', 'www.stz.com.br', (q) => '/busca?q=' + q, lerStz), busca: (q, exata) => paginaStz(exata ? q : entender(q)) },
+    so(vtex('brastemp', 'Brastemp', 'www.brastemp.com.br'), [CASA_GRANDE], 'brastemp'),
+    so(vtex('consul', 'Consul', 'www.consul.com.br'), [CASA_GRANDE], 'consul'),
+    so(vtex('electrolux', 'Electrolux', 'loja.electrolux.com.br'), [CASA_GRANDE, CASA_PEQUENA], 'electrolux'),
+    so(vtex('midea', 'Midea', 'www.midea.com.br'), [CASA_GRANDE, CASA_PEQUENA], 'midea|springer'),
+    so(vtex('motorola', 'Motorola', 'www.motorola.com.br'), [/\b(celular|smartphone|moto [gex] ?\d*|motorola (edge|razr)|razr)\b/], 'motorola'),
+    so(vtex('waz', 'Waz', 'www.waz.com.br'), [INFORMATICA]),
+    so(loja('kalunga', 'Kalunga', 'www.kalunga.com.br', (q) => '/busca/1?q=' + q, lerKalunga), [INFORMATICA, /\b(cadernos?|papel|canetas?|canetinha|lapis|lapiseira|borracha|apontador|mochilas?|estojo|agenda|cartucho|toner|tinta|cadeiras?|mesas?|escrivaninha|tablet|calculadora|grampeador|fones?|cola|tesoura|arquivo|quadro|lousa|envelopes?|etiquetas?|pasta|fichario|estabilizador|cafeteira|ventilador|celular|smartphone|projetor|plastificadora|fragmentadora|livros?|brinquedo|jogo|marca ?-?texto|massinha|giz|guache|lancheira|garrafa|caixa de som|cabo|carregador)\b/]),
+    so(loja('mobly', 'Mobly', 'www.mobly.com.br', (q) => '/catalog?q=' + q, lerMobly), [/\b(sofas?|poltronas?|puffs?|camas?|colchao|colchoes|guarda ?-?roupas?|roupeiro|comoda|mesas?|cadeiras?|racks?|painel|paineis|estante|escrivaninha|armarios?|cozinha|aparador|buffet|cristaleira|sapateira|criado ?-?mudo|cabeceira|beliche|berco|penteadeira|tapetes?|cortinas?|luminaria|abajur|espelhos?|banquetas?|bancos?|prateleiras?|quadros?|edredom|travesseiros?|cobre leito|lencol|gabinete|balcao|namoradeira|chaise|movel|moveis|varal)\b/]),
+    so(vtex('telhanorte', 'Telhanorte', 'www.telhanorte.com.br'), [/\b(torneiras?|misturador|chuveiros?|duchas?|pisos?|porcelanato|revestimento|azulejo|pia|cuba|gabinete|vaso sanitario|assento|bacia|tintas?|verniz|argamassa|cimento|rejunte|portas?|janelas?|lampadas?|luminarias?|lustre|pendente|plafon|spot|fechaduras?|macaneta|telhas?|furadeira|parafusadeira|caixa d.? ?agua|bomba|tubo|cano|registro|fita led|refletor|tomadas?|interruptor|disjuntor|fios?|espelho|banheiro|ralo|sifao|mangueira|escada|churrasqueira|cooktop|coifa|ventilador de teto|rodape|papel de parede|trena|martelo|serra|varal|manta|impermeabilizante|aquecedor)\b/]),
+    so(loja('mecanico', 'Loja do Mecânico', 'www.lojadomecanico.com.br', (q) => '/busca?q=' + q, lerMecanico), [FERRAMENTA]),
+    // A página da Dutra vem em outra codificação de letras (ISO-8859-1).
+    so({ ...loja('dutra', 'Dutra Máquinas', 'www.dutramaquinas.com.br', (q) => '/busca?q=' + q, lerDutra), latin: true }, [FERRAMENTA]),
+    so(loja('decathlon', 'Decathlon', 'www.decathlon.com.br', (q) => '/pesquisa?q=' + q, lerDecathlon), [ROUPA, /\b(barracas?|camping|acampar|acampamento|bicicletas?|bikes?|tenis|chuteiras?|bolas?|halter(es)?|pesos?|anilhas?|caneleiras?|colchonete|colchao inflavel|saco de dormir|mochilas?|esteira|eliptico|pranchas?|natacao|oculos|maio|sunga|biquini|corrida|patins|skate|patinete|raquete|caiaque|remo|luvas?|capacete|garrafa|squeeze|academia|musculacao|yoga|pilates|colete|pesca|molinete|snorkel|nadadeira|lanterna|trilha|futebol|volei|basquete|boxe|muay thai|corda de pular|slackline|rede|cadeira de praia|guarda sol|gazebo|fitness)\b/]),
+    so(vtex('hering', 'Hering', 'www.hering.com.br'), [ROUPA]),
+    so(vtex('cobasi', 'Cobasi', 'www.cobasi.com.br'), [/\b(pet|pets|racao|racoes|cachorros?|cao|caes|gatos?|felino|canino|passaros?|aquarios?|peixes?|petiscos?|areia|antipulgas|coleira|casinha|arranhador|comedouro|bebedouro|hamster|coelhos?|jardim|jardinagem|terra|vasos?|plantas?|adubo|sementes?|regador|mangueira|piscina|cloro|tapete higienico|simparic|bravecto|nexgard|whiskas|pedigree|golden|premier)\b/]),
+    so(loja('epoca', 'Época Cosméticos', 'www.epocacosmeticos.com.br', (q) => `/api/catalog_system/pub/products/search?ft=${q}&_from=0&_to=49`, lerVtex, (q) => '/pesquisa?q=' + q), [/\b(perfumes?|colonia|deo|desodorantes?|shampoos?|xampu|condicionador|cremes?|hidratantes?|protetor solar|maquiagem|batom|base|corretivo|blush|rimel|mascara|serum|sabonetes?|secador|chapinha|prancha|escova|babyliss|modelador|barbeador|depilador|esmalte|oleo|tonico|leave ?-?in|po compacto|paleta|sombra|delineador|body splash|eudora|boticario|natura|nivea|loreal|vult|ruby rose)\b/])
   ];
   // Estas não deixam aplicativos lerem os preços (recusam o acesso ou só montam a lista na tela):
   // o app abre a busca pronta nelas. Muitas aparecem também dentro do Buscapé.
@@ -254,7 +342,17 @@
     ['riachuelo', 'Riachuelo', 'www.riachuelo.com.br', (q) => '/busca?q=' + q],
     ['marisa', 'Marisa', 'www.marisa.com.br', (q) => `/${q}?_q=${q}&map=ft`],
     ['pernambucanas', 'Pernambucanas', 'www.pernambucanas.com.br', (q) => '/s?q=' + q]
-  ].map((a) => loja(...a));
+  ].map((a) => loja(...a)).concat([
+    so(loja('petz', 'Petz', 'www.petz.com.br', (q) => '/busca?q=' + q), [LOJAS.find((l) => l.id === 'cobasi').tipos]),
+    so(loja('petlove', 'Petlove', 'www.petlove.com.br', (q) => '/busca?q=' + q), [LOJAS.find((l) => l.id === 'cobasi').tipos]),
+    so(loja('drogaraia', 'Droga Raia', 'www.drogaraia.com.br', (q) => '/search?w=' + q), [LOJAS.find((l) => l.id === 'epoca').tipos]),
+    so(loja('philco', 'Philco', 'www.philco.com.br', (q) => `/${q}?_q=${q}&map=ft`), [CASA_GRANDE, CASA_PEQUENA, /\b(tv|televisao|caixa de som|secador)\b/], 'philco'),
+    so(loja('britania', 'Britânia', 'www.britania.com.br', (q) => `/${q}?_q=${q}&map=ft`), [CASA_GRANDE, CASA_PEQUENA], 'britania')
+  ]);
+  // Lojas de informática vêm na frente quando a busca é disso.
+  for (const l of ATALHOS) if (l.id === 'pichau' || l.id === 'terabyte') l.vende = (q) => INFORMATICA.test(semAcento(entender(q)));
+  // Os atalhos que servem para esta busca: primeiro os do ramo, e os especializados só quando vendem o produto.
+  const atalhosDe = (q) => { const v = ATALHOS.filter((l) => l.vende && l.vende(q)); return [...v, ...ATALHOS.filter((l) => !v.includes(l) && !l.so)]; };
 
   function lerLoja(loja, html) {
     const vistos = new Set();
@@ -268,14 +366,14 @@
 
   // Veio zero produto: a loja respondeu que não tem, ou a página é outra (bloqueio, mudança)?
   function naoTem(loja, html) {
-    return loja.ler === lerVtex || (loja.id === 'studioz' && html.includes('linx-hotsite-raw-data'))
+    return loja.ler === lerVtex || loja.ler === lerKalunga || (loja.id === 'decathlon' && html.includes('src-pages-pesquisa')) || (loja.id === 'studioz' && html.includes('linx-hotsite-raw-data'))
       || (loja.id === 'dafiti' && html.includes('__PRELOADED_STATE__')) || /n[ãa]o encontramos|sem resultado|nenhum resultado|produto indispon[ií]vel/i.test(html)
       || (loja.id === 'kabum' && /"searchTermWithoutHyphen"|"catalogServer"/.test(html.replace(/\\"/g, '"')));
   }
 
   const VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'para', 'e', 'o', 'a', 'em', 'por', 'um', 'uma', 'que', 'ate']);
   const palavras = (s) => semAcento(s).split(/[^a-z0-9]+/).filter((p) => p && !VAZIAS.has(p));
-  const ACESSORIO = /^(capa|capinha|case|pelicula|suporte|cabo|carregador|adesivo|kit (com )?(\d+ )?(capa|capinha|pelicula|lente|cabo|carregador|bateria|display)s?|forma|formas|tapete|controle|pulseira|refil|peca|cesto|bolsa|protetor|manual|armario|emblema|borracha|kit reparo|mochila|mesa|escrivaninha|prateleira|limpa|limpar|limpador|brinquedo|maleta|rack|painel|estante|antena|conversor|receptor|luminaria|moldura)\b/;
+  const ACESSORIO = /^(pressurizador|capa|capinha|case|pelicula|suporte|cabo|carregador|adesivo|kit (com )?(\d+ )?(capa|capinha|pelicula|lente|cabo|carregador|bateria|display)s?|forma|formas|tapete|controle|pulseira|refil|peca|cesto|bolsa|protetor|manual|armario|emblema|borracha|kit reparo|mochila|mesa|escrivaninha|prateleira|limpa|limpar|limpador|brinquedo|maleta|rack|painel|estante|antena|conversor|receptor|luminaria|moldura)\b/;
 
   /* Nomes diferentes para o mesmo produto. "re" acha qualquer um deles (sem acento, minúsculo); "loja" é o nome que
      traz mais resultado nas lojas; "nao" é o que usa o nome mas é outra coisa. Produto novo com dois nomes: uma linha aqui. */
@@ -460,7 +558,7 @@
   }
 
   function temParte(lista, junto, p, solto) {
-    if (p[0] === '=' || p.length === 1 && /[a-z]/.test(p)) return lista.includes(p); // o "s" de "Series S" é só o S
+    if (p[0] === '=' || p.length === 1 && /[a-z]/.test(p)) return lista.includes(p) || (/^[gex]$/.test(p) && lista.some((x) => /^(moto|poco)$/.test(x)) && lista.some((x) => x[0] === p && /^.\d/.test(x))); // o "s" de "Series S" é só o S; "moto g" é qualquer Moto G
     // "50 polegadas" vale para 50", "50 pol" e para o "50" sozinho.
     if (/pol$/.test(p) && /^\d/.test(p)) return lista.includes(p) || (lista.includes(p.slice(0, -3)) && !lista.some((t) => /^\d{2,3}pol$/.test(t))); // a de 55" com "24" no código não é de 24
     // "automotiva" vale para "automotivo", "elétrica" para "elétrico"...
@@ -759,7 +857,7 @@
     return !ps.some((p) => temParte(l, l.join(''), p, true));
   }
 
-  const ehUsado = (t) => /\b(usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|open box|refurbished)\b/.test(semAcento(t));
+  const ehUsado = (t) => /\b(usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|open box|refurbished|midea outlet)\b/.test(semAcento(t)); // Midea Outlet: a própria loja diz que pode ter arranhão ou amassado
 
   // Quem vende de verdade: a loja que o Buscapé indicou ou a própria loja pesquisada.
   function vendedorDe(p) {
@@ -825,7 +923,7 @@
   }
   const limpa = (busca) => opcaoDaLoja(entender(busca)).s;
 
-  const api = { LOJAS, ATALHOS, lerPreco, lerLoja, lerOfertasBuscape, vendedorDe, naoTem, sugerir, unicas, PIX, comPix, ehUsado, entender, consertou: entender.consertou, escrito: entender.escrito,
+  const api = { LOJAS, ATALHOS, atalhosDe, lerPreco, lerLoja, lerOfertasBuscape, vendedorDe, naoTem, sugerir, unicas, PIX, comPix, ehUsado, entender, consertou: entender.consertou, escrito: entender.escrito,
     comparar: (produtos, busca, f = {}) => {
       const op = opcaoDaLoja(entender(busca)), certos = op.volt || op.tam ? produtos.filter((p) => !outraOpcao(p.titulo, op)) : produtos;
       const faz = (max, min = f.min) => comparar(certos, limpa(busca), { ...f, max, min, escrito: entender.escrito(busca) });
