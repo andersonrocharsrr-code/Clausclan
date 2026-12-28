@@ -144,9 +144,14 @@ html,body{overscroll-behavior-y:contain}
 #puxar span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #puxar.girando svg{animation:gira 1s linear infinite}#puxar.girando .arco{animation:arco 1.4s ease-in-out infinite}@keyframes gira{to{transform:rotate(270deg)}}@keyframes arco{0%,100%{stroke-dashoffset:82}50%{stroke-dashoffset:35}}main.volta{transition:transform .25s ease}
 .secoes.tres{margin-top:4px}#secoes{animation:surge .25s ease-out}@keyframes surge{from{opacity:0;transform:translateY(10px)}}
-#secoes h2{margin:0 0 12px}.grandes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:28px}
-.grandes button{background:var(--papel);background:linear-gradient(color-mix(in srgb,var(--c) 15%,var(--papel)),var(--papel) 85%);border:1px solid var(--linha);border-color:color-mix(in srgb,var(--c) 38%,var(--papel));border-radius:18px;padding:14px 8px 15px;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
-.grandes button:active,.linhas button:active{filter:brightness(.96)}#secoes .grandes svg{width:138px;max-width:100%;height:auto;aspect-ratio:120/84;stroke:none;display:block;overflow:visible}.grandes b{font-size:15.5px;line-height:1.2}
+#secoes h2{margin:0 0 12px}.grandes{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:136px;gap:10px;margin-bottom:30px}
+.grandes button{position:relative;overflow:hidden;background:var(--c);color:#17231d;border-radius:22px;padding:14px 15px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;min-width:0;transition:transform .15s}
+.grandes button:active{transform:scale(.97)}.linhas button:active{filter:brightness(.96)}
+.grandes b{font-size:17px;font-weight:800;line-height:1.15;letter-spacing:-.01em}.grandes small{font-size:13px;line-height:1.35;margin-top:5px;opacity:.85}.grandes .largo small{max-width:112px}
+#secoes .grandes svg{position:absolute;right:8px;bottom:-9px;width:auto;height:98px;max-width:82%;stroke:none;filter:drop-shadow(0 7px 8px #0003)}
+.grandes .alto{grid-row:span 2;color:#fff}#secoes .grandes .alto svg{height:196px;right:18px;bottom:-14px}
+.grandes .largo{grid-column:span 2}#secoes .grandes .largo svg{height:130px;right:14px;bottom:-12px}
+@media(min-width:600px){.grandes{grid-template-columns:repeat(4,1fr)}}
 .linhas{background:var(--papel);border-radius:18px;overflow:hidden}.linhas button{display:flex;align-items:center;gap:13px;width:100%;min-height:58px;padding:7px 14px;text-align:left;font-size:16px;font-weight:600;border-bottom:1px solid var(--linha);background:var(--papel)}.linhas button:last-child{border:0}.linhas span{flex:1}
 .linhas i{width:42px;height:42px;border-radius:13px;background:var(--suave);color:var(--tinta);display:grid;place-items:center}.linhas i svg{width:22px;height:22px}.linhas button>svg{width:20px;height:20px;color:var(--sub);flex:none}
 .escolher{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;font-weight:600;font-size:15.5px;width:100%;color:var(--tinta);margin-top:12px}.escolher svg{width:22px;height:22px}
