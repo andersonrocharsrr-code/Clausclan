@@ -24,10 +24,11 @@
     [/\b(carrinho|berco|banheira|cadeirinha|roupa|cadeira|roupinha) (de |para )?(nenem|neném|bb|baby|recem nascido)\b/g, '$1 de bebe'],
     [/^maquina? (?:de )?lava\b/, 'maquina de lavar'], [/\baspirado de po\b/g, 'aspirador de po'],
     [/^(?:pneus?|pineus?) (?:de )?(1[2-9]|2[0-2])$/, 'pneu aro $1'], [/^(bicicletas?|bikes?) (?:de )?(1[2-9]|2\d)$/, '$1 aro $2'],
+    [/^solda inversora\b/, 'inversora de solda'],
     [/\btevs?e?\b/g, 'tv'], [/\btv (de )?tela plana\b/g, 'tv'], [/\btv smart\b/g, 'smart tv'], [/^aparelho (de )?(?=(tv|som|dvd|celular|telefone|ar)\b)/, ''],
     [/\b(?:a[iy]r?|er|ar)[ -]?(?:f|ph)r[a-z]{1,5}\b/g, 'air fryer'], [/\bbl[uo]e?t[a-z]*(?: ?(?:tooth|uf))?\b/g, 'bluetooth'], [/\bbluetooth (fones?|caixa de som)\b/g, '$1 bluetooth'],
     [/\b(?:gins|jins|geans|jeens|jens|jeas)\b/g, 'jeans'], [/\bbarraca de acampar\b/g, 'barraca de camping'], [/\bnintendo s[wu][a-z]+\b/g, 'nintendo switch'], [/\bimpressora xerox\b|\bxerox impressora\b/g, 'impressora multifuncional'], [/\bhd ssd\b/g, 'ssd'], [/^fogo (?=a (lenha|gas)|\d)/, 'fogao '], [/^(vap|wap)$/, 'lavadora de alta pressao'], [/\btanquinho de lavar( roupas?)?\b/g, 'tanquinho'], [/\bgel[ao]? ?agua\b/g, 'bebedouro'],
-    [/\b(fones?)( de ouvido)? (?:sem fio|(?:de )?bluetooth|(?:de )?blu\w*)\b/g, 'fone bluetooth'], [/^(?:(?:aparelho|repetidor) (?:de )?|roteador (?:de )?)(?:wi ?-?fi|internet)$|^wi ?-?fi roteador$/, 'roteador wifi'],
+    [/\b(fones?)( de ouvido)? (?:sem fio|(?:de )?bluetooth|(?:de )?blu\w*)\b/g, 'fone bluetooth'], [/^(?:aparelho (?:de )?|roteador (?:de )?)(?:wi ?-?fi|internet)$|^wi ?-?fi roteador$/, 'roteador wifi'],
     [/\b(ferro) (?:de passar roupas?|eletrico|a vapor)$/g, '$1 de passar'], [/^copos$/, 'jogo de copos'], [/^talheres$/, 'jogo de talheres'],
     [/\bcaixinha (jbl|bluetooth)\b/g, 'caixa de som $1'], [/\bisopor grande\b|\bcaixa de isopor\b/g, 'caixa termica'], [/\bcarro controle\b/g, 'carrinho de controle remoto'],
     [/\bwi ?-?fi\b/g, 'wifi'], [/\bmoto[ -]?ss?err?as?\b/g, 'motosserra'], [/\bfrost? ?free?\b/g, 'frost free'], [/^gelo seco$|\bgeladeira gelo seco\b/g, 'geladeira frost free']
@@ -68,7 +69,7 @@
   const certa = (p) => CERTA.has(p) || LIGA.has(p) || CERTA.has(p.replace(/s$/, '')) || CERTA.has(p.replace(/oes$/, 'ao')) || CERTA.has(p.replace(/(?<=[rz])es$/, '')) || CERTA.has(p.replace(/ns$/, 'm')) || CERTA.has(p.replace(/(?<=[aou])is$/, 'l'));
 
   function consertar(p, outras) {
-    if (p.length < 4 || certa(p)) return p;
+    if (p.length < 4 || certa(p) || NAS_FRASES.has(p)) return p;
     if (COLADAS.has(p)) return COLADAS.get(p);
     if (/ss$/.test(p) && certa(p.slice(0, -1))) return p.slice(0, -1);
     const s = som(p), existe = EXISTE.has(p) || EXISTE.has(p.replace(/s$/, '')), max = p.length >= 9 && !existe ? 2 : 1;
@@ -129,9 +130,9 @@
   entender.consertou = (busca) => {
     const antes = semAcento(busca), junto = antes.replace(/[^a-z0-9]/g, '');
     const base = (x) => x.replace(/oes$/, 'ao').replace(/ns$/, 'm').replace(/([aeou])is$/, '$1l').replace(/([rz])es$|s$/, '$1'), eram = antes.split(/[^a-z0-9]+/);
-    // Tirar letra do fim também é trocar: "bombay" → "bomba", "grillo" → "grill".
-    const cortou = (p) => !eram.includes(p) && eram.some((x) => x.startsWith(p) && x.length - p.length <= 2 && base(x) !== base(p));
-    return entender(busca) !== busca && semAcento(entender(busca)).split(/[^a-z0-9]+/).some((p) => p.length > 2 && (!junto.includes(p.replace(/(ao|m|l|s)$/, '')) || cortou(p)));
+    // Tirar ou trocar letra no fim também é trocar ("bombay" → "bomba", "orak" → "oral"); juntar partes ("guar da roupa") não é.
+    const trocou = (p) => !eram.some((x) => base(x) === base(p)) && (!junto.includes(p) || eram.some((x) => x.includes(p)));
+    return entender(busca) !== busca && semAcento(entender(busca)).split(/[^a-z0-9]+/).some((p) => p.length > 2 && trocou(p));
   };
   // Sem a conversa, mas com as palavras que a pessoa escreveu: o app procura também assim, porque podia estar certo.
   entender.som = som;

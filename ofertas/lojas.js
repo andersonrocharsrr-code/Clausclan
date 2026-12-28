@@ -291,6 +291,8 @@
     { id: 'lavadora', loja: 'maquina de lavar', re: /\b(maquinas? de lavar( roupas?)?(?! ?louca)|lava ?roupas?|lavadoras? de roupas?)\b/, titulo: /\blavadoras?\b(?!.*(pressao|louca|piso))/, nao: /\b(tanquinhos?|semiautomatic[ao]s?|centrifugas?)\b/ },
     // Só "lavadora" pode ser qualquer uma: traz todas e o app mostra as opções em cima.
     { id: 'lavatudo', loja: 'lavadora', re: /\blavadoras?\b/, titulo: /\b(maquinas? de lavar|lava ?(roupa|louca|jato)s?)\b/, nao: /\b(tanquinhos?|semiautomatic[ao]s?|centrifugas?)\b/ },
+    // "Jogo de facas", "conjunto de facas" e "kit de facas" são o mesmo.
+    { id: 'conjunto', re: /\b(jogos?|conjuntos?|kits?) de (?=(panela|prato|copo|xicara|faca|taca|talhere|ferramenta|chave|pote|toalha|soquete|broca)s?\b)/, titulo: /\b(jogos?|conjuntos?|kits?)\b/, nao: /\bmedidor(as|es)?\b/ },
     { id: 'capa', re: /\b(capinhas?|capas?|cases?)\b/ },
     { id: 'ar', loja: 'ar condicionado', re: /\b(ar(es)? condicionados?|condicionador de ar|central de ar)\b/, titulo: /\bsplit\b/ },
     { id: 'microondas', loja: 'micro-ondas', re: /\b((forno (de )?)?micro ?ondas?)\b/ },
@@ -352,9 +354,12 @@
   // Tira acento e escreve as medidas de um jeito só: 50", 50'' e "50 polegadas" → 50pol; "12.000 BTUs" → 12000btu; "3,5 litros" → 3d5l.
   function arrumar(s) {
     return semAcento(s).replace(/(\d)\s*("|''|[″”“¨]|´´|``|'(?!\w))/g, '$1pol ').replace(/(\d)\s*(?:polegadas?|pol[a-z]{0,6})\b/g, '$1pol')
-      .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2').replace(/(\d)[.,](\d{1,2})(?!\d)/g, '$1d$2')
+      .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2').replace(/(\d)[.,]0+(?=\s*(litros?|lts?|l|kgs?)\b)/g, '$1').replace(/(\d)[.,](\d{1,2})(?!\d)/g, '$1d$2')
       .replace(/(\d)\s*(?:litros?|lts?|l)\b/g, '$1l').replace(/(\d)\s*(?:quilos?|kilos?|kgs?)\b/g, '$1kg').replace(/(\d)\s*btus?(\/h)?\b/g, '$1btu')
       .replace(/(\d)\s*(gb|tb|ml|w|v|hz|cm)\b/g, '$1$2').replace(/[^a-z0-9/]+/g, ' ')
+      // Escritas diferentes da mesma coisa: "espresso", "gaming", "tricot", "D 33", "05 gav".
+      .replace(/\bespress[oa]\b/g, 'expresso').replace(/\bgaming\b/g, 'gamer').replace(/\btricot\b/g, 'trico').replace(/\bcrochet\b/g, 'croche')
+      .replace(/\bd ?agua\b/g, 'agua').replace(/\bd (?=\d\d\b(?! ?cm))/g, 'd').replace(/\bgav\b/g, 'gavetas').replace(/\b0(?=\d (portas?|gavetas?|bocas?|pecas?|lugares)\b)/g, '')
       .replace(/\b(mickey|minnie) mouse\b/g, '$1') // estampa do Mickey Mouse não é mouse
       .replace(/\bsemi (?=automatic)/g, 'semi').replace(/\b(wi) (?=fi\b)|\b(no) (?=break\b)/g, '$1$2') // "semi automática" não é automática
       // "Flip7" e "Flip 7", "Note14" e "Note 14" são o mesmo; "Galaxy A 56" é o A56.
@@ -382,6 +387,7 @@
     const achados = [];
     NOMES.forEach((n) => { s = s.replace(new RegExp(n.re.source, 'g'), () => { achados.push('=' + n.id); return ` #${achados.length - 1}# `; }); });
     let l = s.replace(/#(\d+)#/g, (_, i) => achados[i]).split(/[^a-z0-9=]+/).filter((p) => p && !VAZIAS.has(p));
+    if (l.length > 1 && l[0] === '=conjunto') l.push(l.shift()); // o produto é a faca, não o conjunto
     // Modelo de celular: a marca não precisa estar no título ("Samsung S23 Ultra" e "Galaxy S23 Ultra" são o mesmo).
     if (celularDe(busca)) l = ['=celular', ...l.filter((p) => !/^(=celular|samsung|galaxy|apple|motorola|xiaomi)$/.test(p) || (p === 'xiaomi' && /\bxiaomi \d/.test(arrumar(busca))))];
     // "Console Xbox Series S": os anúncios quase nunca escrevem "console".
@@ -433,7 +439,13 @@
     // "automotiva" vale para "automotivo", "elétrica" para "elétrico"...
     if (p.length >= 7 && /(iv|ic|at|os)[oa]s?$/.test(p)) { const r = p.replace(/[oa]s?$/, ''); if (lista.some((t) => t.startsWith(r) && t.length <= r.length + 2)) return true; }
     if (/^\d+$/.test(p)) return lista.some((t) => new RegExp('^' + p + '(d\\d+)?[a-z]*$').test(t));
+    if (p === 'agua' && lista.includes('bomba') && lista.includes('submersa')) return true; // toda bomba submersa é de água
+    // "180cm" e "1,80 m" são a mesma medida.
+    if (/^[1-9]\d\dcm$/.test(p)) { const m = p[0] + 'd' + p.slice(1, 3); return lista.some((t) => t === p || t === m || t === m + 'm' || t === m.replace(/0$/, '') + 'm'); }
     if (/^\d+(d\d+)?(l|kg|btu|gb|tb|ml|w|v|hz|cm)$/.test(p)) return lista.includes(p);
+    // Os anúncios quase nunca escrevem "pequeno": dizem mini ou compacto. Epson e HP chamam a impressora só de "multifuncional".
+    if (/^pequen[oa]s?$/.test(p) && lista.some((t) => /^(mini|compact[oa]s?|pequen[oa]s?)$/.test(t))) return true;
+    if (/^impressoras?$/.test(p) && lista.includes('multifuncional') && lista.some((t) => /^(epson|hp|canon|brother|ecotank|laserjet|deskjet)$/.test(t))) return true;
     // "feminino" vale para "feminina", "preto" para "preta"...
     const cor = /^(feminin|masculin|pret|branc|vermelh|amarel|rox)[oa]s?$/.test(p);
     const raiz = cor ? p.replace(/[oa]s?$/, '') : p.length > 3 ? p.replace(/s$/, '') : p;
@@ -474,7 +486,8 @@
   // quem busca "xícara" não quer "Cafeteira 15 xícaras". Cada linha é uma família; nomes na mesma linha servem um pelo outro.
   const FAMILIAS = [
     'livros?|biblias?|mangas?|gibis?|hqs?',
-    'camisetas?|camisas?|blusas?|blus(ao|oes)|casacos?|jaquetas?|calcas?|shorts?|bermudas?|saias?|vestidos?|macac(ao|oes)|body(?! splash)|bodies|pijamas?|cuecas?|calcinhas?|sutias?|sungas?|biquinis?|maios?|leggings?|molet(om|ons)|regatas?|cropped|fantasias?|roup(ao|oes)|kimonos?|ternos?|blazers?|coletes?|cardigan?s?|sueters?|roupas? (infantil|feminina|masculina)',
+    'camisetas?|camisas?|blusas?|blus(ao|oes)|casacos?|jaquetas?|calcas?|shorts?|bermudas?|saias?|vestidos?|macac(ao|oes)|body(?! splash)|bodies|pijamas?|sungas?|biquinis?|maios?|leggings?|molet(om|ons)|regatas?|cropped|fantasias?|roup(ao|oes)|kimonos?|ternos?|blazers?|coletes?|cardigan?s?|sueters?|roupas? (infantil|feminina|masculina)',
+    'cuecas?|calcinhas?|sutias?|soutiens?',
     'meias?(?! (noite|pata|malha))',
     'tenis(?! de mesa)|sandalias?|sapat(o|os|ilhas?|enis)|botas?|botinas?|chinelos?|chuteiras?|tamancos?|rasteir(a|inha)s?|coturnos?|mocassim|pantufas?|galochas?|alpargatas?|scarpins?|saltos? altos?',
     'cintos?', 'gravatas?|suspensorios?', 'bones?|chapeus?|viseiras?', 'oculos', 'colar(es)?|brincos?|pulseiras?|aneis|anel(?! (de )?(iluminador|luz|led|ring))|aliancas?|tornozeleiras?|gargantilhas?',
@@ -483,28 +496,30 @@
     'placas? de video|geforce|radeon', 'placas? mae', 'processador(es)?(?! (de alimento|e tri))|ryzen|core i\\d', 'gabinetes?', 'fontes?|carregador(es)?', 'teclados?', 'mouse ?pads?', 'mouses?', 'coolers?(?! cervejeir)', '(camera )?webcams?', 'impressoras?',
     'celular(es)?|smartphones?|iphones?', 'tablets?|ipads?', 'smartwatch(es)?|relogios?', 'televis(ao|oes|or|ores)|smart ?tvs?|tvs?', 'consoles?|playstation \\d|xbox', 'controles?(?! remoto)|dualsense|dualshock',
     'fones?|headsets?|headphones?', 'microfones?', 'caixas? de som|soundbars?|home theaters?|aparelhos? de som|radios?(?! relogio)', 'cameras?', 'guitarras?|viol(ao|oes)', 'projetor(es)?',
-    'geladeiras?|refrigerador(es)?|cervejeiras?|frigobar', 'freezers?', 'adegas?', 'cristaleiras?', '(forno )?micro ?ondas', 'air ?fryers?|fritadeiras?', 'fornos?', 'fog(ao|oes)|cooktops?|fogareiros?', 'sanduicheiras?|grills?|misteiras?', 'cafeteiras?', 'xicaras?', 'jarras?', 'panelas?|caldeir(ao|oes)|frigideiras?',
+    'geladeiras?|refrigerador(es)?|cervejeiras?|frigobar', 'freezers?', 'adegas?', 'cristaleiras?', '(forno (de )?)?micro ?ondas', 'air ?fryers?|fritadeiras?', 'fornos?', 'fog(ao|oes)|cooktops?|fogareiros?', 'sanduicheiras?|grills?|misteiras?', 'cafeteiras?', 'xicaras?', 'jarras?', 'panelas?|caldeir(ao|oes)|frigideiras?',
     'liquidificador(es)?|batedeiras?|mixers?|processador(es)? de alimentos?|espremedor(es)?', 'facas?|faqueiros?|fac(ao|oes)', 'lava ?loucas?|lavadoras? de loucas?|maquinas? de lavar loucas?', 'detergentes?', 'lavadoras?|maquinas? de lavar|tanquinhos?|lava ?jatos?|lava e seca', 'cestos?', 'lixeiras?', 'baldes?', 'mops?', 'aspirador(es)?|robo aspirador', 'depurador(es)?|exaustor(es)?|coifas?',
     'balc(ao|oes)', 'pias?|cubas?', 'torneiras?', 'fechaduras?|macanetas?|travas?( de)? porta', 'mangueiras?', 'cadeados?', 'capacetes?', 'espelhos?',
     'guarda ?roupas?|roupeiros?|closets?', 'comodas?|gaveteiros?', 'racks?|pain(el|eis) para tv|estantes?', 'escrivaninhas?', 'cadeiras?|poltronas?', 'sofas?( cama)?', 'almofadas?', 'puffs?|pufes?', 'penteadeiras?', 'mesas?', 'sapateiras?', 'escadas?',
     '(jogos?|roupas?)( \\d+ pecas)?( de)? cama(?! box)|lenc(ol|ois)|fronhas?|edredom|edredons|colchas?|cobre leitos?|cobertor(es)?|mantas?', '(?<!porta )toalhas?', 'cortinas?|persianas?', 'travesseiros?', 'colch(ao|oes)', 'camas? elasticas?|pula pula|trampol(im|ins)', 'camas?|beliches?|treliches?|bicamas?', '(mini ?)?bercos?|moises',
-    'shampoos?|condicionador(es)?(?! de ar)|cremes?|loc(ao|oes)|hidratantes?|sabonetes?|serum|mascaras? (facial|capilar)|protetor(es)? solar(es)?|desodorantes?|repelentes?|perfumes?', 'colageno|whey|creatina|omega 3|vitamina c|suplementos?',
+    'shampoos?|condicionador(es)?(?! de ar)|cremes?|loc(ao|oes)|hidratantes?|sabonetes?|serum|mascaras? (facial|capilar)|protetor(es)? solar(es)?|desodorantes?|repelentes?|perfumes?', 'colageno|whey|creatina|omega 3|vitamina c|suplementos?|pre treinos?',
     'bonecas?|bonecos?|barbie|blocos? (de montar|lego)|lego|pelucias?|quebra cabecas?|massinhas?|caminh(ao|oes)|tratores|trator|carrinhos? (de brinquedo|infantil)', 'skates?|patins|patinetes?', 'bicicletas?|bikes?', 'piscinas?', 'guarda ?s(ol|ois)|ombrelones?', 'guarda ?chuvas?',
     'estabilizador(es)?|nobreaks?', 'bieletas?|bandejas? balanca|buchas? bandeja|coxim|pivos?|amortecedor(es)?', 'furadeiras?|parafusadeiras?|marteletes?', 'pisca pisca', 'lampadas?', 'ring lights?|iluminador(es)?', 'tripes?', 'halter(es)?', 'canetas?', 'refrigerantes?',
     // "Porta guardanapo" não é guardanapo, "Suporte para galão" não é galão ("1 porta" é só detalhe de móvel).
     '(?<!\\b1 )porta( [a-z]+)?|suportes?|dispensers?',
-    'papel( de parede)?', 'canecas?|copos?|tacas?', 'vasos?', 'churrasqueiras?', 'coleiras?|peitora(l|is)', 'escovas?(?! progressiva)', 'janelas?', 'esmaltes?', 'tintas?', 'cabeceiras?', 'bombas?|compressor(es)?', 'armarios?',
+    'papel( de parede)?', 'canecas?|copos?|tacas?', 'vasos?', 'churrasqueiras?', 'coleiras?|peitora(l|is)', 'escovas?(?! progressiva)', 'janelas?', 'esmaltes?', 'tintas?', 'cabeceiras?', 'bombas?|compressor(es)?', 'toca discos?|vitrolas?', 'carcacas?|chaves? canivetes?', 'pinceis|pincel', 'armarios?', 'rac(ao|oes)|alpistes?', 'placas? decorativas?', 'maquinas? de macarrao',
   ];
   // Só para saber o que foi pedido ("varal" não é "Livro ... no varal"); no título, sozinhos, não dizem que é outra coisa.
-  const SOZINHOS = ['varal|varais', 'flautas?', 'gaiolas?', 'pipas?', 'vassouras?', 'cadernos?', 'agendas?', 'aquarios?', 'enxadas?', 'ukuleles?', 'pinceis|pincel', 'retificas?', 'sementes?',
+  const SOZINHOS = ['varal|varais', 'flautas?', 'gaiolas?', 'pipas?', 'vassouras?', 'cadernos?', 'agendas?', 'aquarios?', 'enxadas?', 'ukuleles?', 'retificas?', 'sementes?',
     'registros?', 'betoneiras?', 'balancas?', 'tomadas?', 'interruptor(es)?', 'disjuntor(es)?', 'espetos?', 'grelhas?', 'alarmes?', 'silicones?', 'puxador(es)?',
     'nichos?', 'binoculos?', 'arvores? de natal', 'bolas?', 'chupetas?', 'garrafas?', 'barracas?', 'tabuas? de passar', 'ferros? de passar', 'calculadoras?', 'telefones? sem fio', 'dobradicas?',
     'chaves? inglesas?', 'martelos?', 'alicates?', 'potes?', 'pratos?', 'talheres', 'violinos?', 'baterias?', 'antenas?', 'binoculos?', 'lanternas?', 'pneus?', 'regador(es)?', 'telescopios?', 'abajur(es)?',
     // Estas também são cor, estampa, material ou sabor: "cola" não é refrigerante, "blush" não é iPhone rosa.
     'tijolos?', 'telhas?', 'cimentos?', 'carvao', 'limas?', 'arames?', 'cordas?', 'verniz', 'velas?', 'incensos?', 'chas?', 'chocolates?', 'cervejas?', 'cuias?', 'sombras?', 'pregos?', 'eletrodos?', 'selador',
-    'ioio', 'trenzinhos?', 'baralhos?', 'guilhotinas?', 'avental|aventais', 'alpiste', 'trompetes?', 'gangorras?', 'form(ao|oes)', 'slimes?', 'jogos? da memoria', 'jogos? americanos?', 'serras?', 'cavaletes?',
+    'ioio', 'trenzinhos?', 'baralhos?', 'guilhotinas?', 'avental|aventais', 'trompetes?', 'gangorras?', 'form(ao|oes)', 'slimes?', 'jogos? da memoria', 'jogos? americanos?', 'serras?', 'cavaletes?',
     'esquadros?', 'funil|funis', 'rodos?', 'guardanapos?', 'gal(ao|oes)', 'inseticidas?', 'amaciantes?', 'argamassas?', 'steps?', 'garfos?', 'travessas?', 'elipticos?', 'joelheiras?', 'cotoveleiras?',
-    'algodao', 'blush', 'gel', 'cola', 'xadrez', 'correntes?', 'clipes', 'fio dental', 'canguru', 'borrachas?', 'palhetas?', 'tambor(es)?', 'pentes?', 'remos?', 'lapis de cor', 'canetinhas?', 'reguas?', 'bengalas?', 'curativos?', 'bancos?'];
+    'arroz', 'feijao|feijoes', 'macarrao', 'azeites?', 'vinhos?', 'whisky|uisque', 'gin', 'vodka', 'sucos?', 'biscoitos?', 'bolachas?', 'ovos? de pascoa', 'panetones?', 'bombom|bombons', 'mei(ao|oes)', 'molhos? de tomate', 'energeticos?', 'cafe em graos',
+    'maquiagem|maquiagens', 'ferros?',
+    'algodao', 'blush', 'gel', 'cola', 'xadrez', 'correntes?', 'clipes', 'fio dental', 'canguru', 'borrachas?', 'palhetas?', 'tambor(es)?', 'pentes?', 'remos?', 'lapis( de cor)?', 'canivetes?', 'luz(es)? de natal', 'canetinhas?', 'reguas?', 'bengalas?', 'curativos?', 'bancos?'];
   const PRODUTOS = [...FAMILIAS, ...SOZINHOS].map((x) => new RegExp('\\b(' + x + ')\\b', 'g'));
   // A família que aparece primeiro no texto (no mesmo lugar, ganha o nome mais comprido: "jogo de cama" antes de "cama").
   function produtosDe(texto) {
@@ -514,7 +529,7 @@
     return l.filter((x, n) => !l.slice(0, n).some((y) => x.i < y.fim && y.f !== x.f));
   }
   const guardaPedido = lembrar((busca) => {
-    const b = arrumar(busca).replace(/\bgarrafas? de tinta\b/g, 'tinta'), l = b === 'processador' ? [] : produtosDe(b); // só "processador" pode ser o do computador ou o de alimentos
+    const b = arrumar(busca).replace(/\bgarrafas? de tinta\b/g, 'tinta').replace(/^kits? (de )?(?=[a-z])/, ''), l = b === 'processador' ? [] : produtosDe(b); // só "processador" pode ser o do computador ou o de alimentos
     // "Mouse e teclado" pede os dois; em "suporte para tv" e "capa de celular" o produto é outro.
     return l.length && l[0].i === 0 ? l.filter((x, n) => !n || !/\b(de|da|do|para|pra|p|com)$/.test(b.slice(0, x.i).trim())).map((x) => x.f) : [];
   });
@@ -528,6 +543,7 @@
   });
   function outroProduto(titulo, busca) {
     const pede = guardaPedido(busca), v = pede.length && guardaVende(titulo);
+    if (/\broupas?\b/.test(arrumar(busca)) && !/\bguarda ?roupa/.test(arrumar(busca)) && !pede.length && /\bguarda ?roupa/.test(arrumar(titulo))) return true;
     if (!v || pede.includes(v.f)) return false;
     if (v.celular && pede.some((f) => PRODUTOS[f].source.includes('smartphone'))) return false; // "Motorola Moto G06, câmera 50MP"
     if (v.cama && pede.some((f) => PRODUTOS[f].source.includes('colch(ao'))) return false; // "Cama box conjugada: colchão ortopédico"
