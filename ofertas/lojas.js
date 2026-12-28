@@ -724,7 +724,9 @@
     if (aros.length && !aros.some((m) => m[1] === aro[1])) return true;
     return [...b.matchAll(/\b([a-z]{2,}) (\d{1,2})(?=$| (?:\d|pret|branc|azul|vermelh|verde|rosa|cinza|pro\b|plus\b|mini\b|bluetooth|portatil|original))/g)].some(([, p, n]) => !t.includes(` ${p} ${n} `) && new RegExp(` ${p} \\d{1,2} `).test(t));
   }
-  const outraCoisa = (titulo, busca) => contrario(titulo, busca) || outroNumero(titulo, busca) || NOMES.some((n) => n.nao && partes(busca).includes('=' + n.id) && n.nao.test(arrumar(titulo)) && !n.nao.test(arrumar(busca)));
+  // "Fogão Cooktop 4 bocas" não tem forno: quem pede fogão quer o de piso.
+  const soCooktop = (titulo, busca) => /\bfog(ao|oes)\b/.test(semAcento(busca)) && !/cook ?top/.test(semAcento(busca)) && /\bcook ?top\b/.test(semAcento(titulo));
+  const outraCoisa = (titulo, busca) => contrario(titulo, busca) || soCooktop(titulo, busca) || outroNumero(titulo, busca) || NOMES.some((n) => n.nao && partes(busca).includes('=' + n.id) && n.nao.test(arrumar(titulo)) && !n.nao.test(arrumar(busca)));
 
   // O título tem tudo que foi buscado? ("128gb" também vale para "128 GB", "televisão" para "Smart TV")
   function combina(titulo, busca) {

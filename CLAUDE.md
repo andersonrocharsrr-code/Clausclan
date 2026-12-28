@@ -154,6 +154,8 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
   Aparência: modelo "Vitrine", aprovado pelo Anderson em dez/2026 (fonte Figtree, topo verde arredondado, dois produtos por linha, menu embaixo, "Filtrar" numa folha).
   Seções (botão "Seções" embaixo e tela inicial; o Anderson pediu para tirar os 3 pontos do topo): `ofertas/secoes.js` (cada item é uma busca; confira se traz resultado antes de colocar). Ícones Lucide no mesmo arquivo.
+  Lista de compras (aba "Lista", pedida pelo Anderson): vários produtos, total pelo menor preço e "Onde comprar" (cada um na melhor loja × tudo numa loja só). Contas em `ofertas/lista.js`, tela em `app.js`,
+  guardada em `localStorage` `ofertas.listas`. Procura de novo uma vez por dia, dois itens por vez. Cada item vale o mais barato ou o modelo escolhido (o mesmo código em outra loja conta como o mesmo produto). O frete não entra na conta e a tela avisa.
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`): `hist` (um ponto por dia), `alvo` (quanto quer pagar), `novo` (baixou e ele ainda não viu).
   Ao abrir (no máximo a cada 3 h) `conferirSalvos` procura cada salvo na loja dele; se não achar, mantém o preço antigo e diz a data. Aviso com o app fechado precisaria de APK novo.
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).

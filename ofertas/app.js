@@ -62,14 +62,18 @@
     return { achados, leu: !!achados.length || L.naoTem(loja, pagina) };
   }
 
+  // Escrita consertada: procura também como a pessoa escreveu. TV de 80 polegadas quase não existe: procura junto as de 75 e 85.
+  async function lerTudo(loja, q0) {
+    const [certa, ...perto] = await Promise.all([lerBusca(loja, loja.busca(q0)), ...[...L.buscasPerto(q0), ...(L.escrito(q0) ? [L.escrito(q0)] : [])].map((q) => (loja.busca(q, true) ? lerBusca(loja, loja.busca(q, true)) : Promise.reject()).catch(() => ({ achados: [] })))]);
+    const vistos = new Set(), achados = [certa, ...perto].flatMap((x) => x.achados).filter((p) => !vistos.has(id(p)) && vistos.add(id(p)));
+    return { achados, leu: certa.leu || !!achados.length };
+  }
+
   async function buscarNa(loja, minhaVez) {
     if (!loja.busca(busca)) { estado[loja.id] = { fase: 'fora' }; desenhar(); return; }
     estado[loja.id] = { fase: 'buscando' };
     try {
-      // Escrita consertada: procura também como a pessoa escreveu. TV de 80 polegadas quase não existe: procura junto as de 75 e 85.
-      const [certa, ...perto] = await Promise.all([lerBusca(loja, loja.busca(busca)), ...[...L.buscasPerto(busca), ...(L.escrito(busca) ? [L.escrito(busca)] : [])].map((q) => (loja.busca(q, true) ? lerBusca(loja, loja.busca(q, true)) : Promise.reject()).catch(() => ({ achados: [] })))]);
-      const vistos = new Set(), achados = [certa, ...perto].flatMap((x) => x.achados).filter((p) => !vistos.has(id(p)) && vistos.add(id(p)));
-      const leu = certa.leu || !!achados.length;
+      const { achados, leu } = await lerTudo(loja, busca);
       if (minhaVez !== vez) return;
       produtos = produtos.filter((p) => p.loja !== loja.id).concat(achados);
       estado[loja.id] = { fase: leu ? 'ok' : 'falha' };
@@ -356,10 +360,197 @@
     marcar(h.length - 1);
   }
 
-  function marcarAba() { document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === ($('#salvos').hidden ? 'buscar' : 'salvos'))); }
+  // ---- Lista de compras: vários produtos, o total e onde compensa comprar (contas em lista.js) ----
+  const C = window.Lista;
+  const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  let listas = ler('listas', []), listaAtual = ler('listaAtual', ''), onde = false, vistas = [], folha = null;
+  const minha = () => listas.find((l) => l.id === listaAtual) || listas[0];
+  const acharItem = (n) => listas.flatMap((l) => l.itens).find((i) => i.id === n);
+  const inteiro = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function marcarQtLista() { const l = minha(); $('#qtLista').textContent = (l && l.itens.length) || ''; }
+  function guardarListas() { gravar('listas', listas); gravar('listaAtual', (minha() || {}).id || ''); marcarQtLista(); }
+  const ver = (o) => vistas.push(o) - 1; // o número vai no botão "Ver na loja"
+  const foto = (o) => `<i class="mini">${o && o.imagem ? `<img src="${esc(o.imagem)}" alt="" loading="lazy">` : ic('list-checks')}</i>`;
+  const pixDe = (o) => (o.pix ? '<span class="pgto">no Pix</span>' : '');
+
+  // Procura um item em todas as lojas ligadas. Dois itens por vez, para não pesar na internet.
+  const buscandoItem = new Set(), fazendo = new Set(); // na fila; sendo procurados agora
+  let trabalhando = 0;
+  async function procurarItem(n) {
+    const q = acharItem(n).q, lojas = L.LOJAS.filter((l) => ligadas.includes(l.id) && l.busca(q));
+    let leu = 0, erro = '';
+    const achados = (await Promise.all(lojas.map(async (loja) => {
+      try {
+        const r = await lerTudo(loja, q); if (r.leu) leu++;
+        if (loja.id !== 'buscape') return r.achados;
+        const varias = L.comparar(r.achados, q).lista.filter((p) => p.qtLojas > 1).slice(0, 5);
+        const abertas = await Promise.all(varias.map((p) => pegar(p.url).then((h) => L.lerOfertasBuscape(h, p)).catch(() => [])));
+        return r.achados.concat(...abertas).filter((p) => !varias.some((v, i) => abertas[i].length && id(p) === id(v)));
+      } catch (e) { erro = e.message; return []; }
+    }))).flat();
+    const i = acharItem(n);
+    if (!i || i.q !== q) return; // apagou ou mudou enquanto procurava
+    i.falha = !leu ? erro || 'rede' : '';
+    if (leu) {
+      const r = L.comparar(achados, q);
+      // Veio vazio com várias lojas sem responder: melhor ficar com o preço que já tinha.
+      if (!r.lista.length && lojas.length - leu > 2 && i.ofertas.length) i.falha = 'rede';
+      else { i.ofertas = C.guardar(r.lista.map((p) => ({ ...p, quem: L.vendedorDe(p) }))); i.parecidos = r.parecidos; i.visto = Date.now(); }
+      if (i.modelo) {
+        const m = i.ofertas.find((o) => o.url === i.modelo.url) || i.ofertas.find((o) => C.mesmoProduto(i.modelo, o));
+        i.sumiu = !m; if (m && m.quem === i.modelo.quem) i.modelo = { ...m };
+      }
+      atualizarSalvos(achados);
+    }
+    guardarListas();
+  }
+  // Só o que ainda não tem preço de hoje; "tudo" procura de novo.
+  async function procurarItens(tudo) {
+    const l = minha();
+    if (!l) return;
+    for (const i of l.itens) if (tudo || !i.visto || dia(i.visto) !== dia()) if (!buscandoItem.has(i.id)) buscandoItem.add(i.id);
+    desenharCompras(); andarFila();
+  }
+  function andarFila() {
+    while (trabalhando < 2) {
+      const n = [...buscandoItem].find((x) => !fazendo.has(x));
+      if (!n) break;
+      fazendo.add(n); trabalhando++;
+      (acharItem(n) ? procurarItem(n) : Promise.resolve()).catch(() => { const i = acharItem(n); if (i) i.falha = 'rede'; }).then(() => {
+        trabalhando--; fazendo.delete(n); buscandoItem.delete(n); desenharCompras(); andarFila();
+      });
+    }
+  }
+
+  function linhaItem(i) {
+    const o = C.melhor(i), n = C.porLoja(i).size, busca = buscandoItem.has(i.id);
+    const texto = busca && !o ? 'Procurando nas lojas…'
+      : !o && i.parecidos && i.ofertas.length ? '<span class="nota">Não achei igual. Toque para escolher um parecido.</span>'
+        : !o && i.falha ? `<span class="nota">${i.falha === 'so-no-app' ? 'A busca só funciona no app do celular.' : 'Não consegui ler as lojas. Veja a internet.'}</span>`
+          : !o ? '<span class="nota">Não achei. Toque para mudar o nome.</span>'
+            : `${esc(o.quem)}${i.modelo ? ', modelo escolhido' : n > 1 ? `, menor de ${n} lojas` : ''}${busca ? '. Atualizando…' : i.sumiu ? '<span class="nota">Não apareceu hoje. O preço pode ter mudado.</span>' : dia(i.visto) !== dia() ? `. Preço de ${quando(i.visto)}` : ''}`;
+    return `<button class="compra" data-item="${i.id}">${foto(o)}<span><b>${esc(inteiro(i.q))}</b>${texto}</span>${o ? `<strong>${reais(o.preco)}${pixDe(o)}</strong>` : ''}</button>`;
+  }
+  const nProdutos = (n) => `${n} ${n === 1 ? 'produto' : 'produtos'}`;
+  function desenharCompras() {
+    if ($('#compras').hidden) return;
+    $('#titulo').textContent = onde ? 'Onde comprar' : 'Lista de compras'; $('#voltarLista').hidden = !onde;
+    const l = minha();
+    if (!l) {
+      $('#compras').innerHTML = `<h2>Vai comprar mais de uma coisa?</h2><p class="resumo">Coloque os produtos aqui. O app procura todos nas lojas, soma o menor preço de cada um e mostra se compensa comprar tudo numa loja só.</p><button class="botar" data-botar="1">${ic('plus')}Colocar produto</button>`;
+      return;
+    }
+    if (onde) return desenharOnde(l);
+    const r = C.contas(l.itens), falta = l.itens.filter((i) => buscandoItem.has(i.id)).length, n = r.cada.itens.length;
+    $('#compras').innerHTML = `${listas.length > 1 ? `<div class="fichas">${listas.map((x) => `<button class="ficha" data-lista="${x.id}" aria-pressed="${x === l}">${esc(x.nome)}</button>`).join('')}</div>` : ''}
+      <div class="conferir"><div><h2>${esc(l.nome)}</h2><p class="resumo">${falta ? `Procurando: ${falta === 1 ? 'falta 1 produto' : `faltam ${falta} produtos`}` : l.itens.length ? nProdutos(l.itens.length) : 'Lista vazia'}</p></div>${l.itens.length ? `<button data-refazer="1" ${falta ? 'disabled' : ''}>Atualizar preços</button>` : ''}</div>
+      ${l.itens.length ? `<div class="bloco">${l.itens.map(linhaItem).join('')}</div>` : ''}
+      <button class="botar" data-botar="1">${ic('plus')}Colocar produto</button>
+      ${n ? `<div class="conta"><p class="resumo">${r.semPreco ? `Total de ${n} dos ${l.itens.length} produtos` : 'Total pelo menor preço'}</p><p class="grande">${reais(r.cada.total)}</p><p class="resumo">Sem o frete.</p>${n > 1 ? `<button class="ir forte" data-onde="sim" ${falta ? 'disabled' : ''}>${falta ? 'Procurando…' : 'Ver onde comprar'}</button>` : ''}</div>` : ''}
+      <div class="links"><button data-nome="nova">Nova lista</button><button data-nome="mudar">Mudar nome</button><button data-apagar="1">Apagar lista</button></div>`;
+  }
+
+  let opcoes = [];
+  function desenharOnde(l) {
+    const r = C.contas(l.itens);
+    if (r.cada.itens.length < 2) { onde = false; return desenharCompras(); }
+    const uma = r.cada.lojas === 1 || (r.completas.length && r.economia <= 0); // a mais barata já é uma loja só
+    opcoes = uma ? [] : [{ ...r.cada, nome: 'Cada um na melhor loja', cada: true }];
+    opcoes.push(...r.completas.slice(0, 3), ...(r.completas.length ? [] : r.parciais.slice(0, 3)));
+    const cartaoOp = (o, i) => `<div class="conta ${i ? '' : 'boaConta'}">${i ? '' : `<span class="selo">${r.completas.length && !uma && r.economia > 0 ? `Mais barato: economiza ${reais(r.economia)}` : 'Mais barato'}</span>`}
+      <h2>${o.cada ? o.nome : `${o.falta.length ? `${o.itens.length} dos ${r.cada.itens.length}` : 'Tudo'} na loja ${esc(o.nome)}`}</h2><p class="grande">${reais(o.total)}</p>
+      <p class="resumo">${o.cada ? `${o.lojas} lojas, uma compra em cada` : o.falta.length ? `Não achei lá: ${o.falta.map((x) => esc(x.q)).join(', ')}` : 'Uma compra só'}</p>
+      ${o.cada ? `<dl>${o.itens.map((x) => `<div><dt>${esc(inteiro(x.item.q))}</dt><dd>${esc(x.oferta.quem)}</dd></div>`).join('')}</dl>` : ''}
+      <button class="ir ${i ? '' : 'forte'}" data-op="${i}">${o.cada ? 'Abrir as ofertas' : o.itens.length === 2 ? 'Ver os 2 produtos' : `Ver os ${o.itens.length} produtos`}</button></div>`;
+    $('#compras').innerHTML = `<h2>${esc(l.nome)}</h2>${r.semPreco ? `<p class="nota">${r.semPreco === 1 ? '1 produto ficou' : `${r.semPreco} produtos ficaram`} de fora da conta, sem preço.</p>` : ''}${opcoes.map(cartaoOp).join('')}
+      ${r.completas.length ? '' : '<p class="resumo">Nenhuma loja tem a lista inteira.</p>'}
+      <p class="resumo">O frete não está na conta: comprando em várias lojas, você pode pagar um frete em cada. ${l.itens.some((i) => !i.modelo) ? 'O modelo pode mudar de uma loja para outra. Para comparar o mesmo produto, toque nele na lista e escolha o modelo.' : ''}</p>`;
+  }
+  function mostrarOnde(sim) { onde = sim; desenharCompras(); scrollTo(0, 0); }
+
+  // Folha usada para colocar produto, escolher o modelo, dar nome à lista e abrir as ofertas.
+  function abrirFolha(f, titulo, corpo, pe) {
+    folha = f; $('#flTitulo').textContent = titulo; $('#flCorpo').innerHTML = corpo; $('#flPe').innerHTML = pe; $('#flPe').hidden = !pe;
+    $('#flPe').classList.toggle('um', $('#flPe').children.length === 1);
+    if ($('#folhaLista').hidden) abrirJanela($('#folhaLista'));
+    const c = $('#flTexto'); if (c && f.foco) c.focus();
+  }
+  function folhaTexto(f, titulo, rotulo, exemplo, valor, botao) {
+    abrirFolha({ ...f, foco: true }, titulo, `<label class="campo">${rotulo}<input id="flTexto" enterkeyhint="done" autocomplete="off" maxlength="80" placeholder="${esc(exemplo)}" value="${esc(valor)}"></label><div id="flSug" class="fichas"></div>`, `<button class="botao forte" data-pronto="1">${botao}</button>`);
+  }
+  $('#flCorpo').addEventListener('input', () => {
+    if (!folha || !['botar', 'renomear'].includes(folha.tipo)) return;
+    $('#flSug').innerHTML = L.sugerir($('#flTexto').value, []).slice(0, 6).map((s) => `<button class="ficha" data-sug="${esc(s)}">${esc(s)}</button>`).join('');
+  });
+  $('#flCorpo').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'flTexto') { e.preventDefault(); pronto(e.target.value); } });
+  function criarLista(nome) { const l = { id: novoId(), nome, itens: [] }; listas.push(l); listaAtual = l.id; return l; }
+  function pronto(v) {
+    v = v.trim().replace(/\s+/g, ' ');
+    if (!v) return aviso(folha.tipo === 'botar' || folha.tipo === 'renomear' ? 'Escreva o produto' : 'Escreva o nome da lista');
+    if (folha.tipo === 'botar') {
+      const l = minha() || criarLista('Minha lista');
+      if (l.itens.some((i) => i.q.toLowerCase() === v.toLowerCase())) return aviso('Esse já está na lista');
+      if (l.itens.length >= 30) return aviso('Cabem 30 produtos em cada lista');
+      l.itens.push({ id: novoId(), q: v, ofertas: [] });
+    } else if (folha.tipo === 'renomear') {
+      const i = acharItem(folha.item);
+      if (i && i.q !== v) { buscandoItem.delete(i.id); Object.assign(i, { id: novoId(), q: v, ofertas: [], modelo: null, visto: 0, falha: '', parecidos: false, sumiu: false }); }
+    } else if (folha.tipo === 'nova') criarLista(v);
+    else minha().nome = v;
+    guardarListas(); fechar(); desenharCompras(); procurarItens();
+  }
+  function abrirItem(n) {
+    const i = acharItem(n);
+    if (!i) return;
+    vistas = [];
+    const o = C.melhor(i), barato = C.melhor({ ...i, modelo: null });
+    // Os iguais (mesmo nome, mesma loja) aparecem uma vez só.
+    const ja = new Set(), l = (i.ofertas || []).filter((x) => { const k = x.quem + x.titulo; return !ja.has(k) && ja.add(k); }).slice(0, 40);
+    abrirFolha({ tipo: 'item', item: n, l }, inteiro(i.q), `
+      ${l.length ? `${barato ? `<h3>O que conta no total</h3><button class="escolha" data-modelo="-1" aria-pressed="${!i.modelo}"><span><b>O mais barato, qualquer modelo</b>Muda sozinho quando o preço mudar</span><strong>${reais(barato.preco)}</strong></button>` : ''}
+      <h3>${barato ? 'Ou escolha um modelo' : 'Não achei igual. Escolha um parecido'}</h3>${l.map((x, k) => `<button class="escolha" data-modelo="${k}" aria-pressed="${!!i.modelo && i.modelo.url === x.url}">${foto(x)}<span><b>${esc(x.titulo)}</b>${esc(x.quem)}${x.suspeito ? '. <span class="nota">Preço muito baixo, confira o vendedor</span>' : ''}</span><strong>${reais(x.preco)}</strong></button>`).join('')}`
+      : `<p class="vazio">${buscandoItem.has(n) ? 'Ainda procurando nas lojas…' : 'Não achei ofertas. Tente um nome mais simples, como "geladeira 400 litros".'}</p>`}
+      <div class="links"><button data-trocar="1">Mudar o nome</button><button data-tirar="1">Tirar da lista</button></div>`,
+    o ? `<button class="botao forte" data-ver="${ver(o)}">Ver na loja: ${esc(o.quem)}</button>` : '');
+  }
+  function abrirOpcao(k) {
+    const o = opcoes[k];
+    vistas = [];
+    abrirFolha({ tipo: 'opcao' }, o.cada ? 'As ofertas' : o.nome, o.itens.map((x) => `<button class="escolha" data-ver="${ver(x.oferta)}">${foto(x.oferta)}<span><b>${esc(x.oferta.titulo)}</b>${esc(x.oferta.quem)}${x.oferta.pix ? ', no Pix' : ''}</span><strong>${reais(x.oferta.preco)}</strong>${ic('chevron-right')}</button>`).join('') + '<p class="resumo">Toque em cada um para abrir na loja.</p>', '');
+  }
+  // Toques da lista de compras. Devolve true quando o toque era daqui.
+  function cliqueCompras(d, b) {
+    const l = minha(), i = folha && folha.item && acharItem(folha.item);
+    if (d.botar) folhaTexto({ tipo: 'botar' }, 'Colocar produto', 'O que você quer comprar?', 'Ex.: geladeira frost free', '', 'Colocar na lista');
+    else if (d.item) abrirItem(d.item);
+    else if (d.lista) { listaAtual = d.lista; guardarListas(); desenharCompras(); procurarItens(); }
+    else if (d.refazer) procurarItens(true);
+    else if (d.onde) mostrarOnde(d.onde === 'sim');
+    else if (d.op) abrirOpcao(+d.op);
+    else if (d.ver) window.open(vistas[d.ver].url, '_blank');
+    else if (d.pronto) pronto($('#flTexto').value);
+    else if (d.sug) pronto(d.sug);
+    else if (d.nome === 'nova') folhaTexto({ tipo: 'nova' }, 'Nova lista', 'Nome da lista', 'Ex.: Casa nova', '', 'Criar lista');
+    else if (d.nome) folhaTexto({ tipo: 'nome' }, 'Mudar nome', 'Nome da lista', '', l.nome, 'Guardar');
+    else if (d.trocar) folhaTexto({ tipo: 'renomear', item: folha.item }, 'Mudar o nome', 'O que você quer comprar?', '', i.q, 'Procurar');
+    else if (d.modelo) { i.modelo = d.modelo === '-1' ? null : { ...folha.l[d.modelo] }; i.sumiu = false; guardarListas(); fechar(); desenharCompras(); aviso(i.modelo ? 'Modelo escolhido' : 'Vale o mais barato'); }
+    else if (d.tirar) { l.itens = l.itens.filter((x) => x !== i); buscandoItem.delete(i.id); guardarListas(); fechar(); desenharCompras(); aviso('Tirado da lista'); }
+    else if (d.apagar) {
+      const f = $('#fundo');
+      f.innerHTML = `<div class="caixa"><h2>Apagar a lista “${esc(l.nome)}”?</h2><p>${l.itens.length ? `${nProdutos(l.itens.length)} ${l.itens.length === 1 ? 'sai' : 'saem'} junto. Não dá para desfazer.` : 'Ela está vazia.'}</p><div class="acoes"><button class="ir" data-apagarsim="1">Apagar</button><button data-apagarnao="1">Não apagar</button></div></div>`;
+      f.hidden = false;
+    } else if (d.apagarnao) $('#fundo').hidden = true;
+    else if (d.apagarsim) { $('#fundo').hidden = true; l.itens.forEach((x) => buscandoItem.delete(x.id)); listas = listas.filter((x) => x !== l); listaAtual = (listas[0] || {}).id || ''; guardarListas(); desenharCompras(); procurarItens(); }
+    else return false;
+    return true;
+  }
+
+  function marcarAba() { document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === (!$('#salvos').hidden ? 'salvos' : !$('#compras').hidden ? 'compras' : 'buscar'))); }
   function aba(n) {
     fechar();
-    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos'; marcarAba();
+    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos'; $('#compras').hidden = n !== 'compras'; marcarAba();
+    document.body.classList.toggle('naLista', n === 'compras'); onde = false;
+    if (n === 'compras') { desenharCompras(); procurarItens(); } else $('#titulo').textContent = 'Ofertas';
     if (n === 'salvos') {
       desenharSalvos();
       // Já viu a novidade: o aviso da tela inicial some (o cartão continua dizendo quanto baixou).
@@ -423,7 +614,8 @@
     if (e.target.classList.contains('tampa')) return fechar();
     if (!b) return;
     const d = b.dataset, fonte = b.closest('#salvos,#inicio') ? salvos : mostrados;
-    if (d.aba === 'buscar' && $('#salvos').hidden) irInicio(); // já estava na busca: volta ao começo
+    if (cliqueCompras(d, b)) return;
+    if (d.aba === 'buscar' && !$('#buscar').hidden) irInicio(); // já estava na busca: volta ao começo
     else if (d.aba) aba(d.aba);
     else if ('painel' in d) abrirPainel(d.painel);
     else if (d.folha) { fechar(); abrirJanela($('#folha')); }
@@ -506,10 +698,11 @@
     if (!$('#fundo').hidden) $('#fundo').hidden = true;
     else if (fechar()) return;
     else if (!$('#sugestoes').hidden) esconderSugestoes();
-    else if (!$('#salvos').hidden) aba('buscar');
+    else if (onde) mostrarOnde(false);
+    else if (!$('#salvos').hidden || !$('#compras').hidden) aba('buscar');
     else if (busca) irInicio();
     else plugin('App').exitApp();
   });
 
-  desenhar(); desenharSalvos(); desenharVersao(); verificarAtualizacao(); conferirSalvos();
+  desenhar(); desenharSalvos(); marcarQtLista(); desenharVersao(); verificarAtualizacao(); conferirSalvos();
 })();
