@@ -966,10 +966,7 @@
     const seta = ic('chevron-right');
     $('#secoes').innerHTML = s ? `<button class="promoDaSecao" data-verpromo="${secao}"><i>${ic('badge-percent')}</i><span><b>Promoções</b>O que está com desconto nesta seção</span>${seta}</button>
         <h2>O que você procura?</h2><div class="linhas">${s[2].map((b) => `<button data-secao="${esc(b)}"><span>${esc(inteiro(b))}</span>${seta}</button>`).join('')}</div>`
-      : `<h2>Destaques</h2><div class="grandes">${window.DESTAQUES.map(([nome, cor, vista, forma, exemplos, desenho]) => {
-        const n = window.SECOES.findIndex((x) => x[1] === nome);
-        return `<button data-versecao="${n}" class="${forma}" style="--c:${cor}"><b>${esc(nome)}</b>${exemplos ? `<small>${esc(exemplos)}</small>` : ''}<svg viewBox="${vista}" aria-hidden="true">${desenho}</svg></button>`;
-      }).join('')}</div>
+      : `<h2>Destaques</h2><div class="grandes">${window.DESTAQUES.map(([nome, cor, desenho]) => `<button data-versecao="${window.SECOES.findIndex((x) => x[1] === nome)}" style="--c:${cor}"><svg viewBox="0 0 120 84" aria-hidden="true">${desenho}</svg><b>${esc(nome)}</b></button>`).join('')}</div>
         <h2>Todas as seções</h2><div class="linhas">${window.SECOES.map((x, i) => `<button data-versecao="${i}"><i>${ic(x[0])}</i><span>${esc(x[1])}</span>${seta}</button>`).join('')}</div>
         <button class="escolher" data-folha="1">${ic('store')}Escolher as lojas da busca</button>`;
   }
