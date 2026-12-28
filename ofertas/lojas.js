@@ -71,11 +71,15 @@
   function lerAmazon(html, base) {
     return html.split(/(?=<div\b[^>]*data-component-type="s-search-result")/).slice(1).map((c) => {
       const pega = (re) => (c.match(re) || [])[1] || '';
-      const asin = pega(/data-asin="([A-Z0-9]{10})"/);
+      const asin = pega(/data-asin="([A-Z0-9]{10})"/), preco = lerPreco(pega(/<span class="a-price"[^>]*>\s*<span class="a-offscreen">([^<]+)</));
+      // Cupom da Amazon não tem código: a pessoa marca "Aplicar cupom" na página do produto. O preço final vem pronto ("Você paga R$ 93,96 com o cupom").
+      const q = (c.split('data-component-type="s-coupon-component"')[1] || '').slice(0, 2500), final = q.slice(0, 200).includes(asin) ? lerPreco((soTexto(q).match(/Voc[êe] paga (R\$\s*[\d.,]+\d)/) || [])[1] || '') : 0;
+      const taxa = final && preco ? Math.round((1 - final / preco) * 100) : 0;
+      const diz = (soTexto(q).match(/Cupom de (R\$\s*[\d.,]+\d|\d+ ?%)/) || [])[1]; // a Amazon conta sobre o preço cheio
       return {
         // Em roupa e calçado vêm dois <h2>: a marca e depois o nome (os que vêm depois do preço são de outros quadros).
         titulo: [...c.split('<span class="a-price"')[0].matchAll(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g)].filter((m) => !/header/.test(m[1])).map((m) => soTexto(m[2])).slice(0, 2).join(' '),
-        preco: lerPreco(pega(/<span class="a-price"[^>]*>\s*<span class="a-offscreen">([^<]+)</)),
+        preco, pix: /[àa] vista no Pix/.test(soTexto((c.split('<span class="a-price"')[1] || '').slice(0, 2500))), ...(taxa >= 1 && taxa <= 80 ? { cupom: { preco: final, taxa, diz: diz ? diz.replace(',00', '') : taxa + '%', primeira: false } } : {}),
         url: asin ? endereco('/dp/' + asin, base) : '',
         imagem: endereco(decodificar(pega(/<img\b[^>]*class="s-image"[^>]*\ssrc="([^"]+)"/)), base)
       };

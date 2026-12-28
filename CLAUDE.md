@@ -160,6 +160,7 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Cupons (aprovado pelo Anderson em dez/2026): `ofertas/cupons.js`. O app lê os códigos na página inicial da própria loja (1×/dia) e pergunta ao carrinho dela
   (`/api/checkout/pub/orderForms/simulation`, com o Pix) se o desconto vale naquele produto; só mostra o que a loja confirmou. Loja anuncia cupom vencido (a Brastemp faz isso), então nunca mostrar sem testar.
   Só lojas VTEX, em `LOJAS` do `cupons.js` (`canal` errado = "item não encontrado"; Consul é 3); a Bemol proíbe `/api`. Cupom geral entra no preço e na ordem; o de primeira compra só aparece embaixo; o que só vale no app da loja fica fora.
+  Cupom da Amazon não tem código: vem na própria busca (`s-coupon-component`, lido em `lerAmazon`) e a pessoa marca "Aplicar cupom" na página do produto.
   Não copiar cupom de site de cupons. Se um dia houver comissão de afiliado, avisar na tela. No Playwright, além de `OFERTAS_PEGAR`, defina `OFERTAS_POSTAR = async (url, dados) => json`.
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`): `hist` (um ponto por dia), `alvo` (quanto quer pagar), `novo` (baixou e ele ainda não viu).
   Ao abrir (no máximo a cada 3 h) `conferirSalvos` procura cada salvo na loja dele; se não achar, mantém o preço antigo e diz a data. Aviso com o app fechado precisaria de APK novo.

@@ -183,7 +183,7 @@
     const quem = p.vendedor && p.vendedor.toLowerCase() !== lojaDe(p.loja).nome.toLowerCase() ? `${p.loja === 'buscape' ? L.vendedorDe(p) : p.vendedor}, pelo ` : '';
     const c = p.cupom, geral = c && !c.primeira;
     return `<article class="item ${melhor ? 'melhor' : ''} ${deitado ? 'lado' : ''}">
-      ${c ? `<span class="selo tique">${ic('ticket-percent')}Cupom ${c.taxa}%</span>` : melhor ? '<span class="selo">Melhor oferta</span>' : ''}
+      ${c ? `<span class="selo tique">${ic('ticket-percent')}Cupom ${c.diz || c.taxa + '%'}</span>` : melhor ? '<span class="selo">Melhor oferta</span>' : ''}
       <button class="cor" data-salvar="${i}" aria-pressed="${salvo}" aria-label="${salvo ? 'Remover dos salvos' : 'Salvar'}">${ic('heart')}</button>
       <button class="foto" data-ir="${i}" tabindex="-1" aria-hidden="true">${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : ''}</button>
       <div class="tx"><p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(geral ? c.preco : p.preco)}</p>
@@ -686,6 +686,11 @@
   }
   async function abrirCupom(p) {
     const loja = lojaDe(p.loja), t = testados.get(id(p));
+    const conta = (c) => `<div class="soma"><p><span>Preço${p.pix ? ' no Pix' : ''}</span><span>${reais(p.preco)}</span></p><p><span>Desconto do cupom</span><span>− ${reais(p.preco - c.preco)}</span></p><p><span>Você paga${c.pix ? ' no Pix' : ''}</span><span>${reais(c.preco)}</span></p></div>`;
+    if (!p.cupom.cod) { // Amazon: sem código
+      vendoCupom = { ...p.cupom, url: p.url };
+      return abrirFolha({}, `Cupom ${loja.nome}`, `<div class="cupom"><div class="cima"><h3>${esc(p.cupom.diz)} de desconto</h3><p>Este não tem código. Na página do produto, marque <b>Aplicar cupom</b>, perto do preço, antes de pôr no carrinho.</p></div></div><div class="soma"><p><span>Preço sem o cupom</span><span>${reais(p.preco)}</span></p><p><span>Você paga</span><span>${reais(p.cupom.preco)}</span></p></div><p class="resumo">É preciso entrar na sua conta da ${loja.nome}. O desconto aparece no fim da compra. O frete não está incluído.</p>`, `<button class="botao forte" data-usarcupom="1">Abrir na ${loja.nome}</button>`);
+    }
     if (!t || Date.now() - t.visto > 30 * 60000) { // a tela ficou aberta: confere de novo antes de prometer o desconto
       aviso('Conferindo o cupom na loja…');
       let l; try { l = await testarCupons(loja, p, true); } catch (e) { return aviso('Não consegui conferir agora. Tente de novo.'); }
@@ -696,7 +701,7 @@
     }
     const c = vendoCupom = p.cupom; c.url = p.url;
     abrirFolha({}, `Cupom ${loja.nome}`, bilhete(`${c.taxa}% de desconto`, [c.primeira ? 'Só na primeira compra na loja' : '', `A loja confirmou neste produto às ${hora(testados.get(id(p)).visto)}`], c.cod)
-      + `<div class="soma"><p><span>Preço${p.pix ? ' no Pix' : ''}</span><span>${reais(p.preco)}</span></p><p><span>Desconto do cupom</span><span>− ${reais(p.preco - c.preco)}</span></p><p><span>Você paga${c.pix ? ' no Pix' : ''}</span><span>${reais(c.preco)}</span></p></div>
+      + `${conta(c)}
       <p class="resumo">Cole o código no carrinho da loja e confira o desconto antes de pagar. O frete não está incluído.</p>`, '<button class="botao forte" data-usarcupom="1">Copiar e abrir a loja</button>');
   }
 
@@ -708,7 +713,8 @@
     $('#cupons').innerHTML = `<div class="titulo"><p class="resumo">${juntando ? `Testando nas lojas… faltam ${faltaCupom}` : l.length ? 'O app testou cada um na loja hoje.' : ''}</p>${juntando ? '' : '<button data-retestar="1">Testar de novo</button>'}</div>`
       + l.map((c) => bilhete(c.de === c.ate ? `${c.ate}% de desconto` : `De ${c.de}% a ${c.ate}% de desconto`, [`<b>${esc(c.loja.nome)}</b>${c.todos ? '' : ', em produtos selecionados'}`, c.primeira ? 'Só na primeira compra na loja' : '', `Funcionou às ${hora(c.visto)}`], c.cod).replace('</button></div></div>', `</button><button class="copia" data-abrir="${c.loja.id}">Abrir loja</button></div></div>`)).join('')
       + (!l.length && !juntando ? `<p class="vazio">${NATIVO || window.OFERTAS_POSTAR ? 'Nenhum cupom funcionou agora. Confira a internet ou tente mais tarde.' : 'Os cupons só funcionam no app instalado no celular.'}</p>` : '')
-      + (l.length ? '<p class="resumo">Algumas lojas aceitam o código só para alguns produtos. Confira o desconto no carrinho antes de pagar.</p>' : '');
+      + (l.length ? '<p class="resumo">Algumas lojas aceitam o código só para alguns produtos. Confira o desconto no carrinho antes de pagar.</p>' : '')
+      + '<p class="resumo">Na Amazon o cupom é de cada produto. Ele aparece na busca, com o selo amarelo.</p>';
   }
   function juntarCupons(tudo) {
     if (juntando) return;
@@ -816,7 +822,7 @@
     if (b.id === 'voltarLista' && !$('#cupons').hidden) return aba('buscar');
     if (d.copiar) return copiar(d.copiar);
     if (d.cupom) return abrirCupom(mostrados[d.cupom]);
-    if (d.usarcupom) { copiar(vendoCupom.cod); fechar(); return window.open(vendoCupom.url, '_blank'); }
+    if (d.usarcupom) { if (vendoCupom.cod) copiar(vendoCupom.cod); fechar(); return window.open(vendoCupom.url, '_blank'); }
     if (d.retestar) return juntarCupons(true);
     if (d.abrir && !$('#cupons').hidden) return abrirDentro(`https://${hostDe(lojaDe(d.abrir))}/`);
     if (cliqueCompras(d, b)) return;
