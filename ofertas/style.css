@@ -141,3 +141,4 @@ progress::-webkit-progress-bar{background:var(--linha)}progress::-webkit-progres
 .soma{background:var(--papel);border-radius:18px;padding:10px 16px;margin:0 0 12px}.soma p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:5px 0;font-size:15px}.soma p:last-child{border-top:1px solid var(--linha);margin-top:6px;padding:11px 0 5px;font-weight:800;font-size:20px}
 .secoes.tres{grid-template-columns:repeat(3,1fr)}.selo.baixa{background:var(--verde);color:#fff;font-size:14px}.antes{margin:6px 0 0}.antes+.preco{margin-top:0}
 .correr{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 6px;padding:2px 16px;scrollbar-width:none}.correr::-webkit-scrollbar{display:none}.correr .ficha{flex:none}#promos .titulo{margin:16px 0 12px}#promos .titulo h2{margin:0}#promos .titulo button{display:flex;align-items:center;gap:4px}#promos .titulo svg{width:18px;height:18px}
+#promoLista h3{font-size:16px;margin:22px 0 12px}

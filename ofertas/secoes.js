@@ -1,7 +1,7 @@
 /* Seções do painel: [ícone, nome, buscas]. Para mudar uma seção, é só mexer na linha dela. */
 window.SECOES = [
   ["tv", "TV e vídeo", ["smart tv", "smart tv 32", "smart tv 43", "smart tv 50", "smart tv 55", "smart tv 65", "tv box", "projetor", "suporte para tv", "antena para tv"]],
-  ["smartphone", "Celulares", ["celular samsung", "celular motorola", "celular xiaomi", "iphone", "smartwatch", "carregador portátil", "carregador de celular", "capinha de celular"]],
+  ["smartphone", "Celulares", ["celular samsung", "celular motorola", "celular xiaomi", "iphone", "smartwatch", "carregador portátil", "carregador usb c", "capinha de celular"]],
   ["refrigerator", "Eletrodomésticos", ["geladeira", "freezer", "frigobar", "fogão", "cooktop", "forno elétrico", "micro-ondas", "máquina de lavar", "secadora de roupas", "lava-louças", "purificador de água"]],
   ["cooking-pot", "Cozinha", ["air fryer", "liquidificador", "batedeira", "cafeteira", "sanduicheira", "panela de pressão", "jogo de panelas", "jogo de talheres", "jogo de copos", "garrafa térmica"]],
   ["bed-double", "Cama, mesa e banho", ["jogo de cama casal", "jogo de cama solteiro", "edredom", "cobertor", "travesseiro", "toalha de banho", "toalha de mesa", "cortina", "tapete", "rede de dormir"]],
@@ -11,13 +11,13 @@ window.SECOES = [
   ["wind", "Ar e ventilação", ["ar-condicionado 9000 btus", "ar-condicionado 12000 btus", "ar-condicionado portátil", "ventilador de mesa", "ventilador de coluna", "ventilador de teto", "climatizador"]],
   ["laptop", "Informática", ["notebook", "computador", "monitor", "impressora", "teclado", "mouse", "roteador", "ssd", "pen drive", "tablet"]],
   ["headphones", "Som e fones", ["caixa de som", "fone bluetooth", "headset gamer", "soundbar", "microfone", "rádio portátil"]],
-  ["gamepad-2", "Games", ["playstation 5", "xbox series", "nintendo switch", "controle xbox", "controle ps5", "cadeira gamer"]],
+  ["gamepad-2", "Games", ["playstation 5", "xbox series", "nintendo switch", "jogo ps5", "jogo nintendo switch", "controle ps5", "controle xbox", "headset gamer", "cadeira gamer"]],
   ["washing-machine", "Limpeza e lavanderia", ["aspirador de pó", "aspirador robô", "ferro de passar", "tanquinho", "vaporizador de roupas", "varal"]],
-  ["shirt", "Moda", ["vestido", "camiseta masculina", "camisa polo", "calça jeans", "bermuda", "blusa feminina", "roupa infantil", "mochila", "relógio masculino"]],
+  ["shirt", "Moda", ["vestido", "camiseta masculina", "camisa polo", "calça jeans", "bermuda", "blusa feminina", "conjunto infantil", "mochila", "relógio masculino"]],
   ["sparkles", "Beleza e saúde", ["secador de cabelo", "chapinha", "escova secadora", "barbeador", "máquina de cortar cabelo", "perfume feminino", "perfume masculino", "medidor de pressão"]],
   ["baby", "Bebês e crianças", ["fralda", "carrinho de bebê", "cadeirinha para carro", "banheira de bebê", "boneca", "carrinho de brinquedo", "bicicleta infantil"]],
   ["dumbbell", "Esporte e lazer", ["bicicleta aro 29", "bicicleta ergométrica", "esteira", "halteres", "bola de futebol", "barraca de camping", "caixa térmica", "piscina"]],
-  ["car", "Carro e moto", ["pneu", "bateria de carro", "som automotivo", "capacete", "óleo de motor", "compressor de ar", "aspirador para carro"]]
+  ["car", "Carro e moto", ["pneu", "capacete", "compressor de ar", "som automotivo", "óleo de motor", "bateria de carro", "aspirador para carro", "carregador veicular", "suporte veicular"]]
 ];
 
 /* Ícones Lucide (lucide.dev, licença ISC). */

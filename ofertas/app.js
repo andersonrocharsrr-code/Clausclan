@@ -674,13 +674,13 @@
   }
 
   // ---- Tela Promoções: escolhe a seção e vê o que as lojas dizem que baixou ----
-  const LEVA = 3; // tipos de produto procurados por vez em "Tudo"
+  const LEVA = 3; // tipos de produto procurados por vez em "Tudo"; descendo a tela vêm os próximos
   let promo = { cat: null, item: '', n: LEVA, ordem: 'taxa' }, promoVista = [], promoFila = [], promoAndando = 0, promoTempo = 0;
   const achadas = new Map(Object.entries(ler('promos', {}))); // item → { visto, l, faltam }
   const itensPromo = () => (promo.item ? [promo.item] : window.SECOES[promo.cat][2].slice(0, promo.n));
   const promoValida = (a) => a && !a.faltam && Date.now() - a.visto < 3 * 3600e3;
   function guardarPromos() {
-    const l = [...achadas].filter(([, a]) => promoValida(a)).sort((a, b) => b[1].visto - a[1].visto).slice(0, 12);
+    const l = [...achadas].filter(([, a]) => promoValida(a)).sort((a, b) => b[1].visto - a[1].visto).slice(0, 40);
     try { gravar('promos', Object.fromEntries(l)); } catch (e) { /* sem espaço: procura de novo na próxima vez */ }
   }
   function procurarPromos(tudo) {
@@ -718,16 +718,42 @@
       return;
     }
     const itens = itensPromo(), as = itens.map((q) => achadas.get(q)).filter(Boolean), faltam = as.reduce((n, a) => n + a.faltam, 0), vistos = new Set();
-    promoVista = as.flatMap((a) => a.l).filter((p) => !vistos.has(id(p)) && vistos.add(id(p))).sort((a, b) => (promo.ordem === 'taxa' ? b.taxa - a.taxa || paga(a) - paga(b) : paga(a) - paga(b)));
-    const n = promoVista.length, resto = promo.item ? 0 : s[2].length - itens.length, falhou = !faltam && as.every((a) => !a.leu && !a.l.length);
-    const fichas = $('#promos .correr'), rolou = fichas ? fichas.scrollLeft : 0;
-    $('#promos').innerHTML = `<div class="correr"><button class="ficha" data-tipo="" aria-pressed="${!promo.item}">Tudo</button>${s[2].map((q) => `<button class="ficha" data-tipo="${esc(q)}" aria-pressed="${q === promo.item}">${esc(inteiro(q))}</button>`).join('')}</div>
-      <div class="titulo"><h2 role="status">${n ? `${n} ${n === 1 ? 'promoção' : 'promoções'}` : faltam ? 'Procurando…' : 'Nenhuma promoção'}</h2><button data-ordenar="1">${promo.ordem === 'taxa' ? 'Maior desconto' : 'Menor preço'}${ic('chevron-down')}</button></div>
-      ${faltam ? `<p class="resumo">Procurando nas lojas… faltam ${faltam} respostas.</p>` : n ? '<p class="resumo">O preço de antes é o que cada loja informa. O frete não está incluído.</p>' : `<p class="vazio">${falhou ? (NATIVO || window.OFERTAS_PEGAR ? 'Não consegui falar com as lojas. Confira a internet.' : 'As promoções só funcionam no app instalado no celular.') : 'Nenhuma loja baixou o preço destes produtos agora. Escolha outro tipo em cima.'}</p>`}
-      ${n ? `<div class="grade">${promoVista.map((p, i) => cartao(p, i, { promo: true })).join('')}</div>` : faltam ? `<div class="grade">${'<div class="vulto"></div>'.repeat(4)}</div>` : ''}
-      ${!faltam ? `<div class="fichas mais">${resto > 0 ? `<button class="ficha" data-maispromo="1">Ver também ${s[2].slice(itens.length, itens.length + LEVA).map(esc).join(', ')}</button>` : ''}<button class="ficha" data-denovopromo="1">Procurar de novo</button></div>` : ''}`;
+    const resto = promo.item ? 0 : s[2].length - itens.length, falhou = !faltam && as.every((a) => !a.leu && !a.l.length);
+    // Cada grupo de tipos fica no seu lugar: o que chega depois entra embaixo e não empurra o que a pessoa está vendo.
+    promoVista = [];
+    const grupos = [];
+    for (let k = 0; k < itens.length; k += LEVA) {
+      const qs = itens.slice(k, k + LEVA), l = qs.flatMap((q) => (achadas.get(q) || { l: [] }).l).filter((p) => !vistos.has(id(p)) && vistos.add(id(p)))
+        .sort((a, b) => (promo.ordem === 'taxa' ? b.taxa - a.taxa || paga(a) - paga(b) : paga(a) - paga(b)));
+      const espera = qs.some((q) => (achadas.get(q) || {}).faltam), base = promoVista.length;
+      promoVista.push(...l);
+      grupos.push(`${promo.item ? '' : `<h3>${esc(inteiro(new Intl.ListFormat('pt-BR').format(qs)))}</h3>`}${l.length ? `<div class="grade">${l.map((p, n) => cartao(p, base + n, { promo: true })).join('')}</div>`
+        : espera ? `<div class="grade">${'<div class="vulto"></div>'.repeat(2)}</div>` : falhou ? '' : '<p class="resumo">Nenhuma loja baixou o preço destes agora.</p>'}`);
+    }
+    const n = promoVista.length, fichas = $('#promos .correr'), rolou = fichas ? fichas.scrollLeft : 0;
+    if (!$('#promoLista')) $('#promos').innerHTML = '<div id="promoTopo"></div><div id="promoLista"></div><div id="promoFim"></div>';
+    $('#promoTopo').innerHTML = `<div class="correr"><button class="ficha" data-tipo="" aria-pressed="${!promo.item}">Tudo</button>${s[2].map((q) => `<button class="ficha" data-tipo="${esc(q)}" aria-pressed="${q === promo.item}">${esc(inteiro(q))}</button>`).join('')}</div>
+      <div class="titulo"><h2 role="status">${n ? `${n} ${n === 1 ? 'promoção' : 'promoções'}${resto ? ' até aqui' : ''}` : faltam ? 'Procurando…' : 'Nenhuma promoção'}</h2><button data-ordenar="1">${promo.ordem === 'taxa' ? 'Maior desconto' : 'Menor preço'}${ic('chevron-down')}</button></div>
+      <p class="resumo">O preço de antes é o que cada loja informa. O frete não está incluído.</p>`;
     $('#promos .correr').scrollLeft = rolou;
+    const caixa = $('#promoLista');
+    while (caixa.children.length > grupos.length) caixa.lastChild.remove();
+    grupos.forEach((h, k) => {
+      const d = caixa.children[k] || caixa.appendChild(document.createElement('div'));
+      if (d.feito !== h) { d.innerHTML = h; d.feito = h; }
+    });
+    $('#promoFim').innerHTML = faltam ? `<p class="resumo">Procurando nas lojas… faltam ${faltam} respostas.</p>`
+      : falhou ? `<p class="vazio">${NATIVO || window.OFERTAS_PEGAR ? 'Não consegui falar com as lojas. Confira a internet.' : 'As promoções só funcionam no app instalado no celular.'}</p><div class="fichas mais"><button class="ficha" data-denovopromo="1">Procurar de novo</button></div>`
+        : resto ? '' : `<div class="fichas mais"><button class="ficha" data-denovopromo="1">Procurar de novo</button></div>`;
+    if (!faltam && !falhou && resto) seguirPromos();
   }
+  // Chegou perto do fim da lista: procura os próximos tipos da seção, até passar por todos.
+  function seguirPromos() {
+    if ($('#promos').hidden || promo.cat === null || promo.item || promo.n >= window.SECOES[promo.cat][2].length) return;
+    if (itensPromo().some((q) => (achadas.get(q) || {}).faltam)) return;
+    if (innerHeight + scrollY > document.documentElement.scrollHeight - 1400) escolherPromo({ n: promo.n + LEVA });
+  }
+  addEventListener('scroll', seguirPromos, { passive: true });
   function escolherPromo(m) { promo = { ...promo, ...m }; if (promo.cat !== null) procurarPromos(); else promoFila.length = 0; desenharPromos(); }
   function voltarPromos() { if (promo.cat === null) return aba('buscar'); escolherPromo({ cat: null, item: '', n: LEVA }); [...achadas].forEach(([q, a]) => { if (a.faltam) achadas.delete(q); }); scrollTo(0, 0); }
 
@@ -884,7 +910,6 @@
     if (d.promo) { escolherPromo({ cat: +d.promo, item: '', n: LEVA }); return scrollTo(0, 0); }
     if ('tipo' in d) { escolherPromo({ item: d.tipo }); return scrollTo(0, 0); }
     if (d.ordenar) return escolherPromo({ ordem: promo.ordem === 'taxa' ? 'preco' : 'taxa' });
-    if (d.maispromo) return escolherPromo({ n: promo.n + LEVA });
     if (d.denovopromo) { procurarPromos(true); return desenharPromos(); }
     if (d.copiar) return copiar(d.copiar);
     if (d.cupom) return abrirCupom(fonte[d.cupom]);

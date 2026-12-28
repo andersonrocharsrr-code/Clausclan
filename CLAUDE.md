@@ -158,7 +158,7 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   guardada em `localStorage` `ofertas.listas`. Procura de novo uma vez por dia, dois itens por vez. Cada item vale o mais barato ou o modelo escolhido (o mesmo código em outra loja conta como o mesmo produto). O frete não entra na conta e a tela avisa.
   Arrastar o produto para a esquerda mostra a lixeira vermelha (até depois da metade já exclui, com "Desfazer"); "Tirar da lista" continua dentro do produto. As janelas (`.tampa`) entram e saem deslizando: abra com `abrirJanela` e feche com `fechar`, nunca mexendo só no `hidden`.
   Promoções (tela inicial → Promoções → seção; pedido do Anderson): os leitores de `lojas.js` trazem `de` (preço de antes que a loja informa) e `promocoes` em `lista.js` decide.
-  Não é promoção: só o desconto do Pix, menos de 5%, mais de 80% ("de" errado) ou o mesmo modelo mais barato em outra loja. Procura 3 tipos de produto da seção por vez e guarda por 3 horas (`ofertas.promos`).
+  Não é promoção: só o desconto do Pix, menos de 5%, mais de 80% ("de" errado) ou o mesmo modelo mais barato em outra loja. Procura 3 tipos de produto da seção por vez (descendo a tela vêm os próximos, até o último) e guarda por 3 horas (`ofertas.promos`).
   Buscapé, Dutra, Kalunga e Decathlon não trazem `de`.
   Cupons (aprovado pelo Anderson em dez/2026): `ofertas/cupons.js`. O app lê os códigos na página inicial da própria loja (1×/dia) e pergunta ao carrinho dela
   (`/api/checkout/pub/orderForms/simulation`, com o Pix) se o desconto vale naquele produto; só mostra o que a loja confirmou. Loja anuncia cupom vencido (a Brastemp faz isso), então nunca mostrar sem testar.
