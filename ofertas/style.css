@@ -144,8 +144,7 @@ progress::-webkit-progress-bar{background:var(--linha)}progress::-webkit-progres
 #promoLista h3{font-size:16px;margin:22px 0 12px}
 html,body{overscroll-behavior-y:contain}
 #puxar{position:absolute;left:0;right:0;height:64px;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .2s}
-#puxar i{width:44px;height:44px;border-radius:50%;background:var(--papel);box-shadow:0 6px 18px #0f5c4333,0 1px 3px #0f5c4322;transition:background .2s,transform .18s cubic-bezier(.3,1.6,.6,1)}
-#puxar svg{width:44px;height:44px;display:block}#puxar circle{fill:none;stroke-width:3.2;stroke:var(--suave);transition:stroke .2s}#puxar .arco{stroke:var(--verde);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
-#puxar.pronto i{background:var(--verde)}#puxar.pronto circle{stroke:#ffffff38}#puxar.pronto .arco{stroke:#fff}
+#puxar i{width:44px;height:44px;transition:transform .18s cubic-bezier(.3,1.6,.6,1)}
+#puxar svg{width:44px;height:44px;display:block}#puxar circle{fill:none;stroke-width:3.4;stroke:none}#puxar .arco{stroke:var(--verde);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
 #puxar span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #puxar.girando svg{animation:gira 1s linear infinite}#puxar.girando .arco{animation:arco 1.4s ease-in-out infinite}@keyframes gira{to{transform:rotate(270deg)}}@keyframes arco{0%,100%{stroke-dashoffset:82}50%{stroke-dashoffset:35}}main.volta{transition:transform .25s ease}
