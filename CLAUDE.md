@@ -160,6 +160,7 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Promoções (tela inicial → Promoções → seção; pedido do Anderson): os leitores de `lojas.js` trazem `de` (preço de antes que a loja informa) e `promocoes` em `lista.js` decide.
   Não é promoção: só o desconto do Pix, menos de 5%, mais de 80% ("de" errado) ou o mesmo modelo mais barato em outra loja. Procura 3 tipos de produto da seção por vez (descendo a tela vêm os próximos, até o último) e guarda por 3 horas, só no mesmo dia (`ofertas.promos`); ao voltar para o app com a lista vencida, procura de novo.
   Buscapé, Dutra, Kalunga e Decathlon não trazem `de`.
+  Puxar a tela para baixo atualiza a tela aberta (`atualizarTela`). Em Promoções a lista fica na tela até as lojas responderem: sai o que acabou, entra o que é novo (selo "nova"); loja que não respondeu mantém o que tinha.
   Cupons (aprovado pelo Anderson em dez/2026): `ofertas/cupons.js`. O app lê os códigos na página inicial da própria loja (1×/dia) e pergunta ao carrinho dela
   (`/api/checkout/pub/orderForms/simulation`, com o Pix) se o desconto vale naquele produto; só mostra o que a loja confirmou. Loja anuncia cupom vencido (a Brastemp faz isso), então nunca mostrar sem testar.
   Só lojas VTEX, em `LOJAS` do `cupons.js` (`canal` errado = "item não encontrado"; Consul é 3); a Bemol proíbe `/api`. Cupom geral entra no preço e na ordem; o de primeira compra só aparece embaixo; o que só vale no app da loja fica fora.
