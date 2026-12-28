@@ -157,6 +157,15 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Lista de compras (aba "Lista", pedida pelo Anderson): vários produtos, total pelo menor preço e "Onde comprar" (cada um na melhor loja × tudo numa loja só). Contas em `ofertas/lista.js`, tela em `app.js`,
   guardada em `localStorage` `ofertas.listas`. Procura de novo uma vez por dia, dois itens por vez. Cada item vale o mais barato ou o modelo escolhido (o mesmo código em outra loja conta como o mesmo produto). O frete não entra na conta e a tela avisa.
   Arrastar o produto para a esquerda mostra a lixeira vermelha (até depois da metade já exclui, com "Desfazer"); "Tirar da lista" continua dentro do produto. As janelas (`.tampa`) entram e saem deslizando: abra com `abrirJanela` e feche com `fechar`, nunca mexendo só no `hidden`.
+  Promoções (tela inicial → Promoções → seção; pedido do Anderson): os leitores de `lojas.js` trazem `de` (preço de antes que a loja informa) e `promocoes` em `lista.js` decide.
+  Não é promoção: só o desconto do Pix, menos de 5%, mais de 80% ("de" errado) ou o mesmo modelo mais barato em outra loja. Procura 3 tipos de produto da seção por vez (descendo a tela vêm os próximos, até o último) e guarda por 3 horas, só no mesmo dia (`ofertas.promos`); ao voltar para o app com a lista vencida, procura de novo.
+  Buscapé, Dutra, Kalunga e Decathlon não trazem `de`.
+  Puxar a tela para baixo atualiza a tela aberta (`atualizarTela`). Em Promoções a lista fica na tela até as lojas responderem: sai o que acabou, entra o que é novo (selo "nova"); loja que não respondeu mantém o que tinha.
+  Cupons (aprovado pelo Anderson em dez/2026): `ofertas/cupons.js`. O app lê os códigos na página inicial da própria loja (1×/dia) e pergunta ao carrinho dela
+  (`/api/checkout/pub/orderForms/simulation`, com o Pix) se o desconto vale naquele produto; só mostra o que a loja confirmou. Loja anuncia cupom vencido (a Brastemp faz isso), então nunca mostrar sem testar.
+  Só lojas VTEX, em `LOJAS` do `cupons.js` (`canal` errado = "item não encontrado"; Consul é 3); a Bemol proíbe `/api`. Cupom geral entra no preço e na ordem; o de primeira compra só aparece embaixo; o que só vale no app da loja fica fora.
+  Cupom da Amazon não tem código: vem na própria busca (`s-coupon-component`, lido em `lerAmazon`) e a pessoa marca "Aplicar cupom" na página do produto.
+  Não copiar cupom de site de cupons. Se um dia houver comissão de afiliado, avisar na tela. No Playwright, além de `OFERTAS_PEGAR`, defina `OFERTAS_POSTAR = async (url, dados) => json`.
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`): `hist` (um ponto por dia), `alvo` (quanto quer pagar), `novo` (baixou e ele ainda não viu).
   Ao abrir (no máximo a cada 3 h) `conferirSalvos` procura cada salvo na loja dele; se não achar, mantém o preço antigo e diz a data. Aviso com o app fechado precisaria de APK novo.
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).
