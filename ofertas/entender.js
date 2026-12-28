@@ -4,7 +4,7 @@
 (function (raiz) {
   'use strict';
   const no = typeof module !== 'undefined' && module.exports;
-  const { PALAVRAS, FRASES, COMUNS } = no ? require('./palavras.js') : raiz.PALAVRAS_LOJAS;
+  const { PALAVRAS, FRASES, COMUNS, DEIXAR = '' } = no ? require('./palavras.js') : raiz.PALAVRAS_LOJAS;
   const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const LIGA = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'para', 'pra', 'sem', 'por', 'em', 'e', 'a', 'o', 'as', 'os', 'um', 'uma', 'no', 'na']);
 
@@ -40,8 +40,30 @@
     [/\b(?:whiksy|whisyk|wisky|uisk[iy])\b/, 'whisky'], [/\bgorwth\b/, 'growth'], [/(?<=\b(?:ipad|iphone|watch|macbook) )appel\b|\bappel(?= (?:ipad|iphone|watch|macbook))/, 'apple'], [/\bcolagen\b/, 'colageno'], [/\bquene\b/, 'queen'], [/^(tanquinho|depurador|cooktop|coifa|lavadora|fogao|adega)( .*?)?\bsugar\b/, '$1$2suggar'], [/^cadeira game\b/, 'cadeira gamer'], [/^(?:drome|dorne|dronne)\b/, 'drone'],
     [/^portatil carregador\b/, 'carregador portatil'], [new RegExp('^(' + CASA + ' (?:.* )?)(?:braco|banco)(?= \\d|$| (?:samsung|electrolux|midea|consul|philco|lg|feminino|masculino)\\b)'), '$1branco'], [new RegExp('^(' + CASA + ' (?:.* )?)(?:peto|perto|pret)(?= )'), '$1preto'], [/^(aspirador de po|cadeira gamer|caixa de som|ar condicionado|air fryer) (?:peto|perto|pret)\b/, '$1 preto'],
   ];
+  // Número falado ("quatrocentos litros", "um tera", "doze mil btus"), como sai na busca por voz.
+  const N1 = 'um uma dois duas tres quatro cinco seis sete oito nove dez onze doze treze quatorze catorze quinze dezesseis dezessete dezoito dezenove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa cem cento duzentos duzentas trezentos trezentas quatrocentos quatrocentas quinhentos quinhentas seiscentos seiscentas setecentos setecentas oitocentos oitocentas novecentos novecentas'.split(' ');
+  const N2 = [1, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, 15, 16, 17, 18, 19, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 200, 200, 300, 300, 400, 400, 500, 500, 600, 600, 700, 700, 800, 800, 900, 900];
+  const NUM = '(?:' + [...N1].sort((a, b) => b.length - a.length).join('|') + '|mil)', FALA = NUM + '(?: (?:e )?' + NUM + ')*';
+  const UNIDADE = '(?:litros?|quilos?|kilos?|gramas?|watts?|polegadas?|btus?|gigas?|gb|teras?|tb|centimetros?|metros?|bocas?|portas?|lugares|lugar|gavetas?|mah|miliamperes?|amperes?|volts?|hertz|pecas?|unidades?|folhas?|ml|mililitros?|cabecas?|degraus?|pessoas|velocidades|cadeiras|andares|prateleiras|vagas|marchas)';
+  const contar = (t) => { let total = 0, parte = 0; t.split(' ').forEach((p) => { if (p === 'mil') { total += (parte || 1) * 1000; parte = 0; } else if (p !== 'e') parte += N2[N1.indexOf(p)]; }); return total + parte; };
+  const MEIO = new RegExp(`(^| )(${FALA}|\\d+) (litros?|quilos?|metros?) e meio(?= |$)`, 'g'), FALADO = new RegExp(`(^| )(${FALA})(?= ${UNIDADE}(?: |$))`, 'g');
+  const FALADO2 = new RegExp(`(^|.* )((?:smart )?tv|televisao|monitor|iphone|play ?station|play|ps|redmi note|redmi|galaxy [as]|tamanho|numero|aro) (${FALA})(?= |$)`);
+  const numeros = (s) => s.replace(new RegExp(`(\\d) mil(?= ${UNIDADE})`, 'g'), '$1000').replace(MEIO, (_, a, n, u) => `${a}${/^\d/.test(n) ? n : contar(n)},5 ${u}`).replace(FALADO, (_, a, n) => a + contar(n))
+    .replace(FALADO2, (tudo, a, p, n) => (/^(um|uma)$/.test(n) ? tudo : `${a}${p}${/ [as]$/.test(p) ? '' : ' '}${contar(n)}`));
+  // Mais conversa: "vc tem...", "qual ... comprar", "para presente", "em 12x", "na cor preto", "da marca Wap".
+  const CORES = '(?:pret[oa]|branc[oa]|prata|inox|cinza|azul|vermelh[oa]|rosa|verde|bege|marrom|dourad[oa]|rox[oa]|amarel[oa]|laranja|lilas|vinho|nude|grafite|madeira|freijo|carvalho|colorid[oa])';
+  const PAPO = [
+    [/^(?:sera que )?(?:vcs?|voces?|ces?|ai|la|ainda) (?:tem|teria|vendem?|trabalham? com)(?: ai)? /, ''], [/^(?:ta|esta|custa|sai) quanto (?:a |o |uma? )?|^quanto (?:ta|esta) (?:a |o |uma? )?/, ''], [/^(?:pode |vc pode |voce pode )?me (?:ajudar?|ajude) a (?:achar|encontrar|comprar|escolher) (?:uma? )?/, ''],
+    [/^qual (?:o |a |e o |e a )?(?:melhor |bom |boa )?(.+?) (?:para |pra |eu |devo |vale a pena )*(?:comprar|escolher)$/, '$1'], [/ (?:para|pra) (?:mim|eu comprar|eu)$/, ''],
+    [/ que (?:seja |e |sejam )?(?:muito )?(?:bom|boa|bons|boas|preste|presta|prestem|dure|dura|duravel|resistente|funcione|funciona)(?: mesmo)?$/, ''], [/(?<!\b(?:caixas?(?! ?(?:de som|d ?agua|termica|organizadora))|papel|papeis|embalage[mn]s?|sacolas?|sacos?|sacos?|fitas?|lacos?|cestas?|cartao(?! de memoria)|kit|caneca)\b.*) (?:para|pra|de) (?:dar de )?presente(?: d.*)?$/, ''],
+    [/ (?:para|pra) (?:a |o )?(?:minha|meu|nossa|nosso) (?:casa|mae|pai|esposa|esposo|marido|mulher|namorad[oa]|filh[oa]|irma|irmao|avo|apartamento|ape|amig[oa]|sogra|sogro|lar)$/, ''], [/ (?:para|pra) (?:hoje|amanha|ja)$/, ''],
+    [/ (?:(?:em|ate|de) )*\d{1,2} ?x(?: sem juros| no cartao)*$/, ''], [/ (?:parcelad[oa]s?|a vista|sem juros|no (?:pix|cartao|boleto|carne)|(?:com |de )?garantia|(?:em |de |na )?(?:uma )?lojas? (?:confiavel|confiaveis|segura)|(?:com |de )?(?:bom |otimo |melhor )?custo[ -]beneficio|(?:com |de |por )?(?:um )?(?:bom|menor|melhor|otimo) (?:preco|valor)|(?:em|no|para|pra|entrega em|que entrega em) (?:rio branco|acre|boca do acre|manaus|porto velho))$/, ''],
+    [new RegExp(' (?:(?:na|da|de|em) )?cor (?:de )?(?=' + CORES + '\\b)'), ' '], [/ (?:d[ae] )?marca (?!texto|pagina|passo|dagua|d agua)(?=[a-z])/, ' '],
+    [/^cadeirinha (?=de (?:escritorio|plastico|praia|madeira|jantar|balanco))/, 'cadeira '], [/^cadeirinha (?=gamer|presidente)/, 'cadeira '], [/^caixinha (?=(?:de som|d ?agua|termica|organizadora))/, 'caixa '], [/^(?:mesinha)\b/, 'mesa'], [/^(?:panelinha)\b/, 'panela'], [/^(?:geladeirinha)\b/, 'geladeira'], [/^(?:garrafinha)\b/, 'garrafa'], [/^(?:bolsinha)\b/, 'bolsa'], [/^(?:tapetinho)\b/, 'tapete'], [/^(?:armarinho)\b(?! de costura)/, 'armario'], [/^(?:caminha)\b/, 'cama'], [/^(?:fogaozinho)\b/, 'fogao'], [/^(?:vestidinho)\b/, 'vestido'], [/^(?:celularzinho)\b/, 'celular'], [/^(?:sofazinho)\b/, 'sofa'], [/^(?:ventiladorzinho)\b/, 'ventilador'],
+  ];
+  const papo = (s) => { for (let i = 0; i < 4; i++) { const a = s; PAPO.forEach(([de, por]) => { s = s.replace(de, por).trim() || s; }); if (s === a) break; } return s; };
   const TROCAS = [
-    [/^consol\b/, 'console'], [/^(?:amazon )?fire ?tv$/, 'fire tv stick'], [/^fogao (?:de |por )?inducao\b/, 'cooktop inducao'], [/^carregador ([a-z]+) portatil$/, 'carregador portatil $1'], [/\bfuraderia\b/, 'furadeira'], [/\bhreing\b/, 'hering'], [/^shot (?!glass)/, 'short '], [/\bpanela de preca?(?:o|ao)\b/, 'panela de pressao'], [/^beco (?!de\b)/, 'berco '],
+    [/^consol\b/, 'console'], [/^guardas roupas?\b/, 'guarda-roupa'], [/^sandalias? rasteirinhas?\b/, 'rasteirinha'], [/^cloro (?:para|pra|de) piscina\b/, 'cloro piscina'], [/^(?:amazon )?fire ?tv$/, 'fire tv stick'], [/^fogao (?:de |por )?inducao\b/, 'cooktop inducao'], [/^carregador ([a-z]+) portatil$/, 'carregador portatil $1'], [/\bfuraderia\b/, 'furadeira'], [/\bhreing\b/, 'hering'], [/^shot (?!glass)/, 'short '], [/\bpanela de preca?(?:o|ao)\b/, 'panela de pressao'], [/^beco (?!de\b)/, 'berco '],
     // Jeito falado: quem não lembra o nome diz para que serve.
     [/\bdi (?=(lava|corta|cabelo|som|roupa))/g, 'de '],
     [/^(?:negocio|coisa|trem|aparelho|maquina|maquininha|aquele negocio) (?:(?:de|para|pra|que) )(?:cort[ae]r?|apar[ae]r?) (?:a )?grama\b/, 'cortador de grama'],
@@ -111,7 +133,7 @@
     return l[b.length];
   }
 
-  const lista = PALAVRAS.split(' '), CERTA = new Map(lista.map((p, i) => [p, i])), EXISTE = new Set(COMUNS.split(' '));
+  const lista = PALAVRAS.split(' '), CERTA = new Map(lista.map((p, i) => [p, i])), EXISTE = new Set(COMUNS.split(' ')), INTEIRA = new Set(DEIXAR.split(' '));
   const frases = FRASES.map(semAcento), PARES = new Map(), COLADAS = new Map();
   frases.forEach((f) => {
     const w = f.split(/[^a-z0-9]+/).filter(Boolean), c = w.filter((x) => !LIGA.has(x));
@@ -122,17 +144,36 @@
   });
   const certa = (p) => CERTA.has(p) || LIGA.has(p) || CERTA.has(p.replace(/s$/, '')) || CERTA.has(p.replace(/oes$/, 'ao')) || CERTA.has(p.replace(/(?<=[rz])es$/, '')) || CERTA.has(p.replace(/ns$/, 'm')) || CERTA.has(p.replace(/(?<=[aou])is$/, 'l'));
 
+  // Tudo junto ("torneirapreto", "vestidoinfantil"): começa por nome de produto e o resto é todo palavra certa.
+  const PEQUENAS = new Set(['aoc', 'mor', 'tcl', 'aro', 'sol', 'aco', 'rosa', 'azul', 'inox', 'ipad', 'pre', 'sem', 'fio', 'pc', 'tv', 'ar', 'led', 'usb', 'ssd', 'lg', 'wap', 'jbl', 'hp', 'cama', 'mesa', 'de', 'para']);
+  function separar(p) {
+    const achar = (r, prim) => {
+      if (!r) return [];
+      for (let n = r.length; n > 1; n--) {
+        const c = r.slice(0, n); if (!(PEQUENAS.has(c) || (n > 3 && (prim ? NAS_FRASES.has(c) || (n > 5 && (CERTA.get(c) ?? 9e9) < 1500) : certa(c) && (CERTA.get(c) ?? CERTA.get(c.replace(/s$/, '')) ?? 9e9) < 9000)))) continue;
+        const f = achar(r.slice(n), false); if (f && !(f.length === 1 && f[0].length < 4 && !PEQUENAS.has(f[0]))) return [c, ...f];
+      }
+      return null;
+    };
+    const f = achar(p, true); return f && f.length > 1 && f.length < 5 ? f.join(' ') : '';
+  }
+  const existe0 = (p) => EXISTE.has(p) || /^(?!micro ?ondas|microfone|smartwatch|motosserra|mini ?system)(?:super|ultra|micro|mini|moto|smart|video|power)/.test(p);
   function consertar(p, outras) {
+    if (INTEIRA.has(p)) return p;
     if (/[^s]ss$/.test(p) && p.length > 5 && !/(fitness|wireless|business|stainless|express|princess|cross|wellness|seamless)$/.test(p) && certa(p.slice(0, -1))) return p.slice(0, -1);
     if (p.length < 4 || certa(p) || NAS_FRASES.has(p)) return p;
     if (COLADAS.has(p)) return COLADAS.get(p);
     if (/ss$/.test(p) && certa(p.slice(0, -1))) return p.slice(0, -1);
-    const s = som(p), existe = EXISTE.has(p) || EXISTE.has(p.replace(/s$/, '')), max = p.length >= 9 && !existe ? 2 : 1;
+    const peq = /inh[oa]s?$/.test(p) && [p.replace(/z?inh[oa]s?$/, ''), p.replace(/inh([oa])s?$/, '$1')].find((x) => x.length > 3 && certa(x)); if (peq) return peq; // "lampadinha"
+    const partes = p.length >= 8 && !existe0(p) && separar(p); if (partes) return partes;
+    const s = som(p), existe = EXISTE.has(p) || EXISTE.has(p.replace(/s$/, '')), max = p.length >= 6 && !existe ? 2 : 1;
     let melhor = null, nota = 9;
     for (const [c, i] of CERTA) {
       if (c.length < 4 || Math.abs(c.length - p.length) > 2) continue;
       const igual = som1(c) === s, d = igual ? 0.6 : letras(p, c, max);
       if (d > max) continue;
+      // Dois erros numa palavra curta: só para nome muito usado ou que combina com o resto, e começando pela mesma letra.
+      if (d > 1 && p.length < 9 && (c[0] !== p[0] || c.length < 6 || !(NAS_FRASES.has(c) || outras.some((o) => PARES.has(o + ' ' + c))) || i > 1200)) continue;
       // "ventilado" é palavra que existe: só troca se a certa combina com o resto ("ventilado de mesa").
       // Nome raro pode ser marca (Wiwu, Bluetti): só conserta para palavra bem usada ou que combina com o resto.
       const junto = outras.some((o) => PARES.has(o + ' ' + c));
@@ -183,10 +224,18 @@
     const inicio = s;
     // Título inteiro de produto (os Salvos procuram assim): não mexe.
     if (s.split(' ').length <= 14) {
-      for (let i = 0; i < 6; i++) { const a = s; s = s.replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; }
-      const pedido = precoPedido(s); if (pedido) { s = pedido.sobra; for (let i = 0; i < 6; i++) { const a = s; s = s.replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; } }
+      if (!/ /.test(s) && /-.*-|-\d/.test(s) && (certa(s.split('-')[0]) || /^(ar|tv|pc)-/.test(s))) s = s.replace(/-/g, ' '); // "air-fryer-5-litros"
+      else if (/^[a-z]+-[a-z]+$/.test(s) && !COLADAS.has(s.replace('-', '')) && s.split('-').every((p) => certa(p) && p.length > 3)) s = s.replace('-', ' ');
+      s = s.replace(/^([a-z]{4,}) \1\b/, '$1');
+      // "cadeiragamer120kg", "copo473mlstanley": tudo junto com a medida no meio.
+      if (!/[ -]/.test(s) && /^[a-z]{4,}\d/.test(s)) s = s.replace(/^([a-z]{4,})(\d+(?:[.,]\d+)?)(bocas?|portas?|metros?|lugares|gavetas?|pecas|polegadas|quilos?|kilos?|kgs?|litros?|lts?|l|watts|w|hz|gb|tb|ml|cm|mm|m|g|v|b|x)?(?![a-z]?\d)([a-z]{3,})?$/, (tudo, p, n, u, r) => { const a = COLADAS.get(p) || separar(p) || (certa(p) || NAS_FRASES.has(p) ? p : ''), z = r ? separar(r) || (certa(r) ? r : '') : ''; return a && (u || r) && (!r || z) ? `${a} ${n}${(u || '').length > 3 ? ' ' : ''}${u || ''}${z ? ' ' + z : ''}` : tudo; });
+      s = numeros(s).replace(/(\d) ?hertz\b/g, '$1 hz').replace(/(\d), ?(?=[a-z])/g, '$1 ').replace(/(\d) ?centimetros?\b/g, '$1 cm').replace(/(\d) ?volts?\b/g, '$1v');
+      for (let i = 0; i < 6; i++) { const a = s; s = papo(s).replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; }
+      const pedido = precoPedido(s); if (pedido) { s = pedido.sobra; for (let i = 0; i < 6; i++) { const a = s; s = papo(s).replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; } }
       escritos.set(busca, s);
       s = medida(soltar(s)); [...COR, ...CONFIRMA].forEach(([de, por]) => { s = s.replace(de, por); });
+      // Cor com dois erros no fim ("prrteo", "brqnco"): tem que ter as letras principais dela.
+      s = s.replace(/(?<=[a-z0-9] )[a-z]{4,8}$/, (p) => { if (certa(p) || EXISTE.has(p) || INTEIRA.has(p)) return p; const c = [['preto', /^p(?=.*r)(?=.*t)/], ['preta', /^p(?=.*r)(?=.*t).*a$/], ['branco', /^b(?=.*r)(?=.*n)(?=.*c)/], ['vermelho', /^v(?=.*r)(?=.*m).*l/], ['marrom', /^m(?=.*r).*m$/], ['amarelo', /^a(?=.*m)(?=.*r)(?=.*l)/]].filter(([x, re]) => re.test(p) && letras(p, x, 2) <= 2).pop(); return c ? c[0] : p; });
       TROCAS.forEach(([de, por]) => { s = s.replace(de, por); });
       const w = s.split(/[^a-z0-9]+/).filter(Boolean);
       // "para fusadeira", "guar da roupa": duas partes que juntas são uma palavra certa.
@@ -196,7 +245,7 @@
       s = s.replace(/^[a-z]{6,}/, (p) => { if (NAS_FRASES.has(p)) return p; const u = p.replace(/oes$/, 'ao').replace(/(?<=[rz])es$/, '').replace(/ns$/, 'm').replace(/(?<=[aou])is$/, 'l'); return u !== p && CERTA.has(u) ? u : p; });
       CURTO.forEach(([de, por]) => { s = s.replace(de, por); });
       // Depois de consertar pode aparecer conversa que estava com letra errada ("bratto").
-      for (let i = 0; i < 3; i++) { const a = s; s = s.replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; }
+      for (let i = 0; i < 3; i++) { const a = s; s = papo(s).replace(COMECO, '').replace(FIM, '').trim() || a; if (s === a) break; }
     }
     const r = s && s !== inicio ? s.replace(/\s+/g, ' ').trim() : original.replace(/^[\s"'“”#.,;:!?*-]+|[\s.,;:!?*#-]+$/g, '') || original;
     if (memoria.size > 2000) { memoria.clear(); escritos.clear(); }

@@ -143,6 +143,8 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Voltagem (220v) e tamanho de roupa ou calçado (42, G) saem da busca, porque quase nenhum anúncio escreve: `opcaoDaLoja` tira só o anúncio que diz outro, e a tela pede para conferir na loja.
   Medidas: "tapete 180 cm" vale o de 150x180cm; "6 portas" não é "4 portas 6 gavetas" (`outroNumero`). Medida que ninguém tem ("geladeira 450l") mostra as mais próximas, até 15% (`medidaPerto`).
   Jeito curto ("fogão 4b", "guarda roupa 6p") fica em `CURTO`; número grudado ("lampada5w") em `soltar`; erro que forma outra palavra ("terna 5m" é trena) em `CONFIRMA`, só quando o resto da busca confirma.
+  Número falado ("quatrocentos litros", "um tera", "iphone quinze") vira algarismo em `numeros`; conversa ("vc tem...", "para presente", "em 12x", "na cor preto", "da marca Wap") sai em `PAPO`; tudo junto ("cadeiragamer120kg") em `separar`.
+  Palavra ou marca certa que o conserto troca por outra (saleiro → solteiro, elíptico → elástico): acrescente em `DEIXAR`, no `palavras.js`. Essas nunca são mexidas.
   TV num tamanho que ninguém vende (80 polegadas): `buscasPerto` procura também os vizinhos (75 e 85) e o app diz isso na tela. Tamanhos comuns em `TVS`.
   O Buscapé responde 404 para algumas buscas; `outra` repete com "preço" no fim. Não usar o `/search?q=` dele (proibido no robots.txt).
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).

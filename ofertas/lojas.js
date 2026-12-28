@@ -377,6 +377,8 @@
       .replace(/\bespress[oa]\b/g, 'expresso').replace(/\bgaming\b/g, 'gamer').replace(/\btricot\b/g, 'trico').replace(/\bcrochet\b/g, 'croche')
       .replace(/\bd ?agua\b/g, 'agua').replace(/\bd (?=\d\d\b(?! ?cm))/g, 'd').replace(/\bgav\b/g, 'gavetas').replace(/\b0(?=\d (portas?|gavetas?|bocas?|pecas?|lugares)\b)/g, '')
       .replace(/\bps ?([2-5])\b/g, 'playstation $1').replace(/\bl o l\b/g, 'lol').replace(/\bcoca cola\b/g, 'cocacola')
+      .replace(/\b(dois|duas|tres|quatro|cinco|seis)(?= (portas|gavetas|bocas|lugares|pecas|cadeiras)\b)/g, (n) => ({ dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6 }[n]))
+      .replace(/\b(mes|garraf|panel|caix)inha\b/g, '$1a').replace(/\bnasal\b/g, 'nariz')
       .replace(/\b(mickey|minnie) mouse\b/g, '$1') // estampa do Mickey Mouse não é mouse
       .replace(/\b(?:(?:motorola|moto) )*(edge|razr)\b/g, (m, w, i, t) => (/(galaxy|samsung|s\d+) $/.test(t.slice(0, i)) ? m : 'motorola moto ' + w))
       .replace(/\b(usb )?type c\b|\busb ?c\b|\btipo c\b/g, 'usb tipo c').replace(/\busb (?=usb tipo c)/g, '')
