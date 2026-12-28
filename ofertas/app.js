@@ -173,7 +173,7 @@
     const usadosF = [$('#ordem').value !== 'menor', vend, $('#min').value, $('#max').value, $('#tudo').checked, $('#usados').checked, ligadas.length < L.LOJAS.length].filter(Boolean).length;
     $('#qtFiltros').hidden = !usadosF; $('#qtFiltros').textContent = usadosF;
     $('#resumo').textContent = [buscando ? `${vivas.length - faltam} de ${vivas.length} lojas responderam.` : n ? 'O frete não está incluído.' : '',
-      enviado.toLowerCase() !== busca.trim().toLowerCase() ? `Procurei nas lojas por “${enviado}”.` : ''].filter(Boolean).join(' ');
+      enviado.toLowerCase() !== busca.trim().toLowerCase() ? `Procurei nas lojas por “${enviado}”.` : '', !buscando && n && Lojas.escolher(busca) ? `Confira ${Lojas.escolher(busca)} na loja antes de comprar.` : ''].filter(Boolean).join(' ');
     // Consertou letra errada? Diz e deixa procurar do jeito que a pessoa escreveu.
     const mudou = L.consertou(busca);
     $('#comoEscrevi').hidden = !mudou; $('#comoEscrevi').textContent = 'Procurar do jeito que escrevi';
@@ -187,8 +187,8 @@
     let h = ordem.map((p) => cartao(p, r.lista.indexOf(p), { melhor: p === r.melhor })).join('');
     if (h) h = `<div class="grade">${h}</div>`;
     else if (buscando) h = `<div class="grade">${'<div class="vulto"></div>'.repeat(4)}</div>`;
-    const tm = r.tamanhos, lista = tm && tm.achados.join(', ').replace(/, (\d+)$/, ' e $1');
-    if (r.parecidos && n) h = `<p class="vazio">${tm ? `Não achei TV de ${tm.pedido} polegadas nas lojas. Estas são as de tamanho mais próximo: ${lista} polegadas.` : `Não achei exatamente “${esc(busca)}”. Estes são parecidos:`}</p>` + h;
+    const tm = r.tamanhos, lista = tm && tm.achados.map((x) => String(x).replace('.', ',')).join('; ').replace(/; (?=\d+(;|$))/g, ', ').replace(/, (\d+)$/, ' e $1');
+    if (r.parecidos && n) h = `<p class="vazio">${tm ? tm.nome ? `Não achei de ${String(tm.pedido).replace('.', ',')} ${tm.nome} nas lojas. Estes são os de medida mais próxima${tm.achados.length > 6 ? '' : `: ${lista} ${tm.nome}`}.` : `Não achei TV de ${tm.pedido} polegadas nas lojas. Estas são as de tamanho mais próximo: ${lista} polegadas.` : `Não achei exatamente “${esc(busca)}”. Estes são parecidos:`}</p>` + h;
     if (!h && r.usadosFora && !buscando) h = '<p class="vazio">Novo eu não achei. Só tem usado ou seminovo:</p>';
     if (!h && falhas.length < vivas.length) h = '<p class="vazio">Nada com esse nome e esses filtros. Tente menos palavras ou, em Filtrar, marque "Mostrar parecidos".</p>';
     if (r.usadosFora && !buscando) h += `<div class="fichas mais"><button class="ficha" data-usados="1">Ver também ${r.usadosFora} ${r.usadosFora === 1 ? 'usado ou seminovo' : 'usados e seminovos'}</button></div>`;

@@ -139,7 +139,10 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Fim de palavra: só vale plural ("remo" não acha remoto, "roupa" não acha roupão). "Porta/suporte/dispenser X" não é X. Se o conserto da escrita mexer em marca, o app procura também como foi escrito (`consertou`).
   Escritas diferentes da mesma coisa (espresso/expresso, gaming/gamer, tricot/tricô, d'água/água, 1,80 m/180 cm) ficam em `arrumar` e `temParte`. Nome certo que o app "conserta" errado (formão → forma): acrescente em `FRASES`.
   Jeito falado ("negócio de cortar grama", "console xbox", "placa solar", "cooler com rodinhas") vira o nome do produto em `TROCAS`. Preço na frase ("celular até 1000 reais") vira limite (`limite` em `entender.js`);
-  se nada couber, mostra os outros com o aviso. Só "ps5" ou "xbox series s" é o videogame, não o jogo nem o fone (`SO_CONSOLE`). "Charge 5" não traz a Charge 6 (`outroNumero`), e "capa de moto" não traz capa do Moto G.
+  também por extenso e em faixa ("entre 1000 e 1500", "mil reais": `precoPedido`). Se nada couber, mostra os outros com o aviso. Só "ps5" ou "xbox series s" é o videogame, não o jogo nem o fone (`SO_CONSOLE`). "Charge 5" não traz a Charge 6 (`outroNumero`), e "capa de moto" não traz capa do Moto G.
+  Voltagem (220v) e tamanho de roupa ou calçado (42, G) saem da busca, porque quase nenhum anúncio escreve: `opcaoDaLoja` tira só o anúncio que diz outro, e a tela pede para conferir na loja.
+  Medidas: "tapete 180 cm" vale o de 150x180cm; "6 portas" não é "4 portas 6 gavetas" (`outroNumero`). Medida que ninguém tem ("geladeira 450l") mostra as mais próximas, até 15% (`medidaPerto`).
+  Jeito curto ("fogão 4b", "guarda roupa 6p") fica em `CURTO`; número grudado ("lampada5w") em `soltar`; erro que forma outra palavra ("terna 5m" é trena) em `CONFIRMA`, só quando o resto da busca confirma.
   TV num tamanho que ninguém vende (80 polegadas): `buscasPerto` procura também os vizinhos (75 e 85) e o app diz isso na tela. Tamanhos comuns em `TVS`.
   O Buscapé responde 404 para algumas buscas; `outra` repete com "preço" no fim. Não usar o `/search?q=` dele (proibido no robots.txt).
   Studio Z é `www.stz.com.br` (studioz.com.br é outra empresa) e é lida pela página do tipo de calçado (`TIPOS_STZ`).
