@@ -37,6 +37,20 @@
     return l.map(({ titulo, preco, normal, pix, url, chave, imagem, loja, vendedor, quem, usado, suspeito }) => ({ titulo, preco, normal, pix, url, chave, imagem, loja, vendedor, quem, usado, suspeito }));
   }
 
+  // Promoções: o que a loja diz que baixou ("de/por"). O mesmo modelo mais barato em outra loja tira da lista: não é promoção.
+  // "menor": em quantas lojas o app achou o mesmo modelo, quando este é o mais barato. Acima de 80% costuma ser "de" errado.
+  function promocoes(l, paga = (p) => p.preco) {
+    const boas = l.filter((p) => !p.suspeito && !p.usado);
+    return boas.map((p) => {
+      const por = paga(p), taxa = p.de > por ? Math.round((1 - por / p.de) * 100) : 0;
+      // Desconto que todo produto ganha no Pix não é promoção: o preço normal também tem que ter baixado.
+      if (taxa < 5 || taxa > 80 || (p.normal && p.normal > p.de * 0.95)) return null;
+      const iguais = boas.filter((o) => chaveLoja(o.quem) !== chaveLoja(p.quem) && mesmoProduto(o, p));
+      if (iguais.some((o) => paga(o) < por * 0.98)) return null;
+      return { ...p, taxa, menor: iguais.length ? new Set([p, ...iguais].map((o) => chaveLoja(o.quem))).size : 0 };
+    }).filter(Boolean).sort((a, b) => b.taxa - a.taxa);
+  }
+
   const soma = (l) => +l.reduce((s, x) => s + x.oferta.preco, 0).toFixed(2);
   function contas(itens) {
     const com = itens.map((item) => ({ item, oferta: melhor(item), lojas: porLoja(item) })).filter((x) => x.oferta);
@@ -54,7 +68,7 @@
     return { cada, completas, parciais, semPreco: itens.length - com.length, economia: completas.length ? +(completas[0].total - cada.total).toFixed(2) : 0 };
   }
 
-  const api = { chaveLoja, mesmoProduto, candidatas, porLoja, melhor, guardar, contas };
+  const api = { promocoes, chaveLoja, mesmoProduto, candidatas, porLoja, melhor, guardar, contas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Lista = api;
 })(typeof window !== 'undefined' ? window : globalThis);

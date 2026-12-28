@@ -178,18 +178,19 @@
   }
 
   // "i" é a posição na lista de onde o produto veio. deitado: cartão largo, usado nos salvos.
-  function cartao(p, i, { melhor, deitado } = {}) {
+  function cartao(p, i, { melhor, deitado, promo } = {}) {
     const salvo = salvos.some((s) => id(s) === id(p));
     const quem = p.vendedor && p.vendedor.toLowerCase() !== lojaDe(p.loja).nome.toLowerCase() ? `${p.loja === 'buscape' ? L.vendedorDe(p) : p.vendedor}, pelo ` : '';
     const c = p.cupom, geral = c && !c.primeira;
     return `<article class="item ${melhor ? 'melhor' : ''} ${deitado ? 'lado' : ''}">
-      ${c ? `<span class="selo tique">${ic('ticket-percent')}Cupom ${c.diz || c.taxa + '%'}</span>` : melhor ? '<span class="selo">Melhor oferta</span>' : ''}
+      ${promo ? `<span class="selo baixa">−${p.taxa}%</span>` : c ? `<span class="selo tique">${ic('ticket-percent')}Cupom ${c.diz || c.taxa + '%'}</span>` : melhor ? '<span class="selo">Melhor oferta</span>' : ''}
       <button class="cor" data-salvar="${i}" aria-pressed="${salvo}" aria-label="${salvo ? 'Remover dos salvos' : 'Salvar'}">${ic('heart')}</button>
       <button class="foto" data-ir="${i}" tabindex="-1" aria-hidden="true">${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : ''}</button>
-      <div class="tx"><p class="nome">${esc(p.titulo)}</p><p class="preco">${reais(geral ? c.preco : p.preco)}</p>
+      <div class="tx"><p class="nome">${esc(p.titulo)}</p>${promo ? `<p class="pgto antes">De <s>${reais(p.de)}</s></p>` : ''}<p class="preco">${reais(geral ? c.preco : p.preco)}</p>
       ${geral ? `<p class="pgto"><b>com o cupom${c.pix ? ', no Pix' : ''}</b>. Sem ele, ${reais(p.preco)}</p>` : ''}${!geral && p.pix ? `<p class="pgto">no Pix${p.normal > p.preco ? `, ou ${reais(p.normal)}` : ' ou à vista'}</p>` : ''}
       ${c && c.primeira ? `<p class="pgto"><b>${reais(c.preco)} com cupom</b> na primeira compra</p>` : ''}
       <p class="loja">${esc(quem + lojaDe(p.loja).nome)}${deitado ? `, preço de ${quando(p.visto)}` : ''}</p>
+      ${promo && p.menor ? `<p class="baixou">Menor preço entre ${p.menor} lojas</p>` : ''}
       ${p.usado ? '<p class="nota">Produto usado</p>' : ''}
       ${p.suspeito ? '<p class="nota">Preço muito abaixo dos outros. Confira o vendedor antes de pagar.</p>' : ''}
       ${deitado ? situacao(p) : ''}
@@ -200,9 +201,9 @@
     const rec = ler('recentes', []);
     const bom = salvos.filter((s) => s.novo || chegou(s));
     $('#inicio').innerHTML = `${bom.length ? `<button class="boa" data-aba="salvos">${ic('trending-down')}<span><b>${bom.length === 1 ? 'Um salvo baixou de preço' : `${bom.length} salvos baixaram de preço`}</b>${esc(bom[0].titulo)}: ${reais(bom[0].preco)}</span></button>` : ''}
+      <div class="destaques"><button data-aba="promos"><i>${ic('badge-percent')}</i><b>Promoções</b>Por tipo de produto</button><button data-aba="cupons"><i>${ic('ticket-percent')}</i><b>Cupons</b>Testados nas lojas</button></div>
       <div class="titulo"><h2>Seções</h2><button data-painel="">Ver todas</button></div>
       <div class="secoes">${window.SECOES.slice(0, 8).map((s, i) => `<button data-painel="${i}"><i>${ic(s[0])}</i><span>${esc(s[1]).replace("Eletrodo", "Eletro&shy;do")}</span></button>`).join('')}</div>
-      <button class="vaicupom" data-aba="cupons"><i>${ic('ticket-percent')}</i><span><b>Cupons de hoje</b>Testados pelo app em cada loja</span>${ic('chevron-right')}</button>
       ${rec.length ? `<div class="titulo"><h2>Buscas recentes</h2></div><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
       ${salvos.length ? `<div class="titulo"><h2>Seus salvos</h2><button data-aba="salvos">Ver todos</button></div>${salvos.slice(0, 2).map((p, i) => cartao(p, i, { deitado: true })).join('')}` : ''}`;
   }
@@ -672,6 +673,64 @@
     return true;
   }
 
+  // ---- Tela Promoções: escolhe a seção e vê o que as lojas dizem que baixou ----
+  const LEVA = 3; // tipos de produto procurados por vez em "Tudo"
+  let promo = { cat: null, item: '', n: LEVA, ordem: 'taxa' }, promoVista = [], promoFila = [], promoAndando = 0, promoTempo = 0;
+  const achadas = new Map(Object.entries(ler('promos', {}))); // item → { visto, l, faltam }
+  const itensPromo = () => (promo.item ? [promo.item] : window.SECOES[promo.cat][2].slice(0, promo.n));
+  const promoValida = (a) => a && !a.faltam && Date.now() - a.visto < 3 * 3600e3;
+  function guardarPromos() {
+    const l = [...achadas].filter(([, a]) => promoValida(a)).sort((a, b) => b[1].visto - a[1].visto).slice(0, 12);
+    try { gravar('promos', Object.fromEntries(l)); } catch (e) { /* sem espaço: procura de novo na próxima vez */ }
+  }
+  function procurarPromos(tudo) {
+    // Trocou de seção: o que ainda não começou da anterior sai da fila.
+    promoFila = promoFila.filter((t) => itensPromo().includes(t.q));
+    [...achadas].forEach(([q, a]) => { if (a.faltam && !a.andando && !itensPromo().includes(q)) achadas.delete(q); });
+    for (const q of itensPromo()) {
+      const a = achadas.get(q);
+      if (a && (a.faltam || (!tudo && promoValida(a)))) continue;
+      const lojas = L.LOJAS.filter((l) => ligadas.includes(l.id) && l.busca(q)), novo = { visto: Date.now(), l: [], tudo: [], faltam: lojas.length, andando: 0, leu: 0 };
+      achadas.set(q, novo);
+      lojas.forEach((loja) => promoFila.push({ q, loja, a: novo }));
+    }
+    andarPromos();
+  }
+  function andarPromos() {
+    while (promoAndando < 8 && promoFila.length) {
+      const { q, loja, a } = promoFila.shift(); promoAndando++; a.andando++;
+      lerBusca(loja, loja.busca(q)).then((r) => { a.tudo.push(...r.achados.map((p) => ({ ...p, loja: loja.id }))); a.leu++; }, () => {}).then(() => {
+        promoAndando--; a.andando--; a.faltam--;
+        const r = L.comparar(a.tudo, q);
+        // Só o que é mesmo do tipo pedido; "parecidos" ficam de fora.
+        a.l = r.parecidos ? [] : window.Lista.promocoes(r.lista.map((p) => ({ ...p, quem: L.vendedorDe(p) })), paga).slice(0, 40).map((p) => ({ ...p, q }));
+        if (!a.faltam) { delete a.tudo; if (a.leu) guardarPromos(); }
+        andarPromos(); clearTimeout(promoTempo); promoTempo = setTimeout(desenharPromos, 150);
+      });
+    }
+  }
+  function desenharPromos() {
+    if ($('#promos').hidden) return;
+    const s = promo.cat === null ? null : window.SECOES[promo.cat];
+    $('#titulo').textContent = s ? s[1] : 'Promoções';
+    if (!s) {
+      $('#promos').innerHTML = `<h2>O que você procura?</h2><div class="secoes tres">${window.SECOES.map((x, i) => `<button data-promo="${i}"><i>${ic(x[0])}</i><span>${esc(x[1]).replace('Eletrodo', 'Eletro&shy;do')}</span></button>`).join('')}</div>`;
+      return;
+    }
+    const itens = itensPromo(), as = itens.map((q) => achadas.get(q)).filter(Boolean), faltam = as.reduce((n, a) => n + a.faltam, 0), vistos = new Set();
+    promoVista = as.flatMap((a) => a.l).filter((p) => !vistos.has(id(p)) && vistos.add(id(p))).sort((a, b) => (promo.ordem === 'taxa' ? b.taxa - a.taxa || paga(a) - paga(b) : paga(a) - paga(b)));
+    const n = promoVista.length, resto = promo.item ? 0 : s[2].length - itens.length, falhou = !faltam && as.every((a) => !a.leu && !a.l.length);
+    const fichas = $('#promos .correr'), rolou = fichas ? fichas.scrollLeft : 0;
+    $('#promos').innerHTML = `<div class="correr"><button class="ficha" data-tipo="" aria-pressed="${!promo.item}">Tudo</button>${s[2].map((q) => `<button class="ficha" data-tipo="${esc(q)}" aria-pressed="${q === promo.item}">${esc(inteiro(q))}</button>`).join('')}</div>
+      <div class="titulo"><h2 role="status">${n ? `${n} ${n === 1 ? 'promoção' : 'promoções'}` : faltam ? 'Procurando…' : 'Nenhuma promoção'}</h2><button data-ordenar="1">${promo.ordem === 'taxa' ? 'Maior desconto' : 'Menor preço'}${ic('chevron-down')}</button></div>
+      ${faltam ? `<p class="resumo">Procurando nas lojas… faltam ${faltam} respostas.</p>` : n ? '<p class="resumo">O preço de antes é o que cada loja informa. O frete não está incluído.</p>' : `<p class="vazio">${falhou ? (NATIVO || window.OFERTAS_PEGAR ? 'Não consegui falar com as lojas. Confira a internet.' : 'As promoções só funcionam no app instalado no celular.') : 'Nenhuma loja baixou o preço destes produtos agora. Escolha outro tipo em cima.'}</p>`}
+      ${n ? `<div class="grade">${promoVista.map((p, i) => cartao(p, i, { promo: true })).join('')}</div>` : faltam ? `<div class="grade">${'<div class="vulto"></div>'.repeat(4)}</div>` : ''}
+      ${!faltam ? `<div class="fichas mais">${resto > 0 ? `<button class="ficha" data-maispromo="1">Ver também ${s[2].slice(itens.length, itens.length + LEVA).map(esc).join(', ')}</button>` : ''}<button class="ficha" data-denovopromo="1">Procurar de novo</button></div>` : ''}`;
+    $('#promos .correr').scrollLeft = rolou;
+  }
+  function escolherPromo(m) { promo = { ...promo, ...m }; if (promo.cat !== null) procurarPromos(); else promoFila.length = 0; desenharPromos(); }
+  function voltarPromos() { if (promo.cat === null) return aba('buscar'); escolherPromo({ cat: null, item: '', n: LEVA }); [...achadas].forEach(([q, a]) => { if (a.faltam) achadas.delete(q); }); scrollTo(0, 0); }
+
   // ---- Tela Cupons e a folha de um cupom ----
   let vendoCupom = null;
   const hora = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -747,9 +806,10 @@
   function marcarAba() { document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === (!$('#salvos').hidden ? 'salvos' : !$('#compras').hidden ? 'compras' : 'buscar'))); }
   function aba(n) {
     fechar();
-    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos'; $('#compras').hidden = n !== 'compras'; $('#cupons').hidden = n !== 'cupons'; marcarAba();
-    document.body.classList.toggle('naLista', n === 'compras' || n === 'cupons'); onde = false; $('#voltarLista').hidden = n !== 'cupons';
+    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos'; $('#compras').hidden = n !== 'compras'; $('#cupons').hidden = n !== 'cupons'; $('#promos').hidden = n !== 'promos'; marcarAba();
+    document.body.classList.toggle('naLista', n === 'compras' || n === 'cupons' || n === 'promos'); onde = false; $('#voltarLista').hidden = n !== 'cupons' && n !== 'promos';
     if (n === 'compras') { desenharCompras(); procurarItens(); } else $('#titulo').textContent = n === 'cupons' ? 'Cupons' : 'Ofertas';
+    if (n === 'promos') { escolherPromo({ cat: null, item: '', n: LEVA }); }
     if (n === 'cupons') { desenharCupons(); juntarCupons(); }
     if (n === 'salvos') {
       desenharSalvos();
@@ -818,10 +878,16 @@
     if (!e.target.closest('#form,#sugestoes')) esconderSugestoes();
     if (e.target.classList.contains('tampa')) return fechar();
     if (!b) return;
-    const d = b.dataset, fonte = b.closest('#salvos,#inicio') ? salvos : mostrados;
+    const d = b.dataset, fonte = b.closest('#salvos,#inicio') ? salvos : b.closest('#promos') ? promoVista : mostrados;
     if (b.id === 'voltarLista' && !$('#cupons').hidden) return aba('buscar');
+    if (b.id === 'voltarLista' && !$('#promos').hidden) return voltarPromos();
+    if (d.promo) { escolherPromo({ cat: +d.promo, item: '', n: LEVA }); return scrollTo(0, 0); }
+    if ('tipo' in d) { escolherPromo({ item: d.tipo }); return scrollTo(0, 0); }
+    if (d.ordenar) return escolherPromo({ ordem: promo.ordem === 'taxa' ? 'preco' : 'taxa' });
+    if (d.maispromo) return escolherPromo({ n: promo.n + LEVA });
+    if (d.denovopromo) { procurarPromos(true); return desenharPromos(); }
     if (d.copiar) return copiar(d.copiar);
-    if (d.cupom) return abrirCupom(mostrados[d.cupom]);
+    if (d.cupom) return abrirCupom(fonte[d.cupom]);
     if (d.usarcupom) { if (vendoCupom.cod) copiar(vendoCupom.cod); fechar(); return window.open(vendoCupom.url, '_blank'); }
     if (d.retestar) return juntarCupons(true);
     if (d.abrir && !$('#cupons').hidden) return abrirDentro(`https://${hostDe(lojaDe(d.abrir))}/`);
@@ -845,8 +911,8 @@
     else if (d.abrir) abrirDentro(lojaDe(d.abrir).pagina(busca));
     else if (d.salvar) {
       const p = fonte[d.salvar], tem = salvos.some((s) => id(s) === id(p));
-      salvos = tem ? salvos.filter((s) => id(s) !== id(p)) : [{ ...p, cupom: undefined, precoSalvo: p.preco, hist: [{ d: dia(), p: p.preco }], busca, visto: Date.now() }, ...salvos];
-      gravar('salvos', salvos); desenharSalvos(); desenhar();
+      salvos = tem ? salvos.filter((s) => id(s) !== id(p)) : [{ ...p, cupom: undefined, taxa: undefined, menor: undefined, precoSalvo: p.preco, hist: [{ d: dia(), p: p.preco }], busca: p.q || busca, visto: Date.now() }, ...salvos];
+      gravar('salvos', salvos); desenharSalvos(); desenhar(); desenharPromos();
       aviso(tem ? 'Removido dos salvos' : 'Salvo. O app vai acompanhar o preço');
     } else if (d.loja) {
       const tem = ligadas.includes(d.loja);
@@ -910,6 +976,7 @@
     else if (fechar()) return;
     else if (!$('#sugestoes').hidden) esconderSugestoes();
     else if (onde) mostrarOnde(false);
+    else if (!$('#promos').hidden) voltarPromos();
     else if (!$('#salvos').hidden || !$('#compras').hidden || !$('#cupons').hidden) aba('buscar');
     else if (busca) irInicio();
     else plugin('App').exitApp();

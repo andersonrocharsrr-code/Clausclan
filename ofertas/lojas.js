@@ -79,7 +79,7 @@
       return {
         // Em roupa e calçado vêm dois <h2>: a marca e depois o nome (os que vêm depois do preço são de outros quadros).
         titulo: [...c.split('<span class="a-price"')[0].matchAll(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g)].filter((m) => !/header/.test(m[1])).map((m) => soTexto(m[2])).slice(0, 2).join(' '),
-        preco, pix: /[àa] vista no Pix/.test(soTexto((c.split('<span class="a-price"')[1] || '').slice(0, 2500))), ...(taxa >= 1 && taxa <= 80 ? { cupom: { preco: final, taxa, diz: diz ? diz.replace(',00', '') : taxa + '%', primeira: false } } : {}),
+        preco, de: lerPreco((soTexto(c).match(/\bDe: (R\$\s*[\d.,]+\d)/) || [])[1] || ''), pix: /[àa] vista no Pix/.test(soTexto((c.split('<span class="a-price"')[1] || '').slice(0, 2500))), ...(taxa >= 1 && taxa <= 80 ? { cupom: { preco: final, taxa, diz: diz ? diz.replace(',00', '') : taxa + '%', primeira: false } } : {}),
         url: asin ? endereco('/dp/' + asin, base) : '',
         imagem: endereco(decodificar(pega(/<img\b[^>]*class="s-image"[^>]*\ssrc="([^"]+)"/)), base)
       };
@@ -107,7 +107,7 @@
       const vale = o && lerPreco(o.price) && o.quantityAvailable !== 0 && !o.isPrimeExclusive && !(o.startsAt > agora) && !(o.endsAt < agora) ? o : p;
       const pix = lerPreco(vale.priceWithDiscount), normal = lerPreco(vale.price);
       return {
-        titulo: p.name + (p.flags && p.flags.isOpenbox ? ' (open box)' : ''), preco: pix || normal, pix: !!pix && pix < normal, normal,
+        titulo: p.name + (p.flags && p.flags.isOpenbox ? ' (open box)' : ''), preco: pix || normal, pix: !!pix && pix < normal, normal, de: vale === o ? Math.max(lerPreco(p.price), lerPreco(o.oldPrice) || lerPreco(p.oldPrice)) : lerPreco(p.oldPrice),
         url: endereco(`/produto/${p.code}/${p.friendlyName || ''}`, base), imagem: endereco(p.image, base),
         vendedor: p.flags && p.flags.isMarketplace ? p.sellerName : ''
       };
@@ -117,10 +117,11 @@
   // Colombo: lista de produtos em schema.org.
   function lerColombo(html, base) {
     const j = jsonDaPagina(html, 'ld+json');
+    const de = new Map([...html.matchAll(/"url":"([^"]+)"(?:(?!"url":)[\s\S]){0,900}?"precoDe":([\d.]+)/g)].map((m) => [endereco(m[1], base), +m[2]]));
     return ((j && j['@graph']) || []).filter((p) => p['@type'] === 'Product').map((p) => {
       const ofertas = [].concat(p.offers || []).filter((o) => !/OutOfStock/.test(o.availability || '') && lerPreco(o.price));
       const o = ofertas.sort((a, b) => a.price - b.price)[0] || {};
-      return { titulo: p.name, preco: lerPreco(o.price), pix: /pix/i.test(o.name || ''), url: endereco(p.url, base), imagem: endereco([].concat(p.image || [])[0], base) };
+      return { titulo: p.name, preco: lerPreco(o.price), pix: /pix/i.test(o.name || ''), de: de.get(endereco(p.url, base)) || 0, url: endereco(p.url, base), imagem: endereco([].concat(p.image || [])[0], base) };
     });
   }
 
@@ -128,6 +129,7 @@
     return html.split('class="product-item-info"').slice(1).map((c) => {
       const pega = (re) => (c.match(re) || [])[1] || '';
       return {
+        de: lerPreco(pega(/data-price-amount="([\d.]+)"[^>]*data-price-type="oldPrice"/)),
         titulo: soTexto(pega(/class="product-item-link"[^>]*>([\s\S]*?)<\/a>/)),
         preco: lerPreco(pega(/data-price-amount="([\d.]+)"[^>]*data-price-type="finalPrice"/)),
         url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"[^>]*class="product-item-link"/)), base),
@@ -147,7 +149,7 @@
         const noPix = (o.Installments || []).filter((x) => /^pix/i.test(x.PaymentSystemName || '') && x.NumberOfInstallments === 1).map((x) => lerPreco(x.Value)).filter(Boolean);
         if (!normal || !o.AvailableQuantity) continue;
         const preco = Math.min(normal, avista || normal, ...noPix);
-        if (!melhor || preco < melhor.preco) melhor = { preco, normal, pix: preco < normal, vendedor: s.sellerName, sku: it.itemId, seller: s.sellerId, imagem: ((it.images || [])[0] || {}).imageUrl };
+        if (!melhor || preco < melhor.preco) melhor = { preco, normal, pix: preco < normal, de: lerPreco(o.ListPrice), vendedor: s.sellerName, sku: it.itemId, seller: s.sellerId, imagem: ((it.images || [])[0] || {}).imageUrl };
       }
       if (/^(garantia|servico|instalacao)\b/.test(semAcento(p.productName))) return null; // não é o aparelho
       return melhor && { ...melhor, titulo: p.productName, url: endereco(`/${p.linkText}/p`, base), imagem: endereco(melhor.imagem, base) };
@@ -170,7 +172,7 @@
     return Object.values(JSON.parse(m[1]).initialResults || {}).flatMap((x) => ((x.results || [])[0] || {}).hits || []).filter((p) => p.available && !p.outOfLine && p.price).map((p) => {
       const vista = lerPreco(p.price.cash), cartao = lerPreco(p.price.term);
       const s = p.marketplace && p.marketplace.sellerName;
-      return { titulo: p.title, preco: vista || cartao, normal: cartao, pix: !!vista && vista < cartao, vendedor: s === 'LojaDoMecanico' ? '' : s, url: endereco(p.url, base), imagem: (p.images || [])[0] ? 'https://img.lojadomecanico.com.br/256/' + p.images[0] : '' };
+      return { titulo: p.title, preco: vista || cartao, normal: cartao, pix: !!vista && vista < cartao, de: lerPreco(p.price.full), vendedor: s === 'LojaDoMecanico' ? '' : s, url: endereco(p.url, base), imagem: (p.images || [])[0] ? 'https://img.lojadomecanico.com.br/256/' + p.images[0] : '' };
     });
   }
 
@@ -200,7 +202,7 @@
     return html.split('class="new-product').slice(1).map((c) => {
       const pega = (re) => (c.match(re) || [])[1] || '';
       return {
-        titulo: soTexto(pega(/<h4[^>]*>([\s\S]*?)<\/h4>/)), preco: lerPreco(soTexto(pega(/<p class="special[^>]*>([\s\S]*?)<\/p>/))),
+        titulo: soTexto(pega(/<h4[^>]*>([\s\S]*?)<\/h4>/)), preco: lerPreco(soTexto(pega(/<p class="special[^>]*>([\s\S]*?)<\/p>/))), de: lerPreco(soTexto(pega(/<p class="original[^>]*>([\s\S]*?)<\/p>/))),
         url: endereco(decodificar(pega(/<a\b[^>]*href="([^"]+)"/)), base), imagem: endereco(decodificar(pega(/<img\b[^>]*\ssrc="([^"]+)"/)), base)
       };
     });
@@ -213,7 +215,7 @@
     const j = JSON.parse(m[1].trim().replace(/;$/, ''));
     return ((j.catalog && j.catalog.products) || []).map((p) => ({
       titulo: p.brand && !semAcento(p.name).includes(semAcento(p.brand)) ? `${p.name} ${p.brand}` : p.name,
-      preco: lerPreco(p.price), url: endereco('/' + String(p.url || '').replace(/^\//, ''), base),
+      preco: lerPreco(p.price), de: lerPreco(p.original_price), url: endereco('/' + String(p.url || '').replace(/^\//, ''), base),
       imagem: endereco([].concat(p.images || [])[0], base)
     }));
   }
@@ -243,7 +245,7 @@
   function lerStz(html, base) {
     const j = jsonDaPagina(html, 'linx-hotsite-raw-data');
     return ((j && j.products) || []).filter((p) => p.IsInventoryAvailable !== false).map((p) => ({
-      titulo: p.Name || (p.BrowsingImage && p.BrowsingImage.Title), preco: lerPreco(p.PromotionPrice) || lerPreco(p.RetailPrice),
+      titulo: p.Name || (p.BrowsingImage && p.BrowsingImage.Title), preco: lerPreco(p.PromotionPrice) || lerPreco(p.RetailPrice), de: lerPreco(p.ListPrice),
       url: endereco(p.Url, base), imagem: endereco(p.BrowsingImage && p.BrowsingImage.MediaPath, base)
     }));
   }
