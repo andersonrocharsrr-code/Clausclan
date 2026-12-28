@@ -156,6 +156,7 @@ Cada um tem sua pasta e, quando tem APK, seu workflow em `.github/workflows/`
   Seções (botão "Seções" embaixo e tela inicial; o Anderson pediu para tirar os 3 pontos do topo): `ofertas/secoes.js` (cada item é uma busca; confira se traz resultado antes de colocar). Ícones Lucide no mesmo arquivo.
   Lista de compras (aba "Lista", pedida pelo Anderson): vários produtos, total pelo menor preço e "Onde comprar" (cada um na melhor loja × tudo numa loja só). Contas em `ofertas/lista.js`, tela em `app.js`,
   guardada em `localStorage` `ofertas.listas`. Procura de novo uma vez por dia, dois itens por vez. Cada item vale o mais barato ou o modelo escolhido (o mesmo código em outra loja conta como o mesmo produto). O frete não entra na conta e a tela avisa.
+  Arrastar o produto para a esquerda mostra a lixeira vermelha (até depois da metade já exclui, com "Desfazer"); "Tirar da lista" continua dentro do produto. As janelas (`.tampa`) entram e saem deslizando: abra com `abrirJanela` e feche com `fechar`, nunca mexendo só no `hidden`.
   Salvos ficam no aparelho (`localStorage` `ofertas.salvos`): `hist` (um ponto por dia), `alvo` (quanto quer pagar), `novo` (baixou e ele ainda não viu).
   Ao abrir (no máximo a cada 3 h) `conferirSalvos` procura cada salvo na loja dele; se não achar, mantém o preço antigo e diz a data. Aviso com o app fechado precisaria de APK novo.
   APK: https://github.com/andersonrocharsrr-code/Clausclan/releases/download/ofertas/ofertas.apk (atualiza pelas telas, igual ao Clipper).

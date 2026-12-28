@@ -26,7 +26,12 @@
   let salvos = ler('salvos', []);
 
   let tAviso;
-  function aviso(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, 3500); }
+  let desfazer = null; // o que o botão "Desfazer" do aviso faz
+  function aviso(t, volta) {
+    const a = $('#aviso'); a.textContent = t; a.hidden = false; desfazer = volta || null;
+    if (volta) a.insertAdjacentHTML('beforeend', '<button data-desfazer="1">Desfazer</button>');
+    clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, volta ? 6000 : 3500);
+  }
 
   // A página da loja vem direto pelo celular (CapacitorHttp). No navegador comum as lojas não deixam (CORS).
   // "latin": página antiga, em ISO-8859-1; vem em bytes para os acentos não quebrarem.
@@ -313,7 +318,7 @@
       <p class="resumo dica">Quando chegar nesse valor, o app avisa na tela inicial ao abrir.</p>
       <button class="ficha" data-recente="${esc(s.busca)}">Buscar de novo: ${esc(s.busca)}</button>`;
     $('#tirarAlvo').hidden = !s.alvo;
-    if ($('#folhaSalvo').hidden) abrirJanela($('#folhaSalvo'));
+    if (!aberta($('#folhaSalvo'))) abrirJanela($('#folhaSalvo'));
     ligarGrafico(h);
   }
   function guardarAlvo(v) {
@@ -429,11 +434,74 @@
         : !o && i.falha ? `<span class="nota">${i.falha === 'so-no-app' ? 'A busca só funciona no app do celular.' : 'Não consegui ler as lojas. Veja a internet.'}</span>`
           : !o ? '<span class="nota">Não achei. Toque para mudar o nome.</span>'
             : `${esc(o.quem)}${i.modelo ? ', modelo escolhido' : n > 1 ? `, menor de ${n} lojas` : ''}${busca ? '. Atualizando…' : i.sumiu ? '<span class="nota">Não apareceu hoje. O preço pode ter mudado.</span>' : dia(i.visto) !== dia() ? `. Preço de ${quando(i.visto)}` : ''}`;
-    return `<button class="compra" data-item="${i.id}">${foto(o)}<span><b>${esc(inteiro(i.q))}</b>${texto}</span>${o ? `<strong>${reais(o.preco)}${pixDe(o)}</strong>` : ''}</button>`;
+    return `<div class="arrasta ${solta === i.id ? 'solta' : ''}"><button class="lixo" data-lixo="${i.id}" ${solta === i.id ? '' : 'tabindex="-1" aria-hidden="true"'} aria-label="Excluir ${esc(i.q)}"><span>Solte para excluir</span>${LIXEIRA}</button><button class="compra" data-item="${i.id}">${foto(o)}<span><b>${esc(inteiro(i.q))}</b>${texto}</span>${o ? `<strong>${reais(o.preco)}${pixDe(o)}</strong>` : ''}</button></div>`;
   }
   const nProdutos = (n) => `${n} ${n === 1 ? 'produto' : 'produtos'}`;
+  // Arrastar o produto para a esquerda mostra a lixeira; arrastar até depois da metade já exclui.
+  let solta = '', gesto = null, redesenhar = false, pulaToque = false;
+  const LIXO = 92;
+  // Ícone da Lucide com a tampa separada, para ela abrir na hora de excluir.
+  const LIXEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7M10 11.500v6M14 11.500v6"/><path class="tampinha" d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+  function soltarLinha(n) {
+    solta = n;
+    document.querySelectorAll('.arrasta').forEach((e) => {
+      const b = e.firstElementChild, sim = b.dataset.lixo === n;
+      e.classList.toggle('solta', sim); e.classList.remove('vai');
+      if (sim) { b.removeAttribute('tabindex'); b.removeAttribute('aria-hidden'); } else { b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); }
+    });
+  }
+  function tirarItem(n) {
+    const l = listas.find((x) => x.itens.some((i) => i.id === n));
+    if (!l) return;
+    const pos = l.itens.findIndex((i) => i.id === n), [i] = l.itens.splice(pos, 1);
+    document.querySelectorAll('.some').forEach((e) => e.classList.remove('some'));
+    buscandoItem.delete(n); solta = ''; guardarListas(); desenharCompras();
+    aviso(`${inteiro(i.q)} saiu da lista`, () => { if (listas.includes(l)) { l.itens.splice(pos, 0, i); guardarListas(); desenharCompras(); procurarItens(); } });
+  }
+  function excluirLinha(e, n) {
+    e.style.height = e.offsetHeight + 'px'; void e.offsetWidth; e.classList.add('some'); e.style.height = '0';
+    setTimeout(() => tirarItem(n), 240);
+  }
+  document.addEventListener('pointerdown', () => { pulaToque = false; }, true);
+  $('#compras').addEventListener('pointerdown', (ev) => {
+    const c = ev.target.closest('.compra');
+    if (!c || !ev.isPrimary || ev.button || c.parentNode.classList.contains('some')) return;
+    gesto = { c, e: c.parentNode, n: c.dataset.item, x: ev.clientX, y: ev.clientY, de: solta === c.dataset.item ? -LIXO : 0, dx: 0, vale: false };
+  });
+  $('#compras').addEventListener('pointermove', (ev) => {
+    const g = gesto;
+    if (!g || !ev.isPrimary) return;
+    const dx = ev.clientX - g.x, dy = ev.clientY - g.y;
+    if (!g.vale) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { gesto = null; return; } // está rolando a tela
+      if (Math.abs(dx) < 8) return;
+      g.vale = true; g.x = ev.clientX; if (solta && solta !== g.n) soltarLinha('');
+      g.e.classList.add('mexendo'); try { g.c.setPointerCapture(ev.pointerId); } catch (e) { /* segue sem prender o dedo */ }
+      return;
+    }
+    g.dx = Math.min(0, g.de + dx);
+    g.c.style.transform = `translateX(${g.dx}px)`; g.e.style.setProperty('--puxa', -g.dx + 'px'); g.e.style.setProperty('--quanto', Math.min(1, -g.dx / LIXO)); g.e.classList.toggle('vai', -g.dx > g.e.offsetWidth * 0.55);
+  });
+  const largar = (ev) => {
+    const g = gesto; gesto = null;
+    if (g && g.vale) {
+      pulaToque = ev.type === 'pointerup';
+      g.e.classList.remove('mexendo'); void g.c.offsetWidth; g.c.style.transform = ''; g.e.style.removeProperty('--puxa'); g.e.style.removeProperty('--quanto');
+      if (ev.type === 'pointerup' && g.e.classList.contains('vai')) { redesenhar = false; return excluirLinha(g.e, g.n); }
+      soltarLinha(ev.type === 'pointerup' && g.dx < -LIXO / 2 ? g.n : '');
+    }
+    if (redesenhar) { redesenhar = false; desenharCompras(); }
+  };
+  $('#compras').addEventListener('pointerup', largar); $('#compras').addEventListener('pointercancel', largar);
+  // Soltar o dedo depois de arrastar não conta como toque; tocar fora fecha a lixeira.
+  document.addEventListener('click', (ev) => {
+    if (pulaToque) { pulaToque = false; ev.stopPropagation(); ev.preventDefault(); return; }
+    if (solta && !ev.target.closest('.lixo')) { const naLinha = ev.target.closest('.compra'); soltarLinha(''); if (naLinha) { ev.stopPropagation(); ev.preventDefault(); } }
+  }, true);
+
   function desenharCompras() {
     if ($('#compras').hidden) return;
+    if ((gesto && gesto.vale) || $('#compras .some')) { redesenhar = true; if (!gesto) setTimeout(() => { if (redesenhar) { redesenhar = false; desenharCompras(); } }, 260); return; } // espera o dedo soltar
     $('#titulo').textContent = onde ? 'Onde comprar' : 'Lista de compras'; $('#voltarLista').hidden = !onde;
     const l = minha();
     if (!l) {
@@ -472,7 +540,7 @@
   function abrirFolha(f, titulo, corpo, pe) {
     folha = f; $('#flTitulo').textContent = titulo; $('#flCorpo').innerHTML = corpo; $('#flPe').innerHTML = pe; $('#flPe').hidden = !pe;
     $('#flPe').classList.toggle('um', $('#flPe').children.length === 1);
-    if ($('#folhaLista').hidden) abrirJanela($('#folhaLista'));
+    if (!aberta($('#folhaLista'))) abrirJanela($('#folhaLista'));
     const c = $('#flTexto'); if (c && f.foco) c.focus();
   }
   function folhaTexto(f, titulo, rotulo, exemplo, valor, botao) {
@@ -521,7 +589,9 @@
   // Toques da lista de compras. Devolve true quando o toque era daqui.
   function cliqueCompras(d, b) {
     const l = minha(), i = folha && folha.item && acharItem(folha.item);
-    if (d.botar) folhaTexto({ tipo: 'botar' }, 'Colocar produto', 'O que você quer comprar?', 'Ex.: geladeira frost free', '', 'Colocar na lista');
+    if (d.desfazer) { $('#aviso').hidden = true; if (desfazer) desfazer(); desfazer = null; }
+    else if (d.lixo) excluirLinha(b.parentNode, d.lixo);
+    else if (d.botar) folhaTexto({ tipo: 'botar' }, 'Colocar produto', 'O que você quer comprar?', 'Ex.: geladeira frost free', '', 'Colocar na lista');
     else if (d.item) abrirItem(d.item);
     else if (d.lista) { listaAtual = d.lista; guardarListas(); desenharCompras(); procurarItens(); }
     else if (d.refazer) procurarItens(true);
@@ -534,7 +604,7 @@
     else if (d.nome) folhaTexto({ tipo: 'nome' }, 'Mudar nome', 'Nome da lista', '', l.nome, 'Guardar');
     else if (d.trocar) folhaTexto({ tipo: 'renomear', item: folha.item }, 'Mudar o nome', 'O que você quer comprar?', '', i.q, 'Procurar');
     else if (d.modelo) { i.modelo = d.modelo === '-1' ? null : { ...folha.l[d.modelo] }; i.sumiu = false; guardarListas(); fechar(); desenharCompras(); aviso(i.modelo ? 'Modelo escolhido' : 'Vale o mais barato'); }
-    else if (d.tirar) { l.itens = l.itens.filter((x) => x !== i); buscandoItem.delete(i.id); guardarListas(); fechar(); desenharCompras(); aviso('Tirado da lista'); }
+    else if (d.tirar) { fechar(); tirarItem(folha.item); }
     else if (d.apagar) {
       const f = $('#fundo');
       f.innerHTML = `<div class="caixa"><h2>Apagar a lista “${esc(l.nome)}”?</h2><p>${l.itens.length ? `${nProdutos(l.itens.length)} ${l.itens.length === 1 ? 'sai' : 'saem'} junto. Não dá para desfazer.` : 'Ela está vazia.'}</p><div class="acoes"><button class="ir" data-apagarsim="1">Apagar</button><button data-apagarnao="1">Não apagar</button></div></div>`;
@@ -562,12 +632,17 @@
 
   // Painel das seções (3 pontos) e folha do Filtrar.
   let voltarPara = null;
-  function abrirJanela(j) { voltarPara = document.activeElement; j.hidden = false; document.body.classList.add('preso'); j.querySelector('button').focus({ preventScroll: true }); }
+  const aberta = (j) => !j.hidden && j.classList.contains('aberta');
+  // Entra e sai deslizando (style.css). Ao fechar, só some da tela depois do movimento; se abrir de novo no meio, volta de onde está.
+  function abrirJanela(j) {
+    voltarPara = document.activeElement; clearTimeout(j.sumir); j.hidden = false; void j.offsetWidth;
+    j.classList.add('aberta'); document.body.classList.add('preso'); j.querySelector('button').focus({ preventScroll: true });
+  }
   function fechar() {
-    const janelas = [...document.querySelectorAll('.tampa')], aberta = janelas.some((j) => !j.hidden);
-    janelas.forEach((j) => { j.hidden = true; }); document.body.classList.remove('preso');
-    if (aberta && voltarPara && voltarPara.isConnected) voltarPara.focus({ preventScroll: true });
-    return aberta;
+    const abertas = [...document.querySelectorAll('.tampa')].filter(aberta);
+    abertas.forEach((j) => { j.classList.remove('aberta'); j.sumir = setTimeout(() => { j.hidden = true; }, 320); }); document.body.classList.remove('preso');
+    if (abertas.length && voltarPara && voltarPara.isConnected) voltarPara.focus({ preventScroll: true });
+    return abertas.length > 0;
   }
   function abrirPainel(i) {
     $('#secoes').innerHTML = window.SECOES.map((s, n) => `<details name="secao" ${String(n) === i ? 'open' : ''}><summary><i>${ic(s[0])}</i>${esc(s[1])}<i>${ic('chevron-down')}</i></summary><div class="fichas">${s[2].map((b) => `<button class="ficha" data-secao="${esc(b)}">${esc(b)}</button>`).join('')}</div></details>`).join('')
