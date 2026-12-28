@@ -858,13 +858,18 @@
     puxado = px;
     $('#puxar').hidden = false; $('#puxar span').textContent = texto;
     $('#puxar').style.top = $('.topo').offsetTop + $('.topo').offsetHeight + 'px';
-    $('#puxar').style.opacity = Math.min(1, px / 40);
-    $('#puxar svg').style.transform = `rotate(${px * 4}deg)`;
+    // Só a bolinha: o anel se fecha conforme puxa e ela fica verde quando já pode soltar. O texto é para o leitor de tela.
+    const parte = Math.min(1, px / PUXA);
+    $('#puxar').style.opacity = Math.min(1, px / 30);
+    $('#puxar i').style.transform = `scale(${0.55 + 0.45 * parte})`;
+    $('#puxar .arco').style.strokeDashoffset = 100 - 88 * parte;
+    $('#puxar svg').style.transform = `rotate(${px * 3 - 90}deg)`;
+    $('#puxar').classList.toggle('pronto', parte === 1 || !!atualizando);
     $('main').style.transform = `translateY(${px}px)`;
   }
   function soltarPuxar() {
-    puxado = 0; $('main').classList.add('volta'); $('main').style.transform = ''; $('#puxar').style.opacity = 0;
-    setTimeout(() => { if (!puxado) { $('main').classList.remove('volta'); $('#puxar').classList.remove('girando'); $('#puxar').hidden = true; } }, 260);
+    puxado = 0; $('main').classList.add('volta'); $('main').style.transform = ''; $('#puxar').style.opacity = 0; $('#puxar i').style.transform = 'scale(.4)';
+    setTimeout(() => { if (!puxado) { $('main').classList.remove('volta'); $('#puxar').classList.remove('girando', 'pronto'); $('#puxar').hidden = true; } }, 260);
   }
   // Começa a atualização da tela aberta e devolve quando acabou (função que diz se já terminou) e o recado do fim.
   function atualizarTela() {
