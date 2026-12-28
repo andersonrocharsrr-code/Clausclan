@@ -202,8 +202,8 @@
     const bom = salvos.filter((s) => s.novo || chegou(s));
     $('#inicio').innerHTML = `${bom.length ? `<button class="boa" data-aba="salvos">${ic('trending-down')}<span><b>${bom.length === 1 ? 'Um salvo baixou de preço' : `${bom.length} salvos baixaram de preço`}</b>${esc(bom[0].titulo)}: ${reais(bom[0].preco)}</span></button>` : ''}
       <div class="destaques"><button data-aba="promos"><i>${ic('badge-percent')}</i><b>Promoções</b>Por tipo de produto</button><button data-aba="cupons"><i>${ic('ticket-percent')}</i><b>Cupons</b>Testados nas lojas</button></div>
-      <div class="titulo"><h2>Seções</h2><button data-painel="">Ver todas</button></div>
-      <div class="secoes">${window.SECOES.slice(0, 8).map((s, i) => `<button data-painel="${i}"><i>${ic(s[0])}</i><span>${esc(s[1]).replace("Eletrodo", "Eletro&shy;do")}</span></button>`).join('')}</div>
+      <div class="titulo"><h2>Seções</h2><button data-aba="secoes">Ver todas</button></div>
+      <div class="secoes">${window.SECOES.slice(0, 8).map((s, i) => `<button data-versecao="${i}"><i>${ic(s[0])}</i><span>${esc(s[1]).replace("Eletrodo", "Eletro&shy;do")}</span></button>`).join('')}</div>
       ${rec.length ? `<div class="titulo"><h2>Buscas recentes</h2></div><div class="fichas">${rec.map((r) => `<button class="ficha" data-recente="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
       ${salvos.length ? `<div class="titulo"><h2>Seus salvos</h2><button data-aba="salvos">Ver todos</button></div>${salvos.slice(0, 2).map((p, i) => cartao(p, i, { deitado: true })).join('')}` : ''}`;
   }
@@ -849,7 +849,7 @@
     gravar('cuponsHoje', { ...ler('cuponsHoje', {}), [loja.id]: { dia: dia(), visto: Date.now(), l: [...soma.values()].map(({ vezes, ...c }) => ({ ...c, todos: vezes === n })) } });
   }
 
-  function marcarAba() { document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === (!$('#salvos').hidden ? 'salvos' : !$('#compras').hidden ? 'compras' : 'buscar'))); }
+  function marcarAba() { document.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === (!$('#salvos').hidden ? 'salvos' : !$('#compras').hidden ? 'compras' : !$('#secoes').hidden ? 'secoes' : 'buscar'))); }
   // ---- Puxar a tela para baixo: atualiza o que está aberto ----
   const PUXA = 64;
   let puxando = null, puxado = 0, atualizando = 0;
@@ -904,7 +904,7 @@
     const recado = t.fim && t.fim(); if (recado) aviso(recado);
   }
   addEventListener('touchstart', (e) => {
-    const livre = !atualizando && e.touches.length === 1 && scrollY <= 0 && !document.querySelector('.tampa:not([hidden])') && $('#fundo').hidden && $('#sugestoes').hidden && !e.target.closest('.rodape');
+    const livre = !atualizando && e.touches.length === 1 && scrollY <= 0 && !document.querySelector('.tampa:not([hidden])') && $('#fundo').hidden && $('#sugestoes').hidden && $('#secoes').hidden && !e.target.closest('.rodape');
     puxando = livre ? { x: e.touches[0].clientX, y: e.touches[0].clientY, vale: false } : null;
   }, { passive: true });
   addEventListener('touchmove', (e) => {
@@ -929,9 +929,10 @@
   function aba(n) {
     if (atualizando) { atualizando = 0; soltarPuxar(); }
     fechar();
-    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos'; $('#compras').hidden = n !== 'compras'; $('#cupons').hidden = n !== 'cupons'; $('#promos').hidden = n !== 'promos'; marcarAba();
-    document.body.classList.toggle('naLista', n === 'compras' || n === 'cupons' || n === 'promos'); onde = false; $('#voltarLista').hidden = n !== 'cupons' && n !== 'promos';
+    $('#buscar').hidden = n !== 'buscar'; $('#salvos').hidden = n !== 'salvos'; $('#compras').hidden = n !== 'compras'; $('#cupons').hidden = n !== 'cupons'; $('#promos').hidden = n !== 'promos'; $('#secoes').hidden = n !== 'secoes'; marcarAba();
+    document.body.classList.toggle('naLista', n === 'compras' || n === 'cupons' || n === 'promos' || n === 'secoes'); onde = false; $('#voltarLista').hidden = n !== 'cupons' && n !== 'promos';
     if (n === 'compras') { desenharCompras(); procurarItens(); } else $('#titulo').textContent = n === 'cupons' ? 'Cupons' : 'Ofertas';
+    if (n === 'secoes') { secao = null; desenharSecoes(); }
     if (n === 'promos') { escolherPromo({ cat: null, item: '', n: LEVA }); }
     if (n === 'cupons') { desenharCupons(); juntarCupons(); }
     if (n === 'salvos') {
@@ -957,11 +958,26 @@
     if (abertas.length && voltarPara && voltarPara.isConnected) voltarPara.focus({ preventScroll: true });
     return abertas.length > 0;
   }
-  function abrirPainel(i) {
-    $('#secoes').innerHTML = window.SECOES.map((s, n) => `<details name="secao" ${String(n) === i ? 'open' : ''}><summary><i>${ic(s[0])}</i>${esc(s[1])}<i>${ic('chevron-down')}</i></summary><div class="fichas">${s[2].map((b) => `<button class="ficha" data-secao="${esc(b)}">${esc(b)}</button>`).join('')}</div></details>`).join('')
-      + `<button class="escolher" data-folha="1">${ic('store')}Escolher as lojas da busca</button>`;
-    abrirJanela($('#painel'));
-    const a = $('#secoes [open]'); if (a) a.scrollIntoView({ block: 'start' });
+  // ---- Tela Seções: destaques grandes em cima e todas embaixo; tocou numa, mostra os tipos de produto dela ----
+  let secao = null, secaoDe = 'secoes', secoesY = 0;
+  function desenharSecoes() {
+    const s = secao === null ? null : window.SECOES[secao];
+    $('#titulo').textContent = s ? s[1] : 'Seções'; $('#voltarLista').hidden = !s;
+    const seta = ic('chevron-right');
+    $('#secoes').innerHTML = s ? `<button class="promoDaSecao" data-verpromo="${secao}"><i>${ic('badge-percent')}</i><span><b>Promoções</b>O que está com desconto nesta seção</span>${seta}</button>
+        <h2>O que você procura?</h2><div class="linhas">${s[2].map((b) => `<button data-secao="${esc(b)}"><span>${esc(inteiro(b))}</span>${seta}</button>`).join('')}</div>`
+      : `<h2>Destaques</h2><div class="grandes">${window.DESTAQUES.map(([nome, cor, foto]) => `<button data-versecao="${window.SECOES.findIndex((x) => x[1] === nome)}" style="--c:${cor}"><img src="${foto}" alt=""><b>${esc(nome)}</b></button>`).join('')}</div>
+        <h2>Todas as seções</h2><div class="linhas">${window.SECOES.map((x, i) => `<button data-versecao="${i}"><i>${ic(x[0])}</i><span>${esc(x[1])}</span>${seta}</button>`).join('')}</div>
+        <button class="escolher" data-folha="1">${ic('store')}Escolher as lojas da busca</button>`;
+  }
+  function verSecao(i) {
+    secaoDe = $('#secoes').hidden ? 'buscar' : 'secoes'; if (secaoDe === 'secoes') secoesY = scrollY;
+    if (secaoDe === 'buscar') aba('secoes');
+    secao = i; desenharSecoes(); scrollTo(0, 0);
+  }
+  function voltarSecao() {
+    if (secao === null || secaoDe === 'buscar') return aba('buscar');
+    secao = null; desenharSecoes(); scrollTo(0, secoesY); // volta para onde a pessoa estava
   }
 
   // Foto que não carrega: fica só o espaço em branco.
@@ -1002,6 +1018,9 @@
     if (e.target.classList.contains('tampa')) return fechar();
     if (!b) return;
     const d = b.dataset, fonte = b.closest('#salvos,#inicio') ? salvos : b.closest('#promos') ? promoVista : mostrados;
+    if (b.id === 'voltarLista' && !$('#secoes').hidden) return voltarSecao();
+    if (d.versecao) return verSecao(+d.versecao);
+    if (d.verpromo) { aba('promos'); escolherPromo({ cat: +d.verpromo, item: '', n: LEVA }); return; }
     if (b.id === 'voltarLista' && !$('#cupons').hidden) return aba('buscar');
     if (b.id === 'voltarLista' && !$('#promos').hidden) return voltarPromos();
     if (d.promo) { escolherPromo({ cat: +d.promo, item: '', n: LEVA }); return scrollTo(0, 0); }
@@ -1016,7 +1035,6 @@
     if (cliqueCompras(d, b)) return;
     if (d.aba === 'buscar' && !$('#buscar').hidden) irInicio(); // já estava na busca: volta ao começo
     else if (d.aba) aba(d.aba);
-    else if ('painel' in d) abrirPainel(d.painel);
     else if (d.folha) { fechar(); abrirJanela($('#folha')); }
     else if (d.fechar) fechar();
     else if (d.conferir) conferirSalvos(true);
@@ -1099,6 +1117,7 @@
     else if (!$('#sugestoes').hidden) esconderSugestoes();
     else if (onde) mostrarOnde(false);
     else if (!$('#promos').hidden) voltarPromos();
+    else if (!$('#secoes').hidden) voltarSecao();
     else if (!$('#salvos').hidden || !$('#compras').hidden || !$('#cupons').hidden) aba('buscar');
     else if (busca) irInicio();
     else plugin('App').exitApp();

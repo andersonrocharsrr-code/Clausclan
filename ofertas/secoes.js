@@ -1,4 +1,4 @@
-/* Seções do painel: [ícone, nome, buscas]. Para mudar uma seção, é só mexer na linha dela. */
+/* Seções: [ícone, nome, buscas]. Para mudar uma seção, é só mexer na linha dela. */
 window.SECOES = [
   ["tv", "TV e vídeo", ["smart tv", "smart tv 32", "smart tv 43", "smart tv 50", "smart tv 55", "smart tv 65", "tv box", "projetor", "suporte para tv", "antena para tv"]],
   ["smartphone", "Celulares", ["celular samsung", "celular motorola", "celular xiaomi", "iphone", "smartwatch", "carregador portátil", "carregador usb c", "capinha de celular"]],
@@ -18,6 +18,18 @@ window.SECOES = [
   ["baby", "Bebês e crianças", ["fralda", "carrinho de bebê", "cadeirinha para carro", "banheira de bebê", "boneca", "carrinho de brinquedo", "bicicleta infantil"]],
   ["dumbbell", "Esporte e lazer", ["bicicleta aro 29", "bicicleta ergométrica", "esteira", "halteres", "bola de futebol", "barraca de camping", "caixa térmica", "piscina"]],
   ["car", "Carro e moto", ["pneu", "capacete", "compressor de ar", "som automotivo", "óleo de motor", "bateria de carro", "aspirador para carro", "carregador veicular", "suporte veicular"]]
+];
+
+/* Destaques da tela Seções: [nome da seção, cor, foto]. Fotos que o Anderson mandou, sem fundo, em `fotos/`. */
+window.DESTAQUES = [
+  ["Eletrodomésticos", "#7cc9a4", 'fotos/geladeira.webp'],
+  ["Celulares", "#ffd75e", 'fotos/celulares.webp'],
+  ["TV e vídeo", "#b794f0", 'fotos/tv.webp'],
+  ["Cozinha", "#ff9f7a", 'fotos/cozinha.webp'],
+  ["Informática", "#8fa8f5", 'fotos/informatica.webp'],
+  ["Móveis", "#e8bd86", 'fotos/moveis.webp'],
+  ["Ar e ventilação", "#7fcdea", 'fotos/ar.webp'],
+  ["Games", "#c58af2", 'fotos/games.webp']
 ];
 
 /* Ícones Lucide (lucide.dev, licença ISC). */
