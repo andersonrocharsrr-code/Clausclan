@@ -19,3 +19,18 @@ for (const q of ['geladeira frost free', 'smart tv 50', 'galaxy a15']) {
   }
   diz('catálogo ' + q, `HTTP ${s} ${erro(j)} total ${j.paging?.total}\n${l.join('\n')}`);
 }
+
+// Outros caminhos documentados: algum traz preço?
+{
+  const [s, me] = await pega('/users/me'); diz('dono do token', `HTTP ${s} site ${me.site_id} ${erro(me)}`);
+  const ids = [];
+  for (const q of ['iphone 15 128gb', 'air fryer mondial', 'notebook lenovo', 'playstation 5']) { const [, j] = await pega(`/products/search?status=active&site_id=MLB&limit=10&q=${encodeURIComponent(q)}`); ids.push(...(j.results || []).map((p) => p.id)); }
+  const r = await Promise.all(ids.map((i) => pega('/products/' + i)));
+  const com = r.filter(([, d]) => d.buy_box_winner);
+  diz('vencedor em 40 produtos', `${com.length} de ${r.length} com preço; campos: ${Object.keys(r[0]?.[1] || {}).join(',')}\n${com.slice(0, 5).map(([, d]) => d.name + ' ' + d.buy_box_winner.price).join('\n')}`);
+  const [h, hl] = await pega('/highlights/MLB/category/MLB1055'), c = hl.content || [];
+  diz('mais vendidos', `HTTP ${h} ${erro(hl)} ${c.length} ${c.slice(0, 6).map((x) => x.type + ' ' + x.id).join(', ')}`);
+  const out = [], it = c.find((x) => x.type === 'ITEM')?.id, pr = c.find((x) => x.type === 'PRODUCT')?.id;
+  for (const u of [it && `/items/${it}`, it && `/items/${it}/sale_price`, it && `/items/${it}/prices`, pr && `/products/${pr}`, pr && `/products/${pr}/items`].filter(Boolean)) { const [a, d] = await pega(u); out.push(`${u} HTTP ${a} preço ${d.price ?? d.amount ?? d.buy_box_winner?.price ?? '-'} ${erro(d)}`); }
+  diz('itens dos mais vendidos', out.join('\n') || 'nada');
+}
