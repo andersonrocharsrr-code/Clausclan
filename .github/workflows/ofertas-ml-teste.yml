@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: node .github/ml/teste.mjs
         env:
           ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
