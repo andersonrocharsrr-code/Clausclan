@@ -1,0 +1,19 @@
+name: Testar Mercado Livre (Ofertas)
+# Confere se a API oficial devolve preços. A chave fica nos secrets e não é escrita no registro.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/ml/**', '.github/workflows/ofertas-ml-teste.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node .github/ml/teste.mjs
+        env:
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
