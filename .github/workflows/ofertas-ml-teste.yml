@@ -16,4 +16,5 @@ jobs:
       - run: node .github/ml/teste.mjs
         env:
           ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
-          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+          # O Anderson salvou como ML_CLIENTE_SECRET (com E); vale qualquer um dos nomes.
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET || secrets.ML_CLIENTE_SECRET || secrets.ML_CLIENTE_SECRETO || secrets.ML_CLIENTESECRET || secrets.ML_CLIENTE_SECRETE }}
